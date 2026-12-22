@@ -1,0 +1,17 @@
+# Rust
+/target
+test_snapshots/
+
+# Node
+node_modules/
+.next/
+dist/
+.generated/
+coverage/
+*.tsbuildinfo
+
+# Keys and local settings never belong in this repo
+.env
+.env.*
+!.env.example
+.stellar/

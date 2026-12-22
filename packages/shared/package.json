@@ -1,0 +1,30 @@
+{
+  "name": "@lionmouth/shared",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Writes, locks and opens answers, and talks to the vault. Used by the app and the backend.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "generate": "stellar-js generate --overwrite --contract-name vault --wasm ../../target/wasm32v1-none/release/lionmouth_vault.wasm --output-dir .generated && mkdir -p src/vault && cp .generated/src/*.ts src/vault/ && rm -r .generated"
+  },
+  "dependencies": {
+    "@noble/hashes": "^2.5.1",
+    "@stellar/stellar-sdk": "17.5.0",
+    "tlock-js": "0.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

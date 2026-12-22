@@ -1,0 +1,22 @@
+{
+  "name": "lionmouth",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "pnpm --recursive run build",
+    "format": "prettier --write .",
+    "check": "prettier --check . && pnpm --recursive run check",
+    "test": "pnpm --recursive run test",
+    "generate": "stellar contract build --locked && pnpm --filter @lionmouth/shared run generate",
+    "testnet": "pnpm run build && pnpm --filter @lionmouth/scripts run first-payment"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}

@@ -1,0 +1,11 @@
+diff --git a/drand/timelock-decrypter.js b/drand/timelock-decrypter.js
+--- a/drand/timelock-decrypter.js
++++ b/drand/timelock-decrypter.js
+@@ -48,7 +48,6 @@
+             throw Error(`It's too early to decrypt the ciphertext - decryptable at round ${roundNumber}`);
+         }
+         const beacon = await (0, drand_client_1.fetchBeacon)(network, roundNumber);
+-        console.log(`beacon received: ${JSON.stringify(beacon)}`);
+         switch (chainInfo.schemeID) {
+             case "pedersen-bls-unchained": {
+                 const ciphertext = parseCiphertext(body, bls12_381_1.bls12_381.G1.ProjectivePoint.BASE);

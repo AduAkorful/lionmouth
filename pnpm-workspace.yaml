@@ -1,0 +1,13 @@
+packages:
+  - packages/*
+  - scripts
+
+# drand-client uses @noble/hashes without declaring it, so pnpm would give it an incompatible version.
+packageExtensions:
+  drand-client@1.2.5:
+    dependencies:
+      "@noble/hashes": ^1.4.0
+
+# Removes a leftover log line that prints every key drand publishes.
+patchedDependencies:
+  tlock-js@0.9.0: patches/tlock-js@0.9.0.patch

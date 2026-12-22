@@ -1,0 +1,19 @@
+{
+  "name": "@lionmouth/scripts",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "first-payment": "node first-payment.ts"
+  },
+  "dependencies": {
+    "@lionmouth/shared": "workspace:*",
+    "@stellar/stellar-sdk": "17.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
+  }
+}

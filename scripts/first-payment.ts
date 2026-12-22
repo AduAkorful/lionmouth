@@ -6,7 +6,6 @@
 import type { Keypair } from "@stellar/stellar-sdk";
 
 import {
-  formatAmount,
   openAnswers,
   sealAnswer,
   VaultClient,
@@ -15,26 +14,23 @@ import {
   type Seal,
 } from "@lionmouth/shared";
 
+import { expect, say, step, xlm } from "./report.ts";
 import {
+  as,
   contractLink,
-  NETWORK,
+  createVault,
   newAccount,
   sendXlm,
   server,
   txLink,
   uploadVault,
   waitForLedger,
-  XLM,
   xlmBalance,
 } from "./testnet.ts";
 
 const UNIT = 10_000_000n;
 /** Long enough to ask two questions and seal five answers before sealing closes. */
 const NOTICE = 100;
-
-const say = (text: string) => console.log(text);
-const step = (title: string) => say(`\n${title}`);
-const xlm = (units: bigint) => `${formatAmount(units, 7)} XLM`;
 
 const started = Date.now();
 say("Lionmouth on Stellar testnet. This takes about three minutes.");
@@ -53,26 +49,12 @@ type Name = keyof typeof people;
 
 step("Create a vault where two of three signers must match");
 const code = await uploadVault(helper);
-const deployed = await VaultClient.deploy(
-  {
-    signers: Object.entries(people).map(([name, key]) => ({
-      name,
-      wallet: key.publicKey(),
-      key: key.rawPublicKey(),
-    })),
-    rules: { needed: 2, wait: 3_600n },
-    assets: [{ code: "XLM", token: XLM }],
-    payees: [
-      { name: "Acme", wallet: acme.publicKey() },
-      { name: "Osu Landlord", wallet: landlord.publicKey() },
-    ],
-  },
-  { ...as(helper), wasmHash: code.wasmHash, format: "hex" },
-);
-const creation = await deployed.signAndSend();
-const vaultId = creation.result.options.contractId;
+const { vault: vaultId, hash: creation } = await createVault(helper, code.wasmHash, people, {
+  Acme: acme,
+  "Osu Landlord": landlord,
+});
 say(`  Vault    ${contractLink(vaultId)}`);
-say(`  Created  ${txLink(creation.sendTransactionResponse!.hash)}`);
+say(`  Created  ${txLink(creation)}`);
 say(`  Code     ${code.wasmHash}`);
 say(`  Uploaded ${txLink(code.hash)}`);
 say(`  Funded   ${txLink(await sendXlm(helper, vaultId, 6_000n * UNIT))}`);
@@ -151,10 +133,6 @@ expect(paid.status.tag === "Paid", "the invoice is recorded as paid");
 expect(paid.answers.length === 3, "the record shows all three answers");
 say(`\nDone in ${Math.round((Date.now() - started) / 1000)} seconds.`);
 
-function as(key: Keypair) {
-  return { ...NETWORK, publicKey: key.publicKey(), signTransaction: key };
-}
-
 function vaultAs(key: Keypair): VaultClient {
   return new VaultClient({ ...as(key), contractId: vaultId });
 }
@@ -224,9 +202,4 @@ function raise(answer: Answer): Answer {
 
 function describe(status: { tag: string }): string {
   return status.tag === "NoMatch" ? "No match, nothing paid" : status.tag;
-}
-
-function expect(condition: boolean, what: string): void {
-  if (!condition) throw new Error(`This should be true: ${what}`);
-  say(`  ✓ ${what}`);
 }

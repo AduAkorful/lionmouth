@@ -2,7 +2,7 @@
 
 Last updated 22 December 2026.
 
-**Built so far:** asking, sealing, opening and paying in the contract, and the library that writes, locks and opens answers. Both are tested and have run on testnet: see [testnet.md](testnet.md). Everything marked *planned* below is designed but not built.
+**Built so far:** asking, sealing, opening and paying in the contract, the library that writes, locks and opens answers, and the backend. All three are tested and have run on testnet: see [testnet.md](testnet.md). Everything marked *planned* below is designed but not built.
 
 ## One payment, start to finish
 
@@ -161,32 +161,35 @@ Stellar archives records that nobody has used for a long time, and brings them b
 
 ## Inside the backend
 
-*Planned: this is the next step.*
-
-One Node process runs the API and the worker. Everything the backend does on Stellar, anyone else could do too, so it has no special rights over a vault.
+One Node process runs the web server and two jobs. Everything the backend does on Stellar, anyone else could do too, so it has no special rights over a vault.
 
 | Request | What it does |
 |---|---|
 | `GET /vaults/:id` | Everything the vault's screen needs, in one reply |
-| `GET /vaults/:id/live` | Pushes changes to the page, so it doesn't have to keep asking |
-| `POST /vaults/:id/calls` | Takes a signed answer or signed transaction, test-runs it, pays the fee and sends it |
-| `POST /demo` | Creates a demo vault with simulated signers |
+| `GET /vaults/:id/live` | Sends the same reply again after each change, so the page doesn't have to keep asking |
+| `POST /vaults/:id/calls` | Takes a signed answer or signed transaction, test-runs it, pays the fee, sends it and waits until it is final |
+| `POST /demo` *(planned)* | Creates a demo vault with simulated signers |
 
 ```text
 apps/api/src
-  routes/      check a request, call one service, reply
-  sender/      test-run, pay the fee, send, retry
-  watcher/     read the vaults' events and update the database
-  worker/      open answers on time, run payments whose wait is over
-  demo/        create demo vaults and play the other signers
-  db/          tables and queries
+  http/        check a request, call one service, reply
+  vaults/      the local copy, reading vaults again, telling open pages
+  jobs/        follow what the vaults announce, and open answers on time
+  stellar/     the only folder that talks to Stellar: read, test-run, pay the fee, send
+  main.ts      puts the pieces together and starts them
 ```
 
-- **Database:** SQLite, so there is nothing extra to install. It is only a copy. If it is deleted, it is rebuilt from the vaults.
-- **Restarts:** the worker reads the vault before it acts, and the vault refuses anything done twice. Stopping it halfway through can't pay an invoice twice.
-- **Several answers at once:** a few fee accounts take turns, because Stellar queues only one transaction per account at a time.
-- **Abuse:** it only sends calls to contracts running Lionmouth's code, refuses calls that fail their test run, and limits how often each visitor can call. On testnet Friendbot funds the fee accounts.
-- **Transactions a signer must send themselves,** such as asking or stopping: their wallet signs, and the backend wraps the transaction and pays the fee. The signer's account has to exist on Stellar.
+- **Meeting a vault:** the first time someone asks for a vault, the backend checks that it runs code Lionmouth released, reads it, and follows it from then on. It looks after a vault until nobody has opened it for a week and nothing in it is undecided.
+- **Database:** SQLite, which comes with Node, so there is nothing extra to install. It is only a copy. If it is deleted, it is rebuilt from the vaults, except that Stellar's servers forget the links to transactions after a week.
+- **Restarts:** the opening job reads the vault before it acts, and the vault refuses anything done twice. Stopping it halfway through can't pay an invoice twice.
+- **When drand is down:** nothing is opened until its key can be fetched and checked. Otherwise the vault could close a question because the answers *seemed* unreadable.
+- **When a payment can't go through,** such as an empty vault: the page says why, and the backend tries again, less and less often, until the question expires.
+- **Lost replies:** each transaction stops being valid after 30 seconds. The backend waits until it was either included or never can be, so it never sends a second one while the first could still land. If the app sends the same answer twice, the second time counts as a success.
+- **Several answers at once:** three fee accounts take turns, because Stellar handles one transaction per account at a time. They are made at each start, hold test money from Friendbot, and are never stored.
+- **Abuse:** it only works with vaults running Lionmouth's code. It pays for a signed transaction only if that makes one allowed call to the vault and nothing else. It refuses calls that fail their test run or would cost more than 2 XLM, and limits how many each visitor can make.
+- **Transactions a signer must send themselves,** such as asking a question: their wallet signs, and the backend wraps the transaction and pays the fee. The signer's account has to exist on Stellar.
+
+Not handled yet: two people asking at the same moment. Both would get the same number, so the second is refused and has to sign again.
 
 ## Around the contract
 
@@ -207,18 +210,20 @@ docs              this file, and the evidence
 - A random test plays many people making random calls at random times, and checks the rules above after each call.
 - Rust and TypeScript are tested against the same example sentences, so they can't drift apart.
 - The TypeScript client is generated from the contract, and the checks fail if the two differ.
-- *Planned:* a test that stops and restarts the backend in the middle of a payment, to show nothing is lost or done twice.
+- The backend is tested against a stand-in for Stellar that can fail at any moment, such as between a payment and the news that it worked.
+- A second script kills the real backend in the middle of a testnet payment and starts it again, then deletes its database.
 - A script runs a payment and the attacks on it on testnet, and prints the transaction links, failures included.
 - Formatting, lint warnings and tests are checked on every push. Build actions are pinned to exact commits.
 
 ## Tested so far
 
 - **Contract:** 58 tests. One plays five people making random calls at random times and compares the vault with a separate record of who signed what.
-- **Do the tests notice?** We broke a copy of the contract in 15 ways, such as skipping the signature check or paying with one signature too few. The tests caught all 15.
-- **Shared library:** 79 tests, using a real key that drand has published.
-- **Testnet:** a real payment, a fooled signer, and an attempt to be paid twice. See [testnet.md](testnet.md).
+- **Shared library:** 81 tests, using a real key that drand has published.
+- **Backend:** 70 tests.
+- **Do the tests notice?** We broke copies of the contract in 15 ways, such as skipping the signature check or paying with one signature too few, and copies of the backend in 14. The tests caught all 29.
+- **Testnet:** a real payment, a fooled signer, an attempt to be paid twice, and a payment through the backend while it was killed and restarted. See [testnet.md](testnet.md).
 
-Not tested yet: a real wallet extension. On testnet the script signs the sentences itself, with Stellar's own library.
+Not tested yet: a real wallet extension. On testnet the scripts sign the sentences themselves, with Stellar's own library.
 
 ## Choices
 
@@ -236,7 +241,7 @@ Not tested yet: a real wallet extension. On testnet the script signs the sentenc
 ## Order of work
 
 1. ~~Contract: ask, seal, open and pay, with one real payment on testnet.~~ Done, with the shared library.
-2. The backend's sender and worker, and the signers' screens for that same payment.
+2. ~~The backend.~~ Done. Next, the signers' screens for that same payment.
 3. The wait, the daily allowance and stopping.
 4. The thief demo.
 5. Suppliers joining with a code.

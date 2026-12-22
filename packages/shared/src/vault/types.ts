@@ -245,7 +245,12 @@ export const Error = {
   /**
    * Nobody opened this question in time. Nothing moved, and it has to be asked again.
    */
-  49 : { message: "TooLate" }
+  49 : { message: "TooLate" },
+  /**
+   * The token refused the payment. The vault may not hold enough, or the payee may not be able to
+   * receive this asset yet. Nothing was recorded, so it can be tried again.
+   */
+  50 : { message: "PaymentFailed" }
 }
 
 /**

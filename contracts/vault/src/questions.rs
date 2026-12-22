@@ -132,7 +132,7 @@ pub fn open(env: &Env, id: u32, answers: &Vec<Answer>) -> Result<Question, Error
     if let Status::Paid(payment) = &question.status {
         let asset = treasury::asset(&settings.assets, &payment.asset)?;
         let payee = book::payee(env, &payment.payee)?;
-        treasury::pay(env, &asset, &payee.wallet, payment.amount);
+        treasury::pay(env, &asset, &payee.wallet, payment.amount)?;
     }
     Ok(question)
 }

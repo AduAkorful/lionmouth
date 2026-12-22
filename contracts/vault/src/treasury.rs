@@ -44,6 +44,12 @@ pub fn asset(assets: &Vec<Asset>, code: &String) -> Result<Asset, Error> {
 
 /// Sends money out. If the token refuses, the whole call fails and nothing is recorded, so it can
 /// be tried again.
-pub fn pay(env: &Env, asset: &Asset, wallet: &Address, amount: i128) {
-    TokenClient::new(env, &asset.token).transfer(&env.current_contract_address(), wallet, &amount);
+///
+/// The token's own error is replaced, because its numbers could be mistaken for the vault's.
+pub fn pay(env: &Env, asset: &Asset, wallet: &Address, amount: i128) -> Result<(), Error> {
+    let token = TokenClient::new(env, &asset.token);
+    match token.try_transfer(&env.current_contract_address(), wallet, &amount) {
+        Ok(Ok(())) => Ok(()),
+        _ => Err(Error::PaymentFailed),
+    }
 }

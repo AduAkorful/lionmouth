@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "check": "tsc --noEmit",
-    "first-payment": "node first-payment.ts"
+    "first-payment": "node first-payment.ts",
+    "backend-payment": "node backend-payment.ts"
   },
   "dependencies": {
     "@lionmouth/shared": "workspace:*",

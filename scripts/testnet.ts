@@ -1,6 +1,7 @@
 /** The few testnet calls the shared library doesn't cover: funding, uploading and sending. */
 import { readFile } from "node:fs/promises";
 
+import { VaultClient } from "@lionmouth/shared";
 import {
   Account,
   Address,
@@ -110,4 +111,33 @@ export async function waitForLedger(time: number): Promise<void> {
     if (Number(closeTime) >= time) return;
     await new Promise((resolve) => setTimeout(resolve, 1_000));
   }
+}
+
+/** Signs and pays as one account. */
+export function as(key: Keypair) {
+  return { ...NETWORK, publicKey: key.publicKey(), signTransaction: key };
+}
+
+/** Creates a vault that holds XLM and needs two matching answers. */
+export async function createVault(
+  from: Keypair,
+  wasmHash: string,
+  signers: Record<string, Keypair>,
+  payees: Record<string, Keypair>,
+): Promise<{ vault: string; hash: string }> {
+  const tx = await VaultClient.deploy(
+    {
+      signers: Object.entries(signers).map(([name, key]) => ({
+        name,
+        wallet: key.publicKey(),
+        key: key.rawPublicKey(),
+      })),
+      rules: { needed: 2, wait: 3_600n },
+      assets: [{ code: "XLM", token: XLM }],
+      payees: Object.entries(payees).map(([name, key]) => ({ name, wallet: key.publicKey() })),
+    },
+    { ...as(from), wasmHash, format: "hex" },
+  );
+  const sent = await tx.signAndSend();
+  return { vault: sent.result.options.contractId, hash: sent.sendTransactionResponse!.hash };
 }

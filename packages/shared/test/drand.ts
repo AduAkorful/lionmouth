@@ -1,6 +1,4 @@
-import { mainnetClient } from "tlock-js";
-
-import type { DrandClient } from "../src/index.js";
+import { type ChainClient, mainnetClient } from "tlock-js";
 
 /** Round 1,000 of drand's public network, and the only one these tests can read. */
 export const PUBLISHED = {
@@ -25,7 +23,7 @@ const INFO = {
 export const PUBLISHED_AT = INFO.genesis_time + (PUBLISHED.round - 1) * INFO.period;
 
 /** drand without the network: it knows the chain and one real, published round. */
-export function offlineDrand(): DrandClient & { asked: number[] } {
+export function offlineDrand(): ChainClient & { asked: number[] } {
   const asked: number[] = [];
   const real = mainnetClient();
   return {

@@ -1,0 +1,26 @@
+{
+  "name": "@lionmouth/api",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Sends calls to vaults and pays their fees, opens answers on time, and serves history and live updates.",
+  "type": "module",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/main.ts",
+    "dev": "node --disable-warning=ExperimentalWarning --watch src/main.ts",
+    "check": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "@lionmouth/shared": "workspace:*",
+    "@stellar/stellar-sdk": "17.5.0",
+    "hono": "^5.0.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

@@ -10,6 +10,9 @@ dist/
 coverage/
 *.tsbuildinfo
 
+# The backend's local copy
+/apps/api/data/
+
 # Keys and local settings never belong in this repo
 .env
 .env.*

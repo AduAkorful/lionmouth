@@ -399,7 +399,10 @@ fn a_payment_the_vault_cannot_afford_can_be_tried_again() {
     let answers = [world.seal(id, 0, &action), world.seal(id, 1, &action)];
     world.open_time(id);
     let all = world.all(&answers.each_ref());
-    assert!(world.vault.try_open(&id, &all).is_err());
+    assert_eq!(
+        world.vault.try_open(&id, &all),
+        Err(Ok(Error::PaymentFailed))
+    );
     assert_eq!(world.vault.question(&id).status, Status::Asked);
     world.assert_nothing_moved();
 

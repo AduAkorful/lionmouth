@@ -1,41 +1,54 @@
 # Testnet evidence
 
-One run of [`scripts/first-payment.ts`](../scripts/first-payment.ts) on Stellar's public test network, 22 December 2026. You can repeat it with the last command in the [README](../README.md#how-to-run). It creates new accounts and a new vault each time.
+Two runs on Stellar's public test network, 22 December 2026. You can repeat both with the commands in the [README](../README.md#how-to-run). They create new accounts and a new vault each time.
 
-- **Vault:** [`CBKV45OWIVKDGCUH6SYEMVYZHS7FNO55P5DIKDIHN74NTM7LWGOBDPM3`](https://stellar.expert/explorer/testnet/contract/CBKV45OWIVKDGCUH6SYEMVYZHS7FNO55P5DIKDIHN74NTM7LWGOBDPM3)
-- **Hash of its code:** `2ab770ad126704e0970e50e985fdcfa298c1faaa556da6309e852131418ec64c`
-- **Signers:** Ama, Kofi and Esi. Two of the three must match.
-- **Money in it:** 6,000 XLM of free test money.
+Both vaults run the same code. Its hash is `ed74b76c0ed2bb19c0b93212eb8a15f2cde2d53d399e6aea550a96097ce9f47c`, and it was uploaded in [125042c1](https://stellar.expert/explorer/testnet/tx/125042c134b1e9e8708152711f40a2b505c47fd65f2745f5ed590d1eac11b984). In both, the signers are Ama, Kofi and Esi, and two of the three must match.
 
-## What happened
+## Run 1: a payment, a fooled signer and a thief
 
-| Step | Result | Transaction |
-|---|---|---|
-| Upload the code | Done | [183d579a](https://stellar.expert/explorer/testnet/tx/183d579acf794bf6ec7350d3b0d5f79df6cc21d2db65ef10bb3c7733c6e5f7e2) |
-| Create the vault | Done | [e925e0c4](https://stellar.expert/explorer/testnet/tx/e925e0c481c17fec351ff5c21627cf8dbb070db6118fdba477d09414158c3702) |
-| Put 6,000 XLM in | Done | [39abd3b7](https://stellar.expert/explorer/testnet/tx/39abd3b75402f45894a0693122ff294f435b2b691e7e177e5b5938f6654a6730) |
+[`scripts/first-payment.ts`](../scripts/first-payment.ts) talks to the vault directly, without the backend.
+
+**Vault:** [`CBNVY2UVFX4HIRI5EE47AFEPXAJFDVX6F5HT5ILBHH43OER5IKW4OBMB`](https://stellar.expert/explorer/testnet/contract/CBNVY2UVFX4HIRI5EE47AFEPXAJFDVX6F5HT5ILBHH43OER5IKW4OBMB), created in [1dd7f6ff](https://stellar.expert/explorer/testnet/tx/1dd7f6ffd2b1c8450aa35443ffa3bd539561e807b02a7406f53bd833a61c387a) and given 6,000 XLM of free test money in [2cbcfa9a](https://stellar.expert/explorer/testnet/tx/2cbcfa9aa964a0b1006161a874ea9f7d86f2d9d625fe2a2bd0f1b5b19f6373a3).
 
 **Question 1, "Invoice 1042". Everyone read the real invoice.**
 
 | Step | Result | Transaction |
 |---|---|---|
-| Ama asks | Done | [233f5e7a](https://stellar.expert/explorer/testnet/tx/233f5e7a4fde25d59a03f5c7837768d7927b51f853d1ae3008513b654da91c5d) |
-| Ama, Kofi and Esi seal "pay Acme 5,000 XLM" | Done | [dc0846d5](https://stellar.expert/explorer/testnet/tx/dc0846d5c1282717627a24553e9daa03bb8c139e9e24140e0f53bd487f692813), [f3ccdc22](https://stellar.expert/explorer/testnet/tx/f3ccdc220ae32ef9374f93ec7507249da538c81e3dd9e16bfe9338fd2261316d), [7e77835d](https://stellar.expert/explorer/testnet/tx/7e77835df56a327b1ec8681d97086fbbfb7a553eccc2ffa43f8811fddc625e15) |
+| Ama asks | Done | [fb19ceb9](https://stellar.expert/explorer/testnet/tx/fb19ceb914ac29651a6df00f8e02d118896fa85910fed5b59bf5e19ce8729afa) |
+| Ama, Kofi and Esi seal "pay Acme 5,000 XLM" | Done | [8962c9b0](https://stellar.expert/explorer/testnet/tx/8962c9b00e94b7e5751ed8a5e908fe9fe314458202917d3966cfe71282f15bb9), [69ce7930](https://stellar.expert/explorer/testnet/tx/69ce793050af4044eeec0a7bf001b88041b3e247164345d0d83348512d1b601b), [90efdc16](https://stellar.expert/explorer/testnet/tx/90efdc166a9dfbb2f61b7f1f4e339a16073ef5923804a313dcb8de8978e3fcd6) |
 | Open it before its time | Refused: "It isn't time to open the answers yet." | Refused in the test run, so never sent |
 | Open it with Ama's amount changed | Refused: "The answer isn't the one this signer sealed." | Refused in the test run, so never sent |
-| Open it properly | **Acme is paid 5,000 XLM** | [d97d1bdc](https://stellar.expert/explorer/testnet/tx/d97d1bdc8caa3127252c5dba3f410ee6739cbf6443031c1f2c7e364d6296d58d) |
-| Someone else opens it at the same moment, to pay twice | **Failed:** already decided | [126b86d4](https://stellar.expert/explorer/testnet/tx/126b86d47b2279a6e8dcece94fb56717aeab566048bd5a8c5f47890863e0db8f) |
+| Open it properly | **Acme is paid 5,000 XLM** | [6ca90edd](https://stellar.expert/explorer/testnet/tx/6ca90edd10bf7a57f8dc3b71d95e8e63131c5481624187f2e7e4dfa1246f8a88) |
+| Someone else opens it at the same moment, to pay twice | **Failed:** already decided | [ad01098c](https://stellar.expert/explorer/testnet/tx/ad01098c7b18c2143536fcc35b7f2895f230492207446bf22e7496d09c32f4dd) |
 
 **Question 2, "December rent". Ama was fooled by a fake message.**
 
 | Step | Result | Transaction |
 |---|---|---|
-| Kofi asks | Done | [335e5d9c](https://stellar.expert/explorer/testnet/tx/335e5d9cf0801cb4d36ed4162f9deb1b21b5fc9674cd3860de81334ee6de2580) |
-| Ama seals "pay Acme 800 XLM" | Done | [a76c5b1f](https://stellar.expert/explorer/testnet/tx/a76c5b1f28629164faada629f18ce742f3c10e0a54b1bf1b671f614d7405c962) |
-| Kofi seals "pay Osu Landlord 800 XLM" | Done | [613541b6](https://stellar.expert/explorer/testnet/tx/613541b64049bba17b2fd42118cec5786aba3ef5c7673b0ebb1c9a5494a943b6) |
-| Open it | **No match, nothing paid** | [7ee99981](https://stellar.expert/explorer/testnet/tx/7ee999816b7723e576a35bfd738139841ea08062ba79331bfe5a116412eafb7c) |
+| Kofi asks | Done | [34736376](https://stellar.expert/explorer/testnet/tx/3473637689399076f1c3fc4d50448b72d27212367b4555939e15c21714e03b6a) |
+| Ama seals "pay Acme 800 XLM" | Done | [9c7a8898](https://stellar.expert/explorer/testnet/tx/9c7a889849ac9ce762b8170194bce26a93ebb402f369bc2c2fa12a6c5e8df73f) |
+| Kofi seals "pay Osu Landlord 800 XLM" | Done | [ce7764b8](https://stellar.expert/explorer/testnet/tx/ce7764b8387945cb30aba83bdb5063edf0786f09406ddb661bed7cc29efa1f3c) |
+| Open it | **No match, nothing paid** | [19d20722](https://stellar.expert/explorer/testnet/tx/19d20722e6fae2dc6f9cbb0d8eef54966dfe73ffea4e1e5af5f1486fac4a6fa0) |
 
 The vault ended with exactly 1,000 XLM. The answers were unlocked using only public information: what the vault stores, and the key drand published at the opening time.
+
+## Run 2: the backend, killed halfway
+
+[`scripts/backend-payment.ts`](../scripts/backend-payment.ts) starts the real backend and uses it the way the app will, over HTTP. The signers only sign. The backend sends everything and pays the fees.
+
+**Vault:** [`CAWH5G4X25UKLMWD6EDXEODQ7RC7R2KUKIG45IJTMQSJCU5GITMUUOQZ`](https://stellar.expert/explorer/testnet/contract/CAWH5G4X25UKLMWD6EDXEODQ7RC7R2KUKIG45IJTMQSJCU5GITMUUOQZ), created in [49a9134c](https://stellar.expert/explorer/testnet/tx/49a9134c9ce2114061951e50ab36d8f1368880c264c5b051b9fc8ab7e39a08e9) and given 1,000 XLM.
+
+| Step | Result | Transaction |
+|---|---|---|
+| Ama signs a question, and the backend wraps it and pays the fee | Done | [839bb452](https://stellar.expert/explorer/testnet/tx/839bb452deb8890e74c0cca77df8cf033c21e2ec3c669fd5ddcbb449224c847a) |
+| Ama, Kofi and Esi seal "pay Acme 250 XLM" at the same moment | Done | [648068a1](https://stellar.expert/explorer/testnet/tx/648068a1ecc8a6532a7d7f94052a021312e14f4592909fb3ff8934041b75b1ee), [e6d1cdde](https://stellar.expert/explorer/testnet/tx/e6d1cddea163101e6c5653bf61a2ccab74650ac281d0efccd5af27c4feb901ce), [779390fb](https://stellar.expert/explorer/testnet/tx/779390fb2963c4ebfb7ee49ca1085a4d0ca3701a433de31157921c461a92e467) |
+| The app sends Ama's answer again, as if it never heard back | Counts as a success, and nothing is sent | None |
+| Ama asks the backend to pay the fee of an unrelated payment | Refused: "The transaction must make one call to the vault, and nothing else." | Never sent |
+| Someone tries to replace Esi's sealed answer | Refused: "This signer has already answered. An answer can't be changed." | Never sent |
+| The backend is killed without warning, and started again after the opening time | It finds the question and opens it by itself: **Acme is paid 250 XLM, once** | [1e197193](https://stellar.expert/explorer/testnet/tx/1e1971938169525e48d79ed9e253caeef56e6f31ed7d259f0f5968ecddcf3958) |
+| The backend's database is deleted | It rebuilds exactly the same history from Stellar | None |
+
+The vault ended with exactly 750 XLM, and the signers' own balances didn't change at all.
 
 ## What it cost
 
@@ -43,7 +56,7 @@ Network fees on testnet, in XLM. Mainnet prices storage differently, and we have
 
 | Call | Fee |
 |---|---|
-| Upload the code, once per release and shared by every vault | 16.50 |
+| Upload the code, once per release and shared by every vault | 16.58 |
 | Create a vault | 0.13 |
 | Ask | 0.04 |
 | Seal, each | 0.02 |
@@ -52,4 +65,4 @@ Network fees on testnet, in XLM. Mainnet prices storage differently, and we have
 
 ## What was simulated
 
-The script plays all three signers. It makes their keys, signs their sentences with Stellar's own library, and forgets the keys when it ends. No wallet extension has been tested yet.
+The scripts play all three signers. They make their keys, sign their sentences with Stellar's own library, and forget the keys when they end. No wallet extension has been tested yet.

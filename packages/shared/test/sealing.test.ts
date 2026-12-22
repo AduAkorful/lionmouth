@@ -3,6 +3,7 @@ import { Buffer, timelockEncrypt } from "tlock-js";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
+  fetchKey,
   lock,
   openAnswers,
   sealAnswer,
@@ -182,12 +183,28 @@ describe("openAnswers", () => {
     });
   });
 
-  it("reads nothing before the opening time", async () => {
-    const later = { ...question, opens_at: BigInt(PUBLISHED_AT + 3) };
-    const early = await seal("Ama", { question: later });
-    expect(await open({ Ama: early })).toEqual({
-      answers: [],
+  it("treats an answer locked for another time as unusable", async () => {
+    const early = await lock({ payment, secret: new Uint8Array(16) }, PUBLISHED_AT - 60, drand);
+    const [ama, kofi] = [await seal("Ama"), await seal("Kofi")];
+    expect(await open({ Ama: { hash: ama.hash, locked: early }, Kofi: kofi })).toEqual({
+      answers: [kofi.answer],
       unusable: [keys.Ama.publicKey()],
     });
+  });
+
+  it("fails, instead of blaming the answers, while the key isn't available", async () => {
+    const seals = new Map([[keys.Ama.publicKey(), await seal("Ama")]]);
+    const later = { ...question, opens_at: BigInt(PUBLISHED_AT + 3) };
+    const input = { vault: VAULT, settings, payees: [], seals };
+    await expect(openAnswers({ ...input, question: later, drand })).rejects.toThrow("published");
+
+    const broken = { ...drand, get: () => Promise.reject(new Error("drand is down")) };
+    await expect(openAnswers({ ...input, question, drand: broken })).rejects.toThrow("down");
+  });
+
+  it("refuses a forged key", async () => {
+    const forged = { ...PUBLISHED, signature: PUBLISHED.signature.replace("b4", "b5") };
+    const lying = { ...drand, get: async () => forged };
+    await expect(fetchKey(PUBLISHED_AT, lying)).rejects.toThrow();
   });
 });

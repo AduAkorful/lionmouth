@@ -1,4 +1,5 @@
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
+import { fetchBeacon } from "drand-client";
 import {
   Buffer,
   mainnetClient,
@@ -41,12 +42,38 @@ export async function lock(
     amount: payment.amount.toString(),
     secret: bytesToHex(secret),
   });
+  const round = await roundFor(opensAt, drand);
+  return new TextEncoder().encode(await timelockEncrypt(round, Buffer.from(plain), drand));
+}
+
+/** The first key drand publishes at or after `opensAt`. */
+async function roundFor(opensAt: number, drand: DrandClient): Promise<number> {
   const info = await drand.chain().info();
-  let round = roundAt(opensAt * 1000, info);
+  const round = roundAt(opensAt * 1000, info);
   // drand gives the last key published by that time. Unless it falls exactly on it, that key would
   // open the answer a moment early.
-  if (roundTime(info, round) < opensAt * 1000) round += 1;
-  return new TextEncoder().encode(await timelockEncrypt(round, Buffer.from(plain), drand));
+  return roundTime(info, round) < opensAt * 1000 ? round + 1 : round;
+}
+
+/**
+ * Fetches and checks the key that opens a question's answers, and returns a client that holds only
+ * that key.
+ *
+ * Throws if the key isn't published yet or drand can't be reached. Both are reasons to try again, and
+ * neither says anything about the answers.
+ */
+export async function fetchKey(opensAt: number, drand: DrandClient = DRAND): Promise<DrandClient> {
+  const round = await roundFor(opensAt, drand);
+  const beacon = await fetchBeacon(drand, round);
+  return {
+    options: drand.options,
+    chain: () => drand.chain(),
+    latest: async () => beacon,
+    get: async (wanted) => {
+      if (wanted !== round) throw new Error("This answer was locked for a different time.");
+      return beacon;
+    },
+  };
 }
 
 /**

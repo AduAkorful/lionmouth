@@ -14,7 +14,9 @@
     "check": "prettier --check . && pnpm --recursive run check",
     "test": "pnpm --recursive run test",
     "generate": "stellar contract build --locked && pnpm --filter @lionmouth/shared run generate",
-    "testnet": "pnpm run build && pnpm --filter @lionmouth/scripts run first-payment"
+    "start": "pnpm run build && pnpm --filter @lionmouth/api run start",
+    "testnet": "pnpm run build && pnpm --filter @lionmouth/scripts run first-payment",
+    "testnet:backend": "pnpm run build && pnpm --filter @lionmouth/scripts run backend-payment"
   },
   "devDependencies": {
     "prettier": "^3.10.3"

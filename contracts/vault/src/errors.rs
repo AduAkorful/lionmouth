@@ -56,4 +56,7 @@ pub enum Error {
     AnswersMissing = 48,
     /// Nobody opened this question in time. Nothing moved, and it has to be asked again.
     TooLate = 49,
+    /// The token refused the payment. The vault may not hold enough, or the payee may not be able to
+    /// receive this asset yet. Nothing was recorded, so it can be tried again.
+    PaymentFailed = 50,
 }

@@ -1,7 +1,7 @@
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 
-import { DRAND, lock, unlock, type DrandClient } from "./lock.js";
+import { DRAND, fetchKey, lock, unlock, type DrandClient } from "./lock.js";
 import { hashSentence, writeSentence } from "./sentence.js";
 import type { Answer, Payee, Payment, Question, Seal, Settings, Signer } from "./vault/index.js";
 
@@ -45,7 +45,8 @@ export async function sealAnswer(input: {
 }
 
 /**
- * Unlocks every sealed answer it can, once the question's time has come. Anyone can do this.
+ * Unlocks every sealed answer it can, once the question's time has come. Anyone can do this. Throws
+ * if the key isn't available yet.
  *
  * `unusable` lists the signers whose locked copy didn't hold an answer the vault would accept. They
  * are left out because the vault refuses a whole call over one bad answer, which would otherwise let
@@ -61,13 +62,14 @@ export async function openAnswers(input: {
   drand?: DrandClient;
 }): Promise<{ answers: Answer[]; unusable: string[] }> {
   const { vault, settings, payees, question, seals, drand = DRAND } = input;
+  const key = await fetchKey(Number(question.opens_at), drand);
   const answers: Answer[] = [];
   const unusable: string[] = [];
   for (const signer of settings.signers) {
     const seal = seals.get(signer.wallet);
     if (!seal) continue;
     try {
-      const { payment, secret } = await unlock(seal.locked, drand);
+      const { payment, secret } = await unlock(seal.locked, key);
       const sentence = sentenceFor(vault, settings, question, signer, { payment, secret });
       if (bytesToHex(hashSentence(sentence)) !== bytesToHex(seal.hash))
         throw new Error("Not what was sealed.");

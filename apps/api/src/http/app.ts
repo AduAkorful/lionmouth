@@ -1,5 +1,6 @@
 import { type Context, Hono } from "hono";
 import { every } from "hono/combine";
+import { compress } from "hono/compress";
 import { cors } from "hono/cors";
 
 import { NoGame, NoSetup, NotAVault, NotYours, Refused, Unavailable } from "../errors.ts";
@@ -49,6 +50,8 @@ export function createApp(
   const api = new Hono();
   // There are no logins and no cookies, so any page may ask.
   api.use(cors());
+  // It leaves the live updates alone, which have to arrive one by one.
+  api.use(compress());
   api.get("/health", (c) => c.json({ ok: true }));
   api.use(limit(READS_PER_MINUTE, MINUTE));
   api.route("/", vaultRoutes(vaults, live, every(changes, limit(CALLS_PER_HOUR, HOUR))));

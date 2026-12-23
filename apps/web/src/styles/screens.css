@@ -293,8 +293,8 @@ button.pick:hover b,
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
-  min-height: 36px;
-  margin-bottom: 6px;
+  min-height: 44px;
+  margin-block: -4px 2px;
   text-decoration: none;
 }
 
@@ -1017,7 +1017,8 @@ a.item:hover b {
   }
 
   /* First whose wallet this is, then which vault and what to do there, then its pages. */
-  .inside .top-bar > .me {
+  .inside .top-bar > .me,
+  .inside .top-bar > .connect {
     margin-inline-start: auto;
   }
 
@@ -1105,6 +1106,11 @@ a.item:hover b {
 
   .front .btn.slim {
     padding-inline: 11px;
+  }
+
+  /* The vault's name needs the room more. */
+  .btn.slim .roomy {
+    display: none;
   }
 
   .top-bar nav {

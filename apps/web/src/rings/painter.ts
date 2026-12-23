@@ -160,12 +160,12 @@ export class Painter {
   }
 
   /** Clears the canvas, and matches it to its size on screen. */
-  begin(): void {
+  begin(across: number, down: number): void {
     const sharpness = Math.min(devicePixelRatio || 1, 2);
-    this.#width = this.#canvas.clientWidth;
-    this.#height = this.#canvas.clientHeight;
-    const width = Math.round(this.#width * sharpness);
-    const height = Math.round(this.#height * sharpness);
+    this.#width = across;
+    this.#height = down;
+    const width = Math.round(across * sharpness);
+    const height = Math.round(down * sharpness);
     if (this.#canvas.width !== width) this.#canvas.width = width;
     if (this.#canvas.height !== height) this.#canvas.height = height;
     this.#gl.viewport(0, 0, width, height);

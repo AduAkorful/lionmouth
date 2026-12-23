@@ -28,8 +28,24 @@ export class ApiError extends Error {
 
 const OFFLINE = "Lionmouth's server can't be reached. Check your connection and try again.";
 
+let isFirst = true;
+
+/**
+ * How many seconds a reply has been waiting for the app. The page itself asks for what the app needs
+ * first (see `askAhead` in `apps/api/src/http/web.ts`), so that can be here before the app is.
+ */
+function ageOf(url: string): number {
+  if (!isFirst) return 0;
+  isFirst = false;
+  const loaded = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
+  const early = loaded.find(({ name }) => name.endsWith(url));
+  return early ? (performance.now() - early.responseEnd) / 1000 : 0;
+}
+
 async function call<T>(method: string, path: string, body?: unknown, code?: string): Promise<T> {
-  const reply = await fetch(`/api${path}`, {
+  const url = `/api${path}`;
+  const age = ageOf(url);
+  const reply = await fetch(url, {
     method,
     headers: {
       ...(body !== undefined && { "Content-Type": "application/json" }),
@@ -39,7 +55,7 @@ async function call<T>(method: string, path: string, body?: unknown, code?: stri
   }).catch(() => {
     throw new ApiError("Offline", OFFLINE);
   });
-  learnTime(Date.parse(reply.headers.get("Date") ?? "") / 1000);
+  learnTime(Date.parse(reply.headers.get("Date") ?? "") / 1000, age);
   if (reply.status === 204) return undefined as T;
   const said: unknown = await reply.json().catch(() => null);
   if (reply.ok && said !== null) return said as T;

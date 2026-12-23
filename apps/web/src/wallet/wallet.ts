@@ -1,8 +1,9 @@
 import type { Key, Signature } from "@lionmouth/shared";
-import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Networks } from "@stellar/stellar-sdk";
 
 import { toHex } from "../data/hex.ts";
 import { WalletError } from "./error.ts";
+import { load } from "./load.ts";
 import { readSignature } from "./signature.ts";
 
 /** Whatever signs for the person using the app. Lionmouth never holds a real signer's key. */
@@ -24,7 +25,7 @@ export interface Wallet {
 
 /** A key that a quantum computer couldn't work out from what is public about it. */
 export interface QuantumSafe {
-  key: Key;
+  key(): Promise<Key>;
   sign(text: string): Promise<Signature>;
 }
 
@@ -32,12 +33,15 @@ export interface QuantumSafe {
  * Signs some words with the key a vault knows this signer by. Throws before the wallet is asked if it
  * doesn't have that key.
  */
-export function signerFor(wallet: Wallet, key: Key): (text: string) => Promise<Signature> {
+export async function signerFor(
+  wallet: Wallet,
+  key: Key,
+): Promise<(text: string) => Promise<Signature>> {
   if (key.tag === "Ed25519") {
     return async (text) => ({ tag: "Ed25519", values: [await wallet.signMessage(text)] });
   }
   const { quantumSafe } = wallet;
-  if (!quantumSafe || toHex(quantumSafe.key.values[0]) !== toHex(key.values[0])) {
+  if (!quantumSafe || toHex((await quantumSafe.key()).values[0]) !== toHex(key.values[0])) {
     throw new WalletError(
       "failed",
       "The vault knows you by a quantum-safe key that this wallet doesn't have. Use the one you joined with.",
@@ -69,6 +73,7 @@ export function checked(who: Omit<Wallet, keyof Signer>, signer: Signer): Wallet
     ...who,
     async signMessage(text) {
       const signature = readSignature(await signer.signMessage(text));
+      const { Keypair } = await load(import("./library.ts"));
       if (!signature || !Keypair.fromPublicKey(address).verifyMessage(text, signature)) {
         throw wrongSignature();
       }
@@ -76,6 +81,7 @@ export function checked(who: Omit<Wallet, keyof Signer>, signer: Signer): Wallet
     },
     async signTransaction(xdr) {
       const signed = await signer.signTransaction(xdr);
+      const { Keypair, TransactionBuilder } = await load(import("./library.ts"));
       const isSignedFor = (network: string) => {
         try {
           const answer = TransactionBuilder.fromXdr(String(signed), network);

@@ -5,9 +5,9 @@ let ahead = 0;
 /** A reply takes a moment to arrive, so a smaller difference than this says nothing. */
 const SLACK = 3;
 
-/** Sets the clock by what the time really was a moment ago. */
-export function learnTime(real: number): void {
-  const difference = Math.floor(Date.now() / 1000) - real;
+/** Sets the clock by what the time really was `age` seconds ago. */
+export function learnTime(real: number, age = 0): void {
+  const difference = Math.floor(Date.now() / 1000 - age) - real;
   ahead = Number.isFinite(difference) && Math.abs(difference) > SLACK ? difference : 0;
 }
 

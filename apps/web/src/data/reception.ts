@@ -1,6 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 
-import { canReceive } from "../wallet/account.ts";
+import { canReceive } from "./stellar.ts";
 
 interface Reception {
   /** The assets this address would refuse, because its owner hasn't set them up. */

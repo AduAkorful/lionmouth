@@ -25,6 +25,8 @@ export function useNight(from: RefObject<Element | null>): void {
 
 function settle(stage: Stage | null, from: Element | null): void {
   const on = wanted > 0;
+  // It may have been told before the stage was ready.
+  stage?.night(on);
   const root = document.documentElement;
   const night = document.getElementById("night");
   if (!night || root.classList.contains("dark") === on) return;
@@ -39,5 +41,4 @@ function settle(stage: Stage | null, from: Element | null): void {
   night.style.transition = "";
   night.style.clipPath = circle(on ? "150vmax" : "0px");
   root.classList.toggle("dark", on);
-  stage?.night(on);
 }

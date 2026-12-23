@@ -89,7 +89,9 @@ function PayeeRow({ name, wallet }: { name: string; wallet: string }) {
               ? "Nobody has used this address yet"
               : "Not paid yet"}
       </span>
-      <CopyButton text={wallet}>Copy address</CopyButton>
+      <CopyButton text={wallet} of={name}>
+        Copy address
+      </CopyButton>
     </div>
   );
 }
@@ -123,7 +125,9 @@ function ContractRow({ name, address }: { name: string; address: string }) {
               ? "Not called yet"
               : `Not called yet. It has ${count === 1 ? "one function" : `${count} functions`}`}
       </span>
-      <CopyButton text={address}>Copy address</CopyButton>
+      <CopyButton text={address} of={name}>
+        Copy address
+      </CopyButton>
     </div>
   );
 }

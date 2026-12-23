@@ -3,7 +3,6 @@ import { StrKey } from "@stellar/stellar-sdk";
 import { type FormEvent, useState } from "react";
 import { Link, useLocation } from "wouter";
 
-import { NeedWallet } from "../account/need-wallet.tsx";
 import { useWallet } from "../account/use-wallet.ts";
 import { ApiError } from "../data/api.ts";
 import { useNewVault } from "../data/checks.ts";
@@ -50,10 +49,12 @@ export function VaultsScreen() {
         </div>
 
         {!wallet && (
-          <NeedWallet>
-            to see the vaults it signs for. Every vault has its own signers, and you can be in as
-            many as you like.
-          </NeedWallet>
+          <p className="note">
+            <span>
+              The vaults you sign for show here once your wallet is connected. Every vault has its
+              own signers, and you can be in as many as you like.
+            </span>
+          </p>
         )}
         {mine.error && (
           <p className="note bad">

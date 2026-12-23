@@ -123,8 +123,14 @@ function VaultHeader() {
         ))}
       </nav>
       {me && !asking && !offered && (
-        <Link href="/ask" className={home ? "btn slim line" : "btn slim line roomy"}>
-          Ask the signers
+        <Link
+          href="/ask"
+          className={home ? "btn slim line" : "btn slim line roomy"}
+          aria-label="Ask the signers"
+        >
+          <span>
+            Ask<span className="roomy"> the signers</span>
+          </span>
         </Link>
       )}
     </Header>

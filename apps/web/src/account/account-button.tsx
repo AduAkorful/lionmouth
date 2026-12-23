@@ -13,7 +13,7 @@ export function AccountButton({ colour }: { colour?: string | undefined }) {
   const [open, setOpen] = useState(false);
   if (!wallet) {
     return (
-      <button type="button" className="btn slim" onClick={() => connect()}>
+      <button type="button" className="btn slim connect" onClick={() => connect()}>
         Connect a wallet
       </button>
     );

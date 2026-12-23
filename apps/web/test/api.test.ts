@@ -107,4 +107,24 @@ describe("a wrong clock", () => {
     await api.vault(contract(1));
     expect(Math.abs(now() - real)).toBeLessThanOrEqual(1);
   });
+
+  it("isn't seen in a reply that only waited for the app to start", async () => {
+    vi.resetModules();
+    const [{ api }, { now }] = await Promise.all([
+      import("../src/data/api.ts"),
+      import("../src/data/time.ts"),
+    ]);
+    const real = Math.floor(Date.now() / 1000);
+    const waited = { name: `https://x.test/api/vaults/${contract(1)}`, responseEnd: 0 };
+    vi.spyOn(performance, "getEntriesByType").mockReturnValue([waited as never]);
+    vi.spyOn(performance, "now").mockReturnValue(20_000);
+    const old = { Date: new Date((real - 20) * 1000).toUTCString() };
+    reply(vault(), old);
+    await api.vault(contract(1));
+    expect(Math.abs(now() - real)).toBeLessThanOrEqual(1);
+    // Only the first reply can have waited. From then on the difference is the clock's.
+    await api.vault(contract(1));
+    expect(Math.abs(now() - (real - 20))).toBeLessThanOrEqual(1);
+    vi.restoreAllMocks();
+  });
 });

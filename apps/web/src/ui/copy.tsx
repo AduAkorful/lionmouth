@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 
-/** Copies a text, and says so for a moment. */
+/** Copies a text, and says so for a moment. `of` tells it from others that say the same. */
 export function CopyButton({
   text,
+  of,
   children = "Copy",
   className = "link",
 }: {
   text: string;
+  of?: string;
   children?: string;
   className?: string;
 }) {
@@ -24,6 +26,7 @@ export function CopyButton({
   return (
     <button type="button" className={className} onClick={() => void copy()} aria-live="polite">
       {copied === null ? children : copied ? "Copied" : "Copying is blocked here"}
+      {of && copied === null && <span className="hidden"> of {of}</span>}
     </button>
   );
 }

@@ -1,16 +1,21 @@
 import { QueryClientProvider } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { Route, Switch } from "wouter";
 
 import { AccountProvider } from "./account/account-context.tsx";
+import { whenIdle } from "./data/idle.ts";
 import { queries } from "./data/queries.ts";
+import { fetchStellar } from "./data/stellar.ts";
 import { JoinScreen } from "./setup/join-screen.tsx";
 import { NewVaultScreen } from "./setup/new-vault-screen.tsx";
 import { NotFound } from "./ui/not-found.tsx";
+import { AnswerScreen } from "./vault/question-screen.tsx";
 import { VaultFrame } from "./vault/vault-frame.tsx";
 import { VaultsScreen } from "./vaults/vaults-screen.tsx";
 
 /** Everything behind the front page. */
 export function Inside() {
+  useEffect(() => whenIdle(fetchRest), []);
   return (
     <QueryClientProvider client={queries}>
       <AccountProvider>
@@ -26,4 +31,11 @@ export function Inside() {
       </AccountProvider>
     </QueryClientProvider>
   );
+}
+
+/** What someone needs as soon as they do something here, and no screen needs to appear. */
+function fetchRest(): void {
+  void fetchStellar();
+  // If this fails, opening a request tries again and says so.
+  AnswerScreen.fetch().catch(() => {});
 }

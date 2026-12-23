@@ -97,8 +97,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       signAnswer: async (text, key, options) => {
         const wallet = current();
         // Said before the window opens, because pressing the button there couldn't help.
-        if (wallet) signerFor(wallet, key);
-        return ask(text, true, (wallet) => signerFor(wallet, key)(text), options);
+        if (wallet) await signerFor(wallet, key);
+        return ask(text, true, async (wallet) => (await signerFor(wallet, key))(text), options);
       },
       signJoin: (text, options) =>
         ask(

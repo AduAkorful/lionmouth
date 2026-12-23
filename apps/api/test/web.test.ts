@@ -17,7 +17,9 @@ beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), "lionmouth-"));
   const web = join(folder, "dist");
   mkdirSync(join(web, "assets"), { recursive: true });
-  writeFileSync(join(web, "index.html"), "<title>Lionmouth</title>");
+  for (const page of ["index", "thief", "game", "app"]) {
+    writeFileSync(join(web, `${page}.html`), `<title>${page}</title>`);
+  }
   writeFileSync(join(web, "mark.svg"), "<svg/>");
   writeFileSync(join(web, "assets", "index-abc123.js"), "start()");
   writeFileSync(join(folder, "secret.txt"), "secret");
@@ -27,15 +29,70 @@ beforeEach(() => {
 afterEach(() => rmSync(folder, { recursive: true }));
 
 describe("the app's own files", () => {
-  it.each(["/", "/vaults", "/v/CABC/payments/3", `/join/${"0".repeat(32)}`, "/index.html"])(
-    "shows the app at %s, and always the newest one",
-    async (path) => {
-      const reply = await app.request(path);
-      expect([reply.status, await reply.text()]).toEqual([200, "<title>Lionmouth</title>"]);
-      expect(reply.headers.get("Content-Type")).toContain("text/html");
-      expect(reply.headers.get("Cache-Control")).toBe("no-cache");
-    },
-  );
+  it.each([
+    ["/", "index"],
+    ["/index.html", "index"],
+    ["/thief", "thief"],
+    ["/thief/0123", "game"],
+    ["/vaults", "app"],
+    ["/v/CABC/q/3", "app"],
+    [`/join/${"0".repeat(32)}`, "app"],
+    ["/thieves", "app"],
+  ])("shows the page for %s, and always the newest one", async (path, page) => {
+    const reply = await app.request(path);
+    expect([reply.status, await reply.text()]).toEqual([200, `<title>${page}</title>`]);
+    expect(reply.headers.get("Content-Type")).toContain("text/html");
+    expect(reply.headers.get("Cache-Control")).toBe("no-cache");
+  });
+
+  it("doesn't send a page again that the browser has already", async () => {
+    const etag = (await app.request("/vaults")).headers.get("ETag")!;
+    const again = await app.request("/vaults", { headers: { "If-None-Match": etag } });
+    expect([again.status, await again.text()]).toEqual([304, ""]);
+    expect(again.headers.get("Content-Security-Policy")).toContain("default-src 'self'");
+
+    writeFileSync(join(folder, "dist", "app.html"), "<title>newer</title>");
+    const newer = await app.request("/vaults", { headers: { "If-None-Match": etag } });
+    expect([newer.status, await newer.text()]).toEqual([200, "<title>newer</title>"]);
+  });
+
+  it("tells the browser at once what the app will ask for", async () => {
+    const vault = "CDGRH5PQLVCRQDCVU5SMRJ7DTTF7H4COJ56BZ7GYWRT5I7RXF6JFNR46";
+    const id = "0123456789abcdef".repeat(2);
+    const asked = async (path: string) =>
+      /^<(.+)>; rel=preload; as=fetch; crossorigin$/.exec(
+        (await app.request(path)).headers.get("Link") ?? "",
+      )?.[1];
+    expect(await asked(`/v/${vault}`)).toBe(`/api/vaults/${vault}`);
+    expect(await asked(`/v/${vault}/q/3`)).toBe(`/api/vaults/${vault}`);
+    expect(await asked(`/join/${id}`)).toBe(`/api/setups/${id}`);
+    expect(await asked(`/thief/${id}`)).toBe(`/api/thief/${id}`);
+    for (const path of ["/", "/thief", "/vaults", "/v/CABC", `/v/${vault}x`, `/join/${id}/x`]) {
+      expect([path, (await app.request(path)).headers.get("Link")]).toEqual([path, null]);
+    }
+  });
+
+  it("sends the small copy of a file to browsers that can read it", async () => {
+    const files = ["app.html", "assets/index-abc123.js"];
+    for (const file of files) {
+      writeFileSync(join(folder, "dist", `${file}.br`), "br");
+      writeFileSync(join(folder, "dist", `${file}.gz`), "gz");
+    }
+    for (const path of ["/vaults", "/assets/index-abc123.js"]) {
+      const ask = async (accepted: string) => {
+        const { headers } = await app.request(path, { headers: { "Accept-Encoding": accepted } });
+        return [headers.get("Content-Encoding"), headers.get("Vary")];
+      };
+      expect(await ask("gzip, deflate, br, zstd")).toEqual(["br", "Accept-Encoding"]);
+      expect(await ask("gzip")).toEqual(["gzip", "Accept-Encoding"]);
+      expect((await ask("identity"))[0]).toBeNull();
+    }
+    const script = await app.request("/assets/index-abc123.js", {
+      headers: { "Accept-Encoding": "br" },
+    });
+    expect(script.headers.get("Content-Type")).toContain("javascript");
+    expect(script.headers.get("Cache-Control")).toContain("immutable");
+  });
 
   it("lets browsers keep files whose names change with their contents", async () => {
     const script = await app.request("/assets/index-abc123.js");

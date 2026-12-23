@@ -1,9 +1,9 @@
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 
 import { flawInAction } from "./actions.js";
-import { hasSigned } from "./keys.js";
 import { DRAND, fetchKey, lock, unlock, type DrandClient } from "./lock.js";
 import { hashSentence, writeSentence } from "./sentence.js";
+import { hasSigned } from "./signatures.js";
 import type {
   Action,
   Answer,

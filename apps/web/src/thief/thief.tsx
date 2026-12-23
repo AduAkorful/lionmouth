@@ -7,6 +7,7 @@ import { peopleOf } from "../data/people.ts";
 import { queries, useGame, useShowGame } from "../data/queries.ts";
 import { reasonOf } from "../data/words.ts";
 import { FrontBar } from "../landing/front-bar.tsx";
+import { useAlive } from "../ui/alive.ts";
 import { Button } from "../ui/button.tsx";
 import { Hint } from "../ui/hint.tsx";
 import { Needed } from "../ui/needed.tsx";
@@ -67,6 +68,7 @@ const crew = (ready: boolean) =>
 
 function Start({ problem = null, isOver = false }: { problem?: string | null; isOver?: boolean }) {
   const heading = usePage("Rob a vault", "start");
+  const alive = useAlive();
   const start = useStart();
   const people = crew(true);
   return (
@@ -82,7 +84,7 @@ function Start({ problem = null, isOver = false }: { problem?: string | null; is
             Esi sign for it, and two of them have to write the same thing before anything happens.
           </p>
           <p>You win when the money reaches your wallet. It can be done.</p>
-          <Button className="btn" busy={start.isPending} onClick={() => start.mutate()}>
+          <Button className="btn" busy={!alive || start.isPending} onClick={() => start.mutate()}>
             Get a vault to rob
           </Button>
           <Hint>{start.error ? reasonOf(start.error) : problem}</Hint>

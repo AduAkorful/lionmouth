@@ -5,17 +5,19 @@
  * That is only acceptable because they work on Stellar's test network, where money is free. This is
  * the only file that handles such a key, and it must never be logged or sent anywhere.
  */
-import { ASSETS, quantumSafePair } from "@lionmouth/shared";
-import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
+import { ASSETS } from "@lionmouth/shared";
+import { Networks } from "@stellar/stellar-sdk";
 
-import { send, writeAccept } from "../data/calls.ts";
 import { fromHex, toHex } from "../data/hex.ts";
-import { fund } from "./account.ts";
+import { fund, send, writeAccept } from "../data/stellar.ts";
 import { WalletError } from "./error.ts";
+import { load } from "./load.ts";
 import { slot } from "./slot.ts";
 import { checked, type Wallet } from "./wallet.ts";
 
 export const TEST = "test";
+
+const library = () => load(import("./library.ts"));
 
 interface Kept {
   name: string;
@@ -65,6 +67,7 @@ export function find(address: string): Wallet | null {
  * account. Nothing is kept if that fails.
  */
 export async function make(name: string, quantumSafe: boolean): Promise<Wallet> {
+  const { Keypair } = await library();
   const key = Keypair.random();
   const address = key.publicKey();
   await fund(address);
@@ -83,6 +86,7 @@ export async function make(name: string, quantumSafe: boolean): Promise<Wallet> 
  * there stays there. It is only for trying things out.
  */
 export async function makePayee(codes: readonly string[]): Promise<string> {
+  const { Keypair, TransactionBuilder } = await library();
   const key = Keypair.random();
   const address = key.publicKey();
   await fund(address);
@@ -112,7 +116,8 @@ function open({ name, address, seed }: Kept): Wallet {
     }
     return entry;
   };
-  const key = () => Keypair.fromSecret(stored().secret);
+  const key = async () => (await library()).Keypair.fromSecret(stored().secret);
+  const pair = async (seed: string) => (await library()).quantumSafePair(fromHex(seed));
   return checked(
     {
       kind: TEST,
@@ -121,16 +126,17 @@ function open({ name, address, seed }: Kept): Wallet {
       address,
       ...(seed && {
         quantumSafe: {
-          key: quantumSafePair(fromHex(seed)).key,
-          sign: async (text) => quantumSafePair(fromHex(stored().seed ?? "")).sign(text),
+          key: async () => (await pair(seed)).key,
+          sign: async (text) => (await pair(stored().seed ?? "")).sign(text),
         },
       }),
     },
     {
-      signMessage: async (text) => key().signMessage(text),
+      signMessage: async (text) => (await key()).signMessage(text),
       async signTransaction(xdr) {
+        const { TransactionBuilder } = await library();
         const transaction = TransactionBuilder.fromXdr(xdr, Networks.TESTNET);
-        transaction.sign(key());
+        transaction.sign(await key());
         return transaction.toXdr();
       },
     },

@@ -5,7 +5,7 @@ import { Link } from "wouter";
 
 import { answers } from "../data/keep.ts";
 import type { Person } from "../data/people.ts";
-import { sealedHash } from "../data/reads.ts";
+import { sealedHash } from "../data/stellar.ts";
 import { byWhen, lengthInWords, whenOf } from "../data/time.ts";
 import { list } from "../data/words.ts";
 import { useNight } from "../rings/night.ts";

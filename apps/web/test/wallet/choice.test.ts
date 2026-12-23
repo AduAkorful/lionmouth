@@ -86,10 +86,10 @@ describe("a test wallet with a quantum-safe key", () => {
   it("signs answers with that key, and transactions with its ordinary one", async () => {
     const { makeTestWallet, signerFor } = await openPage();
     const wallet = await makeTestWallet("Esi", true);
-    const { key } = wallet.quantumSafe!;
+    const key = await wallet.quantumSafe!.key();
     expect(key.tag).toBe("MlDsa65");
 
-    const signature = await signerFor(wallet, key)(SENTENCE);
+    const signature = await (await signerFor(wallet, key))(SENTENCE);
     expect(signature.tag).toBe("MlDsa65");
     expect(hasSigned(key, SENTENCE, signature)).toBe(true);
     expect(hasSigned(key, SENTENCE.replace("17", "18"), signature)).toBe(false);
@@ -102,7 +102,7 @@ describe("a test wallet with a quantum-safe key", () => {
     const { makeTestWallet, signerFor } = await openPage();
     const wallet = await makeTestWallet("Esi", true);
     const key = accountKey(wallet.address);
-    const signature = await signerFor(wallet, key)(SENTENCE);
+    const signature = await (await signerFor(wallet, key))(SENTENCE);
     expect(signature.tag).toBe("Ed25519");
     expect(hasSigned(key, SENTENCE, signature)).toBe(true);
   });
@@ -111,13 +111,14 @@ describe("a test wallet with a quantum-safe key", () => {
     const page = await openPage();
     const esi = await page.makeTestWallet("Esi", true);
     const yaw = await page.makeTestWallet("Yaw", true);
-    expect(yaw.quantumSafe!.key).not.toEqual(esi.quantumSafe!.key);
+    const key = await esi.quantumSafe!.key();
+    expect(await yaw.quantumSafe!.key()).not.toEqual(key);
 
     const next = await openPage(page);
     const again = next.useTestWallet(esi.address);
-    expect(again.quantumSafe!.key).toEqual(esi.quantumSafe!.key);
+    expect(await again.quantumSafe!.key()).toEqual(key);
     const signature = await again.quantumSafe!.sign(SENTENCE);
-    expect(hasSigned(esi.quantumSafe!.key, SENTENCE, signature)).toBe(true);
+    expect(hasSigned(key, SENTENCE, signature)).toBe(true);
   });
 
   it("is refused before it signs anything if the vault knows another key", async () => {
@@ -126,7 +127,7 @@ describe("a test wallet with a quantum-safe key", () => {
     for (const quantumSafe of [true, false]) {
       const wallet = await makeTestWallet("Esi", quantumSafe);
       const sign = vi.spyOn(wallet, "signMessage");
-      expect(() => signerFor(wallet, other)).toThrow(/quantum-safe key that this wallet/);
+      await expect(signerFor(wallet, other)).rejects.toThrow(/quantum-safe key that this wallet/);
       expect(sign).not.toHaveBeenCalled();
     }
   });

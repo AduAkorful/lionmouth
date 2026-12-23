@@ -1,13 +1,16 @@
 import type { QuestionView } from "@lionmouth/shared";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 import { useNow } from "../ui/clock.tsx";
 import { Message } from "../ui/not-found.tsx";
-import { AnswerScreen } from "./answer-screen.tsx";
+import { screen } from "../ui/screen.tsx";
 import { ResultScreen } from "./result-screen.tsx";
 import { SealedScreen } from "./sealed-screen.tsx";
 import { hasSealed, stageOf, wasOpened } from "./tally.ts";
 import { useVaultHere } from "./vault-context.tsx";
+
+/** Writing an answer takes Stellar's library and the encryption. Looking at a request doesn't. */
+export const AnswerScreen = screen(async () => (await import("./answer-screen.tsx")).AnswerScreen);
 
 /** One request, from the first answer to the result. It follows along as things happen. */
 export function QuestionScreen({ id }: { id: number }) {
@@ -28,7 +31,15 @@ export function QuestionScreen({ id }: { id: number }) {
     me !== null && stageOf(question, now) === "sealing" && !hasSealed(question, me);
   return mustAnswer ? (
     // Another wallet starts with an empty form, and never hands in what this one signed.
-    <AnswerScreen key={me.wallet} question={question} me={me} />
+    <Suspense
+      fallback={
+        <p className="loading" role="status">
+          Getting the form ready
+        </p>
+      }
+    >
+      <AnswerScreen key={me.wallet} question={question} me={me} />
+    </Suspense>
   ) : (
     <SealedScreen question={question} revealed={revealed} />
   );

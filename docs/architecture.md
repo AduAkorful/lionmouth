@@ -269,6 +269,16 @@ apps/web/src
 - **What it remembers:** a signer's own answer until they clear the browser, so they can look up what they signed, and the code that lets the person who started a vault create it. None of it is needed to use a vault.
 - **Test wallets:** so that anyone can try it without installing anything. They live in the browser, only work on testnet, and one person can play every signer.
 
+### Loading
+
+An invite is often opened on a phone, so a page has to show before its code has arrived.
+
+- **Pages drawn ahead:** the front page and the thief's first page are drawn when the app is built, and are complete without any code. Every other page starts with its top. Until the code is there, whatever can't answer a tap yet says so.
+- **Only what a page needs:** Stellar's library and the encryption are most of the code, and no page needs them to appear. They arrive once the page has nothing better to do. The build fails if a page starts with them again.
+- **Nothing found out late:** each page carries its styles, and names the files it needs. For a vault, an invite or a robbery, the backend also names the data, so the browser asks for that while the code is still on its way.
+- **Small files:** everything is compressed once, when the app is built. Files whose names change with their contents are kept for good, and a page is only sent again if it changed.
+- **The rings:** only those near the window are drawn, their shapes are worked out a few milliseconds at a time, and the drawing stops when nothing moves.
+
 ## Around the contract
 
 ```text
@@ -308,11 +318,12 @@ Making a vault takes about two minutes, so the backend keeps one ready. `THIEF_V
 ## Tested so far
 
 - **Contract:** 109 tests, run on the source and on the compiled code that is on testnet, and 4 for the example pool. One plays five people making random calls at random times and compares the vault with a separate record of who signed what. Others let a hostile token, and a hostile contract the vault calls, attack it from inside.
-- **Shared library:** 249 tests, using a real key that drand has published. We also took 3,975 real calls from mainnet, and Rust and TypeScript put every one into the same words.
-- **Backend:** 263 tests.
-- **App:** 321 tests. They cover what it writes, checks and says, but not how it looks. For 5,192 made-up calls to 35 contracts on mainnet, its forms produced the same bytes as Stellar's own library.
+- **Shared library:** 250 tests, using a real key that drand has published. We also took 3,975 real calls from mainnet, and Rust and TypeScript put every one into the same words.
+- **Backend:** 270 tests.
+- **App:** 322 tests. They cover what it writes, checks and says, but not how it looks. For 5,192 made-up calls to 35 contracts on mainnet, its forms produced the same bytes as Stellar's own library.
 - **Do the tests notice?** We broke copies of the contract in 52 ways, such as skipping the signature check or letting a call take more money than it names, copies of the backend in 65, such as paying before the wait is over or creating a vault twice, and what the thief demo says in 6. The tests now catch all 123. Of those 52, we tried 38 before calls were added and 14 after.
 - **Screens:** four AI testers went through the app: as a newcomer, as a team, with a keyboard and a screen reader, and with bad input and lost connections. We fixed the 63 problems they found. Nobody outside the project has tried it yet.
+- **Speed:** measured in Chrome set to act like a phone on slow 4G with a processor four times slower than our computer. The front page shows after about 1.4 seconds and the thief's first page after 1. A vault's page shows its top within a second, and is complete after 3.5 to 4. Taps and keys got their answer in at most 0.4 seconds.
 - **Testnet:** thirteen payments and seven calls in four vaults, with a fooled signer, a hidden answer, an attempt to be paid twice, a call that takes more than it says, a quantum-safe signer, and a backend that was killed halfway. Every attack of the thief demo was played there too. See [testnet.md](testnet.md).
 
 Not tested yet: a real wallet extension. The scripts sign with Stellar's own library, and the browser run with the app's test wallets. The four AI testers saw the app before it could make calls. We checked the screens for calls ourselves.

@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 
 import { useAccount } from "../account/account-context.tsx";
 import { api } from "../data/api.ts";
-import { writeStop } from "../data/calls.ts";
+import { writeStop } from "../data/stellar.ts";
 import type { Person } from "../data/people.ts";
 import { useShowVault } from "../data/queries.ts";
 import { reasonOf } from "../data/words.ts";

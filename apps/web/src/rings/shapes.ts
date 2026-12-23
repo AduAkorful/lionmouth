@@ -76,27 +76,81 @@ export function numbersFrom(text: string): () => number {
   };
 }
 
-type Point = readonly [distance: number, height: number];
+/**
+ * One of the waves that a line is made of. It goes round `times` times on its way round the ring, which
+ * is always less often than the line has points.
+ */
+interface Wave {
+  times: number;
+  size: number;
+  start: number;
+}
 
-function draw(each: (layer: Layer, index: number, line: number, angle: number) => Point): Shape {
-  const out = new Float32Array(POINTS * 2);
+interface Line {
+  waves: readonly Wave[];
+  /** How far from the centre a point is, given what the waves add up to there. */
+  distance: (out: number) => number;
+  /** How much of the waves' height is used. */
+  lift: number;
+}
+
+/** The sine and cosine of each step round the circle. A line of 480 points takes 480 steps. */
+const circles = new Map<number, { sine: Float64Array; cosine: Float64Array }>();
+function circleOf(points: number) {
+  const known = circles.get(points);
+  if (known) return known;
+  const angles = Float64Array.from({ length: points }, (_, i) => (i / points) * TURN);
+  const circle = { sine: angles.map(Math.sin), cosine: angles.map(Math.cos) };
+  circles.set(points, circle);
+  return circle;
+}
+
+/**
+ * A shape is 27,000 points of up to six waves each, and some screens need many shapes at once. Every
+ * wave closes after a whole number of turns, so all of its points are on the circle's own steps, and
+ * only the start of each wave needs a sine of its own. That is about four times as fast.
+ */
+function draw(each: (layer: Layer, index: number, line: number) => Line): Shape {
+  const shape = new Float32Array(POINTS * 2);
   let at = 0;
   LAYERS.forEach((layer, index) => {
-    for (let line = 0; line < layer.lines; line += 1) {
-      for (let point = 0; point < layer.points; point += 1) {
-        const [distance, height] = each(layer, index, line, (point / layer.points) * TURN);
-        out[at++] = distance;
-        out[at++] = height;
+    const { points } = layer;
+    const { sine, cosine } = circleOf(points);
+    const out = new Float64Array(points);
+    const up = new Float64Array(points);
+    for (let number = 0; number < layer.lines; number += 1) {
+      const line = each(layer, index, number);
+      out.fill(0);
+      up.fill(0);
+      for (const { times, size, start } of line.waves) {
+        const along = size * Math.cos(start);
+        const across = size * Math.sin(start);
+        let step = 0;
+        for (let point = 0; point < points; point += 1) {
+          const s = sine[step]!;
+          const c = cosine[step]!;
+          out[point]! += s * along + c * across;
+          up[point]! += c * along - s * across;
+          step += times;
+          if (step >= points) step -= points;
+        }
+      }
+      for (let point = 0; point < points; point += 1) {
+        shape[at++] = line.distance(out[point]!);
+        shape[at++] = up[point]! * line.lift;
       }
     }
   });
-  return out;
+  return shape;
 }
 
 const flat = (layer: Layer, line: number) => (line / (layer.lines - 1) - 0.5) * layer.spread * 1.5;
 
 function blank(): Shape {
-  return draw((layer, _, line) => [layer.radius + flat(layer, line), 0]);
+  return draw((layer, _, line) => {
+    const distance = layer.radius + flat(layer, line);
+    return { waves: [], distance: () => distance, lift: 0 };
+  });
 }
 
 function weave(seed: string, strength: number): Shape {
@@ -111,14 +165,18 @@ function weave(seed: string, strength: number): Shape {
     start: next() * TURN,
     rippleStart: next() * TURN,
   }));
-  return draw((layer, index, line, angle) => {
-    const wave = waves[index]!;
+  return draw((layer, index, line) => {
+    const { big, small, height, ripple, skip, start, rippleStart } = waves[index]!;
     const turn = (line / layer.lines) * TURN;
-    const u = wave.big * angle + turn + wave.start;
-    const v = wave.small * angle - wave.skip * turn + wave.rippleStart;
-    const out = wave.height * Math.sin(u) + wave.ripple * Math.sin(v);
-    const up = wave.height * Math.cos(u) + wave.ripple * Math.cos(v);
-    return [layer.radius + strength * out + (1 - strength) * flat(layer, line), strength * up];
+    const middle = layer.radius + (1 - strength) * flat(layer, line);
+    return {
+      waves: [
+        { times: big, size: height, start: turn + start },
+        { times: small, size: ripple, start: rippleStart - skip * turn },
+      ],
+      distance: (out) => middle + strength * out,
+      lift: strength,
+    };
   });
 }
 
@@ -133,21 +191,18 @@ function tangle(seed: string): Shape {
   const lines = LAYERS.map((layer) =>
     Array.from({ length: layer.lines }, () => [next() * 1.5, 0.6 + next() * 0.75] as const),
   );
-  return draw((layer, index, line, angle) => {
+  return draw((layer, index, line) => {
     const [offset, size] = lines[index]![line]!;
-    let out = 0;
-    let up = 0;
-    for (const wave of waves) {
-      const u =
-        wave.times * angle +
-        wave.start +
-        wave.drift * (line / layer.lines) * 3.1 +
-        offset * (wave.times % 3);
-      out += wave.size * Math.sin(u);
-      up += wave.size * Math.cos(u);
-    }
-    // Held inside the ring's own band, so a sealed part never spills over its neighbours.
-    const held = 1.25 * Math.tanh(out / 1.25) * layer.spread * 0.62 * size;
-    return [Math.max(0.36, layer.radius + held), up * 0.17 * size];
+    const reach = 1.25 * layer.spread * 0.62 * size;
+    return {
+      waves: waves.map(({ times, size, start, drift }) => ({
+        times,
+        size,
+        start: start + drift * (line / layer.lines) * 3.1 + offset * (times % 3),
+      })),
+      // Held inside the ring's own band, so a sealed part never spills over its neighbours.
+      distance: (out) => Math.max(0.36, layer.radius + Math.tanh(out / 1.25) * reach),
+      lift: 0.17 * size,
+    };
   });
 }

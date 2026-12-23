@@ -1,3 +1,36 @@
+/*
+ * What the text is written in until its own font arrives. Both take up as much room as that one does,
+ * so nothing moves when it does. Android has no Arial, and Apple has no Roboto.
+ */
+@font-face {
+  font-family: "Almost Mona Sans";
+  src: local("Arial");
+  font-weight: 100 500;
+  size-adjust: 103.5%;
+  ascent-override: 105%;
+  descent-override: 31%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Almost Mona Sans";
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  font-weight: 501 900;
+  size-adjust: 103.5%;
+  ascent-override: 105%;
+  descent-override: 31%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Almost Mona Sans on Android";
+  src: local("Roboto"), local("Roboto-Regular");
+  size-adjust: 114%;
+  ascent-override: 95.5%;
+  descent-override: 28%;
+  line-gap-override: 0%;
+}
+
 :root {
   --paper: #18133c;
   --deep: #090714;
@@ -31,6 +64,8 @@ body {
   color: var(--ink);
   font:
     400 17px/1.5 "Mona Sans Variable",
+    "Almost Mona Sans",
+    "Almost Mona Sans on Android",
     system-ui,
     sans-serif;
   overflow-x: clip;
@@ -395,6 +430,13 @@ legend {
   font-size: 13.5px;
 }
 
+/* An iPhone zooms in on a field with smaller letters than this, and stays there. */
+@media (pointer: coarse) {
+  .box.mono {
+    font-size: 16px;
+  }
+}
+
 /* For values with parts of their own. A line on the left shows what belongs together. */
 .inner {
   display: grid;
@@ -545,6 +587,12 @@ select.box option {
 .lines .mono a,
 .whole-words {
   white-space: nowrap;
+}
+
+/* Small letters are hard to hit, so there is more to hit than one sees. This moves nothing. */
+.lines a.mono,
+.mono a {
+  padding-block: 14px;
 }
 
 .lines .end {

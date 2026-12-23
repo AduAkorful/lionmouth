@@ -2,7 +2,7 @@ import { VAULT_RELEASES } from "@lionmouth/shared";
 import { useQuery } from "@tanstack/react-query";
 
 import { useComparison } from "../data/checks.ts";
-import { readCode } from "../data/reads.ts";
+import { readCode } from "../data/stellar.ts";
 import { lengthInWords } from "../data/time.ts";
 import { count, explorer, list, sentence } from "../data/words.ts";
 import { CopyButton } from "../ui/copy.tsx";

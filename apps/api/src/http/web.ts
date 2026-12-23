@@ -2,7 +2,9 @@ import { existsSync } from "node:fs";
 import { join, sep } from "node:path";
 
 import { serveStatic } from "@hono/node-server/serve-static";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
+import { except } from "hono/combine";
+import { etag } from "hono/etag";
 import { secureHeaders } from "hono/secure-headers";
 
 /** Stellar, the helper that hands out test money, and drand, which the browser asks by itself. */
@@ -38,26 +40,57 @@ export const guard = secureHeaders({
   strictTransportSecurity: "max-age=15552000",
 });
 
+/**
+ * The built page for a path. Each one starts with what is on that screen, so there is something to read
+ * before the app itself has arrived. `apps/web/build/pages.ts` makes them.
+ */
+const pageAt = (path: string): string =>
+  path === "/"
+    ? "index.html"
+    : path === "/thief"
+      ? "thief.html"
+      : path.startsWith("/thief/")
+        ? "game.html"
+        : "app.html";
+
+/** What the app is going to ask the API for first, by the path it opens on. */
+const FIRST_ASKED: readonly (readonly [RegExp, string])[] = [
+  [/^\/v\/(C[A-Z2-7]{55})(?:\/|$)/, "/api/vaults/"],
+  [/^\/join\/([0-9a-f]{32})$/, "/api/setups/"],
+  [/^\/thief\/([0-9a-f]{32})$/, "/api/thief/"],
+];
+
+/** Makes the browser ask for it along with the app's code, and not only once that has arrived. */
+function askAhead(c: Context): void {
+  for (const [page, api] of FIRST_ASKED) {
+    const id = page.exec(c.req.path)?.[1];
+    if (id) c.header("Link", `<${api}${id}>; rel=preload; as=fetch; crossorigin`);
+  }
+}
+
 /** The built app, or null if it isn't there. */
 export function serveWeb(folder: string): Hono | null {
   if (!existsSync(join(folder, "index.html"))) return null;
   const hashed = join(folder, "assets") + sep;
+  const options = {
+    // The build leaves a small copy next to each file.
+    precompressed: true,
+    onFound: (path: string, c: Context) => {
+      // These names change with their contents. Everything else has to be asked for again.
+      const forever = path.startsWith(hashed);
+      c.header("Cache-Control", forever ? "public, max-age=31536000, immutable" : "no-cache");
+    },
+  };
   const app = new Hono();
-  app.use(
-    serveStatic({
-      root: folder,
-      onFound: (path, c) => {
-        // These names change with their contents. Everything else has to be asked for again.
-        const forever = path.startsWith(hashed);
-        c.header("Cache-Control", forever ? "public, max-age=31536000, immutable" : "no-cache");
-      },
+  // The app has its own screen for each path. A missing file is a mistake, and stays one.
+  const isFile = (c: Context) => /\.[^/]*$/.test(c.req.path);
+  app.get(
+    "*",
+    except(isFile, etag(), (c, next) => {
+      askAhead(c);
+      return serveStatic({ ...options, path: join(folder, pageAt(c.req.path)) })(c, next);
     }),
   );
-  // The app has its own screen for each path. A missing file is a mistake, and stays one.
-  app.get("*", async (c, next) => {
-    if (/\.[^/]*$/.test(c.req.path)) return next();
-    c.header("Cache-Control", "no-cache");
-    return serveStatic({ path: join(folder, "index.html") })(c, next);
-  });
+  app.use(serveStatic({ ...options, root: folder }));
   return app;
 }

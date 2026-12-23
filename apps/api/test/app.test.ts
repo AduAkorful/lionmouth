@@ -151,6 +151,20 @@ describe("telling visitors apart", () => {
 });
 
 describe("live updates", () => {
+  it("arrive one by one, while every other answer is made smaller", async () => {
+    const accepted = { headers: { "Accept-Encoding": "gzip" } };
+    for (let i = 0; i < 5; i += 1) stellar.ask();
+    await backend.vaults.refresh(VAULT);
+    const answer = await app.request(`/api/vaults/${VAULT}`, accepted);
+    expect(answer.headers.get("Content-Encoding")).toBe("gzip");
+    const text = new Response(answer.body!.pipeThrough(new DecompressionStream("gzip")));
+    expect(((await text.json()) as VaultView).questions).toHaveLength(5);
+
+    const live = await app.request(`/api/vaults/${VAULT}/live`, accepted);
+    expect(live.headers.get("Content-Encoding")).toBeNull();
+    await live.body!.cancel();
+  });
+
   it("sends the vault at once, then again after each change, and ends when the server stops", async () => {
     const reply = await app.request(`/api/vaults/${VAULT}/live`);
     expect(reply.headers.get("Content-Type")).toContain("text/event-stream");

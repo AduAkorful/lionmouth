@@ -1,11 +1,10 @@
 import { ASSETS, formatAmount, type KnownAsset } from "@lionmouth/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
-import { send, writeAccept } from "../data/calls.ts";
+import { fund, readAccount, send, writeAccept } from "../data/stellar.ts";
 import { reasonOf } from "../data/words.ts";
 import { CopyButton } from "../ui/copy.tsx";
 import { Dialog } from "../ui/dialog.tsx";
-import { fund, readAccount } from "../wallet/account.ts";
 import { disconnect, type Wallet } from "../wallet/index.ts";
 import { Button } from "../ui/button.tsx";
 import { useAccount } from "./account-context.tsx";

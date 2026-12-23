@@ -10,7 +10,8 @@ export { formatAmount, parseAmount } from "./amount.js";
 export type * from "./api.js";
 export { ASSETS, isAssetCode, type AssetCode, type KnownAsset } from "./assets.js";
 export { base64ToBytes, bytesToBase64 } from "./base64.js";
-export { accountKey, hasSigned, QUANTUM_SAFE, quantumSafeKey, quantumSafePair } from "./keys.js";
+export { hasJoined, provenKey } from "./joining.js";
+export { accountKey, quantumSafeKey } from "./keys.js";
 export {
   DRAND,
   fetchKey,
@@ -36,14 +37,13 @@ export {
   type Flaw,
   flawInTerms,
   hashTerms,
-  hasJoined,
   LIMITS,
   NAME_RULE,
   neededRange,
-  provenKey,
   seatKey,
   writeJoin,
 } from "./setup.js";
+export { hasSigned, QUANTUM_SAFE, quantumSafePair } from "./signatures.js";
 export { completeCall, firstError, PatientServer } from "./stellar.js";
 export { THEFT } from "./thief.js";
 export { Client as VaultClient, Error as vaultErrors } from "./vault/index.js";

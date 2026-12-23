@@ -5,10 +5,9 @@ import { Link } from "wouter";
 
 import { useAccount } from "../account/account-context.tsx";
 import { CIRCLE_FAUCET, useBalances } from "../account/account-dialog.tsx";
-import { NeedWallet } from "../account/need-wallet.tsx";
 import { useWallet } from "../account/use-wallet.ts";
 import { api, ApiError } from "../data/api.ts";
-import { writeDeposit } from "../data/calls.ts";
+import { fund, writeDeposit } from "../data/stellar.ts";
 import { useShowVault } from "../data/queries.ts";
 import { explorer, list, reasonOf } from "../data/words.ts";
 import { amountHint, AmountInput, finished } from "../ui/amount-input.tsx";
@@ -17,7 +16,6 @@ import { CopyButton } from "../ui/copy.tsx";
 import { Hint, useHint } from "../ui/hint.tsx";
 import { usePage } from "../ui/page.ts";
 import { QrCode } from "../ui/qr.tsx";
-import { fund } from "../wallet/account.ts";
 import type { Wallet } from "../wallet/index.ts";
 import { Holdings } from "./holdings.tsx";
 import { useVaultHere } from "./vault-context.tsx";
@@ -41,7 +39,11 @@ export function AddMoneyScreen() {
       <div className="halves">
         <section>
           <h2>From your wallet</h2>
-          {wallet ? <Deposit wallet={wallet} /> : <NeedWallet>to send from it.</NeedWallet>}
+          {wallet ? (
+            <Deposit wallet={wallet} />
+          ) : (
+            <p className="soft">You can send from here once your wallet is connected.</p>
+          )}
         </section>
         <section>
           <h2>From somewhere else</h2>

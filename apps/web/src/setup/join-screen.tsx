@@ -1,4 +1,4 @@
-import { hasJoined, type SetupView, writeJoin } from "@lionmouth/shared";
+import { type SetupView, writeJoin } from "@lionmouth/shared";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
@@ -6,7 +6,7 @@ import { Link, useLocation } from "wouter";
 import { useAccount } from "../account/account-context.tsx";
 import { useWallet } from "../account/use-wallet.ts";
 import { api, ApiError } from "../data/api.ts";
-import { useNewVault } from "../data/checks.ts";
+import { useForged, useNewVault } from "../data/checks.ts";
 import { toHex } from "../data/hex.ts";
 import { setups } from "../data/keep.ts";
 import { peopleOf } from "../data/people.ts";
@@ -61,10 +61,16 @@ function Setup({ setup, offline }: { setup: SetupView; offline: boolean }) {
   const free = people.filter((person) => person.wallet === null);
   const ownerCode = setups.find(id)?.ownerCode ?? null;
   const { join, problem: joinProblem, busy } = useJoin(setup);
-  const forged = seats.filter(
-    ({ wallet, signature, quantumSafe }, seat) =>
-      wallet && !hasJoined(id, terms, seat, { wallet, signature: signature ?? "", quantumSafe }),
-  );
+  const { data: forged = [], error: unchecked, isPlaceholderData, isPending } = useForged(setup);
+  /** Why the vault can't be created yet, or null if it can. */
+  const missing =
+    free.length > 0 || forged.length > 0
+      ? "You can create the vault once everyone has joined."
+      : unchecked
+        ? reasonOf(unchecked)
+        : isPending || isPlaceholderData
+          ? "Checking everyone's signatures."
+          : null;
   useEffect(() => setups.keep({ id, name: terms.name, ownerCode: null }), [id, terms.name]);
 
   const title = vault
@@ -128,8 +134,8 @@ function Setup({ setup, offline }: { setup: SetupView; offline: boolean }) {
             {forged.length > 0 && (
               <p className="note bad" role="alert">
                 <span>
-                  <b>Don't go on.</b> The signature of {list(forged.map(({ name }) => name))} isn't
-                  right, so they may not have joined at all.
+                  <b>Don't go on.</b> The signature of {list(forged)} isn't right, so they may not
+                  have joined at all.
                 </span>
               </p>
             )}
@@ -193,9 +199,7 @@ function Setup({ setup, offline }: { setup: SetupView; offline: boolean }) {
               </tbody>
             </table>
             <Hint busy={busy}>{joinProblem}</Hint>
-            {!vault && ownerCode && (
-              <Owner setup={setup} code={ownerCode} ready={free.length === 0 && !forged.length} />
-            )}
+            {!vault && ownerCode && <Owner setup={setup} code={ownerCode} missing={missing} />}
             {!isJoining && (
               <>
                 <h2>What everyone agrees to</h2>
@@ -248,7 +252,7 @@ function useJoin({ id, terms, seats }: SetupView) {
       const already = seats.find(({ wallet }) => wallet === joining.address);
       if (already) throw new Error(`This wallet has joined already, as ${already.name}.`);
       setBusy("Waiting for your wallet.");
-      const key = joining.quantumSafe?.key.values[0];
+      const key = (await joining.quantumSafe?.key())?.values[0];
       const { signature, quantumSafe } = await signJoin(
         writeJoin(id, terms, seat, key ? toHex(key) : null),
         {
@@ -367,7 +371,8 @@ function FreeSeat(props: { setup: string; seat: number; name: string; code: stri
 }
 
 /** What only the person who started the setup can do. */
-function Owner({ setup, code, ready }: { setup: SetupView; code: string; ready: boolean }) {
+function Owner(props: { setup: SetupView; code: string; missing: string | null }) {
+  const { setup, code, missing } = props;
   const [, go] = useLocation();
   const showSetup = useShowSetup();
   const [cancelling, setCancelling] = useState(false);
@@ -386,7 +391,12 @@ function Owner({ setup, code, ready }: { setup: SetupView; code: string; ready: 
   return (
     <>
       <div className="row">
-        <Button className="btn" disabled={!ready} busy={busy} onClick={() => create.mutate()}>
+        <Button
+          className="btn"
+          disabled={missing !== null}
+          busy={busy}
+          onClick={() => create.mutate()}
+        >
           {busy ? "Creating it on Stellar" : "Create the vault"}
         </Button>
         {!busy && (
@@ -401,9 +411,7 @@ function Owner({ setup, code, ready }: { setup: SetupView; code: string; ready: 
         <p className="small soft">
           {busy
             ? "This takes about 15 seconds."
-            : ready
-              ? "Check that you know every wallet above. Lionmouth pays the fee."
-              : "You can create the vault once everyone has joined."}
+            : (missing ?? "Check that you know every wallet above. Lionmouth pays the fee.")}
         </p>
       )}
       {cancelling && (

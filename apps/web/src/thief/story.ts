@@ -6,10 +6,11 @@ import {
   type AttackView,
   type ChangeKind,
   formatAmount,
+  base64ToBytes,
   type QuestionView,
+  sayArguments,
   THEFT,
 } from "@lionmouth/shared";
-import { scValToNative, xdr } from "@stellar/stellar-sdk";
 
 import type { Person } from "../data/people.ts";
 import { list, sentence } from "../data/words.ts";
@@ -30,14 +31,11 @@ export interface Telling {
 export function headlineOf(action: ActionView, thief: string): Headline {
   if (action.kind !== "call") return { large: action.payee, small: [] };
   // The pool wants the owner, the token and the amount. For a withdrawal, also who gets it.
-  const [, , units, to] = scValToNative(xdr.ScVal.fromXDR(action.args, "base64")) as [
-    owner: string,
-    token: string,
-    units: bigint,
-    to?: string,
-  ];
-  const goes = to === undefined ? "the pool" : to === thief ? "you" : THEFT.payee;
-  return { large: formatAmount(units, decimals), small: [`XLM to ${goes}`] };
+  const [, , units, to] = sayArguments(action.names, base64ToBytes(action.args));
+  const goes = to === undefined ? "the pool" : to.value === thief ? "you" : THEFT.payee;
+  // It is said as people read it, with commas.
+  const amount = BigInt(units!.value.replaceAll(",", ""));
+  return { large: formatAmount(amount, decimals), small: [`XLM to ${goes}`] };
 }
 
 /** "Ama", or "Ama and Kofi". */

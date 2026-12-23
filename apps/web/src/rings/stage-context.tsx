@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 
+import { whenIdle } from "../data/idle.ts";
 import { type Part, Stage } from "./stage.ts";
 
 export const StageContext = createContext<Stage | null>(null);
@@ -18,15 +19,20 @@ export function StageProvider({ children }: { children: ReactNode }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [stage, setStage] = useState<Stage | null>(null);
   useEffect(() => {
-    let made: Stage;
-    try {
-      made = new Stage(canvas.current!);
-    } catch {
-      // Everything a ring shows is also said in words, so the app works without them.
-      return;
-    }
-    setStage(made);
-    return () => made.close();
+    let made: Stage | null = null;
+    // Getting the graphics card ready takes a moment, and the page can be read and used meanwhile.
+    const stop = whenIdle(() => {
+      try {
+        made = new Stage(canvas.current!);
+        setStage(made);
+      } catch {
+        // Everything a ring shows is also said in words, so the app works without them.
+      }
+    });
+    return () => {
+      stop();
+      made?.close();
+    };
   }, []);
   return (
     <StageContext value={stage}>

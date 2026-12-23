@@ -5,6 +5,7 @@ import { Link } from "wouter";
 
 import { peopleOf } from "../data/people.ts";
 import { useVault } from "../data/queries.ts";
+import { readAccount } from "../data/stellar.ts";
 import { explorer, reasonOf } from "../data/words.ts";
 import { demoQuestion } from "../landing/demo-question.ts";
 import { useNight } from "../rings/night.ts";
@@ -17,7 +18,6 @@ import { Scene } from "../vault/scene.tsx";
 import { answerOf, hasSealed, standingOf, tallyOf } from "../vault/tally.ts";
 import { useVaultHere, VaultContext } from "../vault/vault-context.tsx";
 import { isWaiting, seatWords } from "../vault/words.ts";
-import { readAccount } from "../wallet/account.ts";
 import { Choose } from "./choose.tsx";
 import { Log } from "./log.tsx";
 import { Peek } from "./peek.tsx";

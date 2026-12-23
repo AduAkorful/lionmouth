@@ -219,7 +219,7 @@
   padding: 26px clamp(18px, 3.4vw, 48px) 40px;
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 30px;
+  gap: 6px 30px;
   font-size: 15px;
 }
 
@@ -231,7 +231,7 @@
 .landing footer a {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
+  min-height: 44px;
   text-underline-offset: 4px;
 }
 

@@ -4,6 +4,7 @@ import { Link } from "wouter";
 
 import type { Person } from "../data/people.ts";
 import { moneyOf } from "../data/words.ts";
+import { useAlive } from "../ui/alive.ts";
 import { amountHint, AmountInput, finished } from "../ui/amount-input.tsx";
 import { Button } from "../ui/button.tsx";
 import { Hint, useHint } from "../ui/hint.tsx";
@@ -24,6 +25,7 @@ const TWO_SEALED = demoQuestion({ sealedBy: ["ama", "esi"] });
 
 /** Lets a visitor be the third signer, with no wallet. The rings and the counting are the real ones. */
 export function TryIt() {
+  const alive = useAlive();
   const [payee, setPayee] = useState("");
   const [amount, setAmount] = useState("");
   const [fooled, setFooled] = useState(true);
@@ -95,7 +97,7 @@ export function TryIt() {
   };
 
   return (
-    <form className="one-request form try" id="try" onSubmit={submit} noValidate>
+    <form className="one-request form try" id="try" inert={!alive} onSubmit={submit} noValidate>
       <div className="title">
         {opened ? (
           <Outcome question={question} fooled={fooled} heading={result} />

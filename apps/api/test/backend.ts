@@ -6,6 +6,7 @@ import { Runner } from "../src/jobs/runner.ts";
 import { Watcher } from "../src/jobs/watcher.ts";
 import { SetupStore } from "../src/setups/setup-store.ts";
 import { Setups } from "../src/setups/setups.ts";
+import { Games } from "../src/thief/games.ts";
 import { openDatabase } from "../src/vaults/database.ts";
 import { Live } from "../src/vaults/live.ts";
 import { Store } from "../src/vaults/store.ts";
@@ -31,7 +32,10 @@ export function startBackend(stellar: FakeStellar, file = ":memory:") {
   const opener = new Opener(store, stellar, stellar, vaults, stellar.drand, clock);
   const runner = new Runner(store, stellar, stellar, vaults, stellar.drand, clock);
   const keeper = new Keeper(setupStore, setups, vaults);
-  const app = createApp(vaults, setups, live, () => "someone");
+  const { wallets, drand } = stellar;
+  const stage = { vaults, reader: stellar, wallets, drand, now: clock, pause: 0 };
+  const games = new Games(setups, stage, 1);
+  const app = createApp(vaults, setups, games, live, () => "someone");
   return {
     database,
     store,
@@ -43,6 +47,7 @@ export function startBackend(stellar: FakeStellar, file = ":memory:") {
     opener,
     runner,
     keeper,
+    games,
     app,
   };
 }

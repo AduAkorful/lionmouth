@@ -14,6 +14,7 @@ describe("readConfig", () => {
       VAULT_CODE: VAULT_RELEASES,
       MAX_FEE: 50_000_000_000n,
       WEB: fileURLToPath(new URL("../../web/dist", import.meta.url)),
+      THIEF_VAULTS: 1,
       BEHIND_PROXY: false,
     });
   });
@@ -30,6 +31,8 @@ describe("readConfig", () => {
     ["MAX_FEE", "0"],
     ["MAX_FEE", "much"],
     ["MAX_FEE", "9001"],
+    ["THIEF_VAULTS", "-1"],
+    ["THIEF_VAULTS", "11"],
   ])("refuses to start with %s set to %s", (name, value) => {
     expect(() => readConfig({ [name]: value })).toThrow("Wrong settings");
   });

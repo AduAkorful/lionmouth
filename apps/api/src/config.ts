@@ -37,6 +37,11 @@ const Settings = z.object({
     .string()
     .min(1)
     .default(fileURLToPath(new URL("../../web/dist", import.meta.url))),
+  /**
+   * How many vaults to keep ready for the thief demo. Each takes about two minutes to make and some
+   * 1,000 of the test XLM that is free. With 0, there is no demo.
+   */
+  THIEF_VAULTS: z.coerce.number().int().min(0).max(10).default(1),
   /** Set to true only behind a proxy that adds each visitor's address to X-Forwarded-For. */
   BEHIND_PROXY: z.stringbool().default(false),
 });

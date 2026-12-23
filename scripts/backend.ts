@@ -16,21 +16,25 @@ export interface Backend {
 
 /**
  * Starts a backend and waits until it listens. `code` is the hash of the vault code it works with, and
- * `maxFee` the most a new vault may cost it, in XLM. Without them it uses its own defaults.
+ * `maxFee` the most a new vault may cost it, in XLM. Without them it uses its own defaults. It only
+ * makes vaults for the thief demo if `thiefVaults` says how many.
  */
 export async function startBackend({
   database,
   code,
   maxFee,
+  thiefVaults = 0,
 }: {
   database: string;
   code?: string;
   maxFee?: string;
+  thiefVaults?: number;
 }): Promise<Backend> {
   const child = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", MAIN], {
     env: {
       PORT: "0",
       DATABASE: database,
+      THIEF_VAULTS: String(thiefVaults),
       ...(code && { VAULT_CODE: code }),
       ...(maxFee && { MAX_FEE: maxFee }),
     },

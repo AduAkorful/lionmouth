@@ -1,5 +1,6 @@
 import { serve } from "@hono/node-server";
 import { getConnInfo } from "@hono/node-server/conninfo";
+import { DRAND } from "@lionmouth/shared";
 import { Keypair } from "@stellar/stellar-sdk";
 import type { Context } from "hono";
 
@@ -20,10 +21,12 @@ import { FeeAccounts } from "./stellar/fee-accounts.ts";
 import { Network } from "./stellar/network.ts";
 import { StellarReader } from "./stellar/reader.ts";
 import { StellarSender } from "./stellar/sender.ts";
+import { StellarWallets } from "./stellar/wallets.ts";
+import { Games } from "./thief/games.ts";
 import { openDatabase } from "./vaults/database.ts";
 import { Live } from "./vaults/live.ts";
 import { Store } from "./vaults/store.ts";
-import { Vaults } from "./vaults/vaults.ts";
+import { clock, Vaults } from "./vaults/vaults.ts";
 
 /** How many openings, payments and new vaults can be sent at the same time. */
 const FEE_ACCOUNTS = 3;
@@ -52,18 +55,25 @@ const watcher = new Watcher(store, new StellarChanges(network), vaults);
 const opener = new Opener(store, reader, sender, vaults);
 const runner = new Runner(store, reader, sender, vaults);
 const keeper = new Keeper(setupStore, setups, vaults);
+const wallets = new StellarWallets(network, accounts);
+const games = new Games(
+  setups,
+  { vaults, reader, wallets, drand: DRAND, now: clock, pause: 2_000 },
+  config.THIEF_VAULTS,
+);
 
 const jobs = [
   every(4_000, "Watching vaults", () => watcher.tick()),
   every(1_000, "Opening answers", async () => opener.onTime.look()),
   every(1_000, "Paying what waited", async () => runner.onTime.look()),
   every(30_000, "Looking after setups", () => keeper.tick()),
+  every(1_000, "Playing the thief demo", async () => games.tick()),
 ];
 accounts.prepare().catch((error: unknown) => log("No fee accounts yet", error));
 
 const web = serveWeb(config.WEB);
 if (!web) log(`There is no built app in ${config.WEB}, so only the API is served`);
-const app = createApp(vaults, setups, live, visitor, web);
+const app = createApp(vaults, setups, games, live, visitor, web);
 const server = serve({ fetch: app.fetch, port: config.PORT }, ({ port }) => {
   log(`Listening on http://localhost:${port}`);
 });

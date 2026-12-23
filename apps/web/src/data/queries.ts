@@ -1,4 +1,4 @@
-import type { SetupView, VaultView } from "@lionmouth/shared";
+import type { GameView, SetupView, VaultView } from "@lionmouth/shared";
 import { QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 
@@ -98,4 +98,21 @@ export function useSetup(id: string) {
 export function useShowSetup(): (setup: SetupView) => void {
   const queryClient = useQueryClient();
   return useCallback((setup) => queryClient.setQueryData(setupKey(setup.id), setup), [queryClient]);
+}
+
+const gameKey = (id: string) => ["game", id];
+
+/** A game of the thief demo. It moves by itself, so it is asked again every other second. */
+export function useGame(id: string) {
+  return useQuery({
+    queryKey: gameKey(id),
+    queryFn: () => api.game(id),
+    refetchInterval: ({ state: { error } }) =>
+      error instanceof ApiError && error.code === "NoGame" ? false : 2_000,
+  });
+}
+
+export function useShowGame(): (game: GameView) => void {
+  const queryClient = useQueryClient();
+  return useCallback((game) => queryClient.setQueryData(gameKey(game.id), game), [queryClient]);
 }

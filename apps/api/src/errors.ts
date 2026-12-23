@@ -39,3 +39,10 @@ export class NotYours extends Error {
     super("Only the browser that started this vault can do this.");
   }
 }
+
+/** There is no game with this id in the thief demo, or not any more. */
+export class NoGame extends Error {
+  constructor() {
+    super("This game is over. Start another one.");
+  }
+}

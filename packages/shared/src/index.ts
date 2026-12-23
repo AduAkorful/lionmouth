@@ -45,6 +45,7 @@ export {
   writeJoin,
 } from "./setup.js";
 export { completeCall, firstError, PatientServer } from "./stellar.js";
+export { THEFT } from "./thief.js";
 export { Client as VaultClient, Error as vaultErrors } from "./vault/index.js";
 export type {
   Action,

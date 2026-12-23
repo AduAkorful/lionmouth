@@ -21,8 +21,8 @@ beforeEach(() => {
   writeFileSync(join(web, "mark.svg"), "<svg/>");
   writeFileSync(join(web, "assets", "index-abc123.js"), "start()");
   writeFileSync(join(folder, "secret.txt"), "secret");
-  const { vaults, setups, live } = startBackend(new FakeStellar());
-  app = createApp(vaults, setups, live, () => "someone", serveWeb(web));
+  const { vaults, setups, games, live } = startBackend(new FakeStellar());
+  app = createApp(vaults, setups, games, live, () => "someone", serveWeb(web));
 });
 afterEach(() => rmSync(folder, { recursive: true }));
 

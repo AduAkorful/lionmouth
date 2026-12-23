@@ -181,6 +181,44 @@ export interface JoinRequest {
   quantumSafe: { key: string; signature: string } | null;
 }
 
+/** What someone can try in the thief demo. */
+export type AttackRequest =
+  /** Sending a false bill to some signers, by their places in the vault's list. */
+  | { kind: "bill"; to: number[] }
+  /** Asking for the money, and answering, with the key of one signer. */
+  | { kind: "key" }
+  /** Telling every signer that a call takes less than it does. */
+  | { kind: "zero" };
+
+export interface AttackView {
+  kind: AttackRequest["kind"];
+  /** The wallets of the signers whose answer is the one the thief wants. */
+  fooled: string[];
+  /** The number of the request it is about, once that has been asked. */
+  question: number | null;
+  /** What Stellar said when the thief tried to answer for somebody else. */
+  refused: string | null;
+  /** Nothing the thief wants can come of it any more, or it has worked. */
+  over: boolean;
+  /** Why it never got to the vault, if it didn't. */
+  failed: string | null;
+}
+
+/** One visitor's go at robbing a vault. Whoever knows its `id` can play it. */
+export interface GameView {
+  id: string;
+  /** How many of the `THEFT.steps` it takes to make a vault are done. */
+  step: number;
+  /** The vault's address, once it is ready. */
+  vault: string | null;
+  /** The thief's own wallet. The money has to end up here. */
+  thief: string | null;
+  /** Oldest first. */
+  attacks: AttackView[];
+  /** Why there can't be another attack on this vault, or null if there can. */
+  ended: "won" | "worn-out" | null;
+}
+
 export interface ErrorReply {
   error: {
     /** One of the vault's own refusals, such as "SealingClosed", or one of the backend's. */

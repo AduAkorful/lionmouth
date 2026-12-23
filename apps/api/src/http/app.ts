@@ -2,15 +2,17 @@ import { type Context, Hono } from "hono";
 import { every } from "hono/combine";
 import { cors } from "hono/cors";
 
-import { NoSetup, NotAVault, NotYours, Refused, Unavailable } from "../errors.ts";
+import { NoGame, NoSetup, NotAVault, NotYours, Refused, Unavailable } from "../errors.ts";
 import { log } from "../log.ts";
 import type { Setups } from "../setups/setups.ts";
+import type { Games } from "../thief/games.ts";
 import type { Live } from "../vaults/live.ts";
 import type { Vaults } from "../vaults/vaults.ts";
 import { HOUR, MINUTE, rateLimit } from "./rate-limit.ts";
 import { fail } from "./reply.ts";
 import { BadRequest } from "./request.ts";
 import { setupRoutes } from "./setup-routes.ts";
+import { thiefRoutes } from "./thief-routes.ts";
 import { vaultRoutes } from "./vault-routes.ts";
 import { guard } from "./web.ts";
 
@@ -25,6 +27,9 @@ const PROPOSALS_PER_MINUTE = 10;
  */
 const CALLS_PER_HOUR = 100;
 const CREATIONS_PER_HOUR = 12;
+/** In the thief demo we pay for all of it. A game takes a vault, and an attack up to seven calls. */
+const GAMES_PER_HOUR = 6;
+const ATTACKS_PER_HOUR = 40;
 
 /**
  * The web server. `visitor` tells visitors apart, so nobody can use up everyone's share. `web` is the
@@ -33,6 +38,7 @@ const CREATIONS_PER_HOUR = 12;
 export function createApp(
   vaults: Vaults,
   setups: Setups,
+  games: Games,
   live: Live,
   visitor: (c: Context) => string,
   web: Hono | null = null,
@@ -54,6 +60,13 @@ export function createApp(
       creations: limit(CREATIONS_PER_HOUR, HOUR),
     }),
   );
+  api.route(
+    "/",
+    thiefRoutes(games, {
+      games: limit(GAMES_PER_HOUR, HOUR),
+      attacks: limit(ATTACKS_PER_HOUR, HOUR),
+    }),
+  );
   api.all("*", nothingHere);
 
   const app = new Hono();
@@ -65,6 +78,7 @@ export function createApp(
     if (error instanceof BadRequest) return fail(c, 400, "BadRequest", error.message);
     if (error instanceof NotAVault) return fail(c, 404, "NotAVault", error.message);
     if (error instanceof NoSetup) return fail(c, 404, "NoSetup", error.message);
+    if (error instanceof NoGame) return fail(c, 404, "NoGame", error.message);
     if (error instanceof NotYours) return fail(c, 403, "NotYours", error.message);
     if (error instanceof Refused) return fail(c, 409, error.code, error.message);
     log(`${c.req.method} ${c.req.path} failed`, error);

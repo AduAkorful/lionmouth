@@ -36,6 +36,7 @@ import type {
   Sender,
   Sent,
 } from "../src/stellar/sender.ts";
+import type { Wallets } from "../src/stellar/wallets.ts";
 
 export const VAULT = StrKey.encodeContract(new Uint8Array(32).fill(7));
 export const OPENS_AT = PUBLISHED_AT;
@@ -127,6 +128,10 @@ export class FakeStellar implements Reader, Sender, Changes {
   readonly others = new Map<string, FakeVault>();
   readonly changes: Change[] = [];
   readonly drand: OfflineDrand;
+  /** Every account that was opened, and with how much. */
+  readonly accounts = new Map<string, bigint>();
+  /** What the pool paid out, and to whom. */
+  readonly given: { to: string; units: bigint }[] = [];
   /** Money that left the vault, payment by payment. */
   readonly paid: Payment[] = [];
   /** Each call that was made, by its function's name. */
@@ -150,8 +155,37 @@ export class FakeStellar implements Reader, Sender, Changes {
   /** Set these to make a function fail. */
   readerDown = false;
   loseReplies = false;
+  accountsRefused = false;
+  sealsRefused = false;
   /** The server we read from is stuck at this moment. */
   #stuck: Moment | null = null;
+
+  /** For the people we play ourselves. */
+  readonly wallets: Wallets = {
+    openAccounts: async (balances) => {
+      if (this.accountsRefused) throw new Unavailable("The accounts weren't opened.");
+      for (const [account, units] of balances) this.accounts.set(account, units);
+    },
+    ask: async (vault, by, label, opensAt) =>
+      this.sign(() => this.#ask(vault, by.publicKey(), label, opensAt)),
+    seal: async (vault, by, { id }, signer, sealed) => {
+      if (this.sealsRefused) throw new Unavailable("Stellar didn't test-run this call.");
+      this.#checkSignature(vault, signer, sealed);
+      if (signer !== by.publicKey()) throw refusal("NotAuthorised");
+      return this.sign(() => this.#seal(vault, id, signer, sealed), id);
+    },
+    stop: async (vault, by, question) =>
+      this.sign(() => this.#stop(vault, question, by.publicKey()), question),
+    deposit: async (vault, by, _, units) =>
+      this.sign(() => {
+        const [held, holder] = [this.accounts.get(by.publicKey()) ?? 0n, this.#at(vault)];
+        if (held < units) throw refusal("PaymentFailed");
+        this.accounts.set(by.publicKey(), held - units);
+        holder.balance += units;
+        this.ledger += 1;
+        return "tx-deposit";
+      }),
+  };
 
   constructor(drand: OfflineDrand = offlineDrand()) {
     this.drand = drand;
@@ -377,6 +411,17 @@ export class FakeStellar implements Reader, Sender, Changes {
     return { changes: changes.filter((c) => vaults.includes(c.vault)), bookmark: await this.now() };
   }
 
+  #checkSignature(vault: string, wallet: string, { hash, signature }: SealedAnswer): void {
+    const key = this.#at(vault).settings.signers.find((signer) => signer.wallet === wallet)?.key;
+    if (!key) throw refusal("NotASigner");
+    if (key.tag !== signature.tag) throw refusal("WrongKey");
+    if (signature.tag !== "Ed25519") throw new Error("These wallets have an ordinary key.");
+    const [signed] = signature.values;
+    if (!Keypair.fromPublicKey(wallet).verify(Buffer.from(hash), Buffer.from(signed))) {
+      throw refusal("WrongSignature");
+    }
+  }
+
   #act(vault: FakeVault, action: Action): "paid" | "called" {
     if (action.tag === "Pay") {
       const [payment] = action.values;
@@ -387,13 +432,14 @@ export class FakeStellar implements Reader, Sender, Changes {
     }
     const [{ function: name, money, args }] = action.values;
     const leaves = money.reduce((sum, { amount }) => sum + amount, 0n);
-    const [, , units] = scValToNative(xdr.ScVal.fromXDR(Buffer.from(args))) as unknown[];
+    const [, , units, to] = scValToNative(xdr.ScVal.fromXDR(Buffer.from(args))) as unknown[];
     // A pool takes what its arguments say, and the vault only allows what the answers name.
     const says = name === "deposit" && units !== leaves ? "Auth, InvalidAction" : this.contractSays;
     if (says !== null || leaves > vault.balance) {
       throw new Refused("CallFailed", "The vault said CallFailed.", says);
     }
     vault.balance -= leaves;
+    if (name === "withdraw") this.given.push({ to: to as string, units: units as bigint });
     this.called.push(name);
     return "called";
   }

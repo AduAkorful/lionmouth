@@ -1,9 +1,11 @@
 import {
   ASSETS,
+  type AttackRequest,
   type CallReply,
   type CallRequest,
   checkTerms,
   type ErrorReply,
+  type GameView,
   type JoinRequest,
   type SetupReply,
   type SetupTerms,
@@ -95,4 +97,8 @@ export const api = {
   cancel: (id: string, code: string) => call<void>("DELETE", `/setups/${id}`, undefined, code),
   create: async (id: string, code: string) =>
     checkSetup(id, await call("POST", `/setups/${id}/vault`, undefined, code)),
+  startGame: () => call<GameView>("POST", "/thief"),
+  game: (id: string) => call<GameView>("GET", `/thief/${id}`),
+  attack: (id: string, request: AttackRequest) =>
+    call<GameView>("POST", `/thief/${id}/attacks`, request),
 };

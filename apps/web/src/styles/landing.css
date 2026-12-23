@@ -63,8 +63,13 @@
   max-width: 54ch;
 }
 
-.problem p:last-child {
+.problem p:last-of-type {
   font-weight: 640;
+}
+
+.problem .btn {
+  justify-self: start;
+  margin-top: 8px;
 }
 
 .landing .try {

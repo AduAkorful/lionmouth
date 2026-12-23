@@ -4,6 +4,7 @@ import "./styles/base.css";
 import "./styles/ring.css";
 import "./styles/screens.css";
 import "./styles/landing.css";
+import "./styles/thief.css";
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

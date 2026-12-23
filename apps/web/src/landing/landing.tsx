@@ -61,6 +61,9 @@ export function Landing() {
             <p>
               Lionmouth gives the signers nothing to approve. Each of them has to know the answer.
             </p>
+            <Link href="/thief" className="btn line">
+              Try to rob a vault
+            </Link>
           </div>
         </section>
 

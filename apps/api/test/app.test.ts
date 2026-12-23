@@ -1,4 +1,4 @@
-import type { VaultView, WalletView } from "@lionmouth/shared";
+import type { GameView, VaultView, WalletView } from "@lionmouth/shared";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -83,7 +83,7 @@ describe("the web server", () => {
     const start = Date.UTC(2026, 11, 1);
     vi.useFakeTimers({ now: start, toFake: ["Date"] });
     let who = "a";
-    app = createApp(backend.vaults, backend.setups, backend.live, () => who);
+    app = createApp(backend.vaults, backend.setups, backend.games, backend.live, () => who);
     const send = () => post(JSON.stringify({ transaction: "%" }));
     const sendAll = async () => {
       let count = 0;
@@ -188,5 +188,38 @@ describe("readConfig", () => {
     expect(() => readConfig({ PORT: "many" })).toThrow("PORT");
     expect(() => readConfig({ VAULT_CODE: "abc" })).toThrow("64 hex");
     expect(() => readConfig({ BEHIND_PROXY: "perhaps" })).toThrow("BEHIND_PROXY");
+  });
+
+  it("lets visitors rob a vault that is there for it", async () => {
+    const started = await app.request("/api/thief", { method: "POST" });
+    expect(started.status).toBe(201);
+    const { id } = (await started.json()) as GameView;
+    const seen = await app.request(`/api/thief/${id}`);
+    expect([seen.status, ((await seen.json()) as GameView).vault]).toEqual([200, null]);
+    const attack = (body: unknown, game = id) =>
+      app.request(`/api/thief/${game}/attacks`, { method: "POST", body: JSON.stringify(body) });
+    expect(await code(await attack({ kind: "zero" }))).toEqual([409, "NotReady"]);
+    expect(await code(await attack({ kind: "zero" }, "0".repeat(32)))).toEqual([404, "NoGame"]);
+    for (const body of [
+      {},
+      { kind: "other" },
+      { kind: "key", to: [1] },
+      { kind: "bill" },
+      { kind: "bill", to: [] },
+      { kind: "bill", to: [1, 1] },
+      { kind: "bill", to: [3] },
+      { kind: "bill", to: [-1] },
+      { kind: "bill", to: [0.5] },
+    ]) {
+      expect(await code(await attack(body)), JSON.stringify(body)).toEqual([400, "BadRequest"]);
+    }
+  });
+
+  it("gives nobody all the vaults of the demo", async () => {
+    const replies = [];
+    for (let i = 0; i < 7; i += 1) {
+      replies.push((await app.request("/api/thief", { method: "POST" })).status);
+    }
+    expect(replies).toEqual([...Array<number>(6).fill(201), 429]);
   });
 });

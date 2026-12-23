@@ -1,8 +1,8 @@
 # How Lionmouth is built
 
-Last updated 22 December 2026.
+Last updated 23 December 2026.
 
-**Built so far:** asking, sealing, opening and paying in the contract, the library that writes, locks and opens answers, and the backend. All three are tested and have run on testnet: see [testnet.md](testnet.md). Everything marked *planned* below is designed but not built.
+**Built so far:** the vault contract with payments, calls and quantum-safe signers, the library that writes, locks and opens answers, the backend, the app with its front page, and a page where anyone can try to rob a vault. All of it has run on testnet: see [testnet.md](testnet.md). Everything marked *planned* below is designed but not built.
 
 ## One payment, start to finish
 
@@ -11,9 +11,37 @@ Acme sends the team an invoice for 5,000 USDC.
 1. Ama opens a question in the app: "Invoice 1042", answers open at 10:00. She doesn't enter a payee or an amount, so there is nothing for the others to wave through.
 2. Each signer picks Acme and types the amount from their own copy of the invoice. Their wallet shows one sentence to sign:
    `Invoice 1042: pay Acme 5,000 USDC. Signer Ama, question 17, vault CA3W…, secret ace0…`
-3. The app locks each answer in the browser, so nobody can read it before 10:00, our backend included. The backend passes the locked answer, a hash of the sentence and the signature to the vault, and pays the network fee. The vault checks who signed without learning what they said.
+3. The app locks each answer in the browser, so nobody can read it before 10:00, our backend included. The wallet then approves handing in the locked answer, a hash of the sentence and the signature. The backend sends that to the vault and pays the network fee. The vault checks who signed without learning what they said.
 4. At 10:00 the key becomes public. The backend unlocks the answers and passes them to the vault.
-5. The vault rebuilds each sentence from the answer, checks it against the hash, and counts the matches. If enough match, it pays. If not, nothing moves and everyone sees who differed.
+5. The vault rebuilds each sentence from the answer, checks it against the hash, and counts the matches. If everyone wrote the same, it pays at once. If enough match but not all, it waits first, so that any signer can stop it. If too few match, nothing moves and everyone sees who differed.
+
+## Any call, start to finish
+
+A vault can also run contracts, for example as the admin of one. Its signers agree on a list of contracts when they create it. From then on it can call any function of those contracts, and we never have to know what they do.
+
+1. Kofi asks "Lower the fee". The request doesn't name the contract, the function or a value.
+2. Each signer picks the contract and the function, and fills in the values. The app builds that form from the contract itself. It can also try the call out on Stellar without changing anything, which shows whether the contract would take it and how much money it would move.
+3. Their wallet shows the whole call as a sentence:
+   `Lower the fee: on Pool, call set_fee with owner CA3W…, bps 200. Money out: none. Signer Kofi, question 18, vault CA3W…, code 7c1e…`
+4. Sealing, opening, matching, waiting and stopping work as they do for a payment. Then the vault makes the call itself.
+
+In most multisigs, signers are sent finished calldata and asked to approve it. Here there is nothing to approve: **if you don't know what should change, you can't sign.**
+
+- **The sentence:** the vault writes it from the exact bytes of the call, so it can't say one thing and do another. It ends with a code that covers the call and a secret. Two calls that read the same, such as a time and a plain number, still can't be swapped. A call the vault can't put into words in full is refused, never shortened.
+- **Money:** a call also says how much may leave the vault, and to whom. The vault approves exactly those transfers and Stellar refuses any other, so a contract can't take more than the signers wrote. They can only go to an address on the vault's lists.
+- **A token's own transfers** are payments. The vault refuses them as calls, so nobody can use a call to get around the list of payees.
+
+## Quantum-safe signers
+
+A signer can answer with an ML-DSA-65 key next to their ordinary wallet. The vault checks its signature itself, which Stellar has allowed since Protocol 30. The vault's code can never change, so this had to be in it from the start.
+
+What that protects: money leaves only when enough signers have signed the same answer. So if fewer than that number have ordinary keys, someone who can break ordinary keys still can't make the vault do anything. They could only ask, and stop things.
+
+What it doesn't protect:
+
+- **The wallets.** No wallet app can sign readable text with such a key yet, so for now only the app's test wallets do.
+- **Stellar's network.** Transactions themselves are still signed with Ed25519.
+- **The time lock.** drand's isn't quantum-safe. Someone with a quantum computer could read sealed answers early, but couldn't sign one.
 
 ## The pieces
 
@@ -34,17 +62,16 @@ flowchart LR
   worker --> vault
   vault -- "events" --> db
   db --> api
-  vault -- "pays" --> supplier["Supplier's wallet"]
-  vault -- "name and version" --> registry["Stellar Registry"]
+  vault -- "pays" --> supplier["Payee's wallet"]
+  vault -- "calls" --> contracts["The team's contracts"]
 ```
 
 | Piece | Job | If it is hacked or down |
 |---|---|---|
-| Vault contract (Rust) | Holds the money and enforces every rule | This is the one part that has to be right |
-| Backend (TypeScript) | Sends calls and pays their fees, opens answers on time, runs payments whose wait is over, serves history and live updates | Down: things happen late. Hacked: it can delay or mislead, but it can't read an answer early, change one, or pay anyone |
-| App (React) | Screens for signers and suppliers, and the thief demo. Locks answers and asks the wallet to sign | It can mislead or go down. It can't pay a wallet that isn't in the vault's book |
-| drand | Publishes the key that unlocks the answers, at the set time | Down: signers open their own answers by hand. Hacked: answers can be read early, but enough signers still have to match |
-| Stellar Registry | Turns a name and version into code | Only affects releases, and those always wait a day |
+| Vault contract (Rust) | Holds the money, makes the calls and enforces every rule | This is the one part that has to be right |
+| Backend (TypeScript) | Sends calls and pays their fees, opens answers on time, carries out decisions whose wait is over, serves history and live updates | Down: things happen late. Hacked: it can delay or mislead, but it can't read an answer early, change one, or pay or call anyone |
+| App (React) | The front page and the signers' screens. Locks answers and asks the wallet to sign | It can mislead or go down. It can't pay or call anyone who isn't on the vault's lists |
+| drand | Publishes the key that unlocks the answers, at the set time | Down: nothing opens until it is back, and if that takes too long the question expires unpaid. Hacked: answers can be read early, but enough signers still have to match |
 
 ### What runs where
 
@@ -52,54 +79,59 @@ flowchart LR
 |---|---|
 | Typing an answer, building its sentence and locking it | Test-running each call, paying its fee, sending it and retrying |
 | Asking the wallet to sign | Unlocking answers at the set time and opening them |
-| Using a supplier's code to add their wallet | Running payments once their wait is over |
-| Showing what the backend sends | Reading the vault's events and keeping the history |
-| Checking the waiting payments against the vault | Creating demo vaults and playing the other demo signers |
+| Reading what a contract can do, and trying a call out | Carrying out decisions once their wait is over |
+| Showing what the backend sends, and checking it against the vault | Reading the vault's events and keeping the history |
+| Checking a new vault against what was signed | Creating the vault that everyone signed for |
 
-Three things never reach the backend: an answer before it is locked, a supplier's code, and a real signer's key. If the backend did the locking, it could read every answer early, and signers would have to trust us.
+Two things never reach the backend: an answer before it is locked, and a signer's key. If the backend did the locking, it could read every answer early, and signers would have to trust us.
 
-The app reads the list of waiting payments from the vault as well, so a hacked backend can't hide one from the signers who could stop it.
+The app reads what is waiting from the vault as well, so a hacked backend can't hide one from the signers who could stop it.
 
 ## How the vault decides
 
 | When the answers open | What happens |
 |---|---|
-| Enough match, everyone who answered agrees, and it fits today's allowance | Paid at once |
-| Enough match, but someone differs, an answer is missing, or it is over the allowance | Waits. Any one signer can stop it |
-| Too few match | Nothing moves |
+| Every signer gave the same answer | Done at once |
+| Enough match, but someone differs, didn't answer, or their answer is missing | Waits. Any one signer can stop it |
+| Too few match | Nothing happens |
 
 - **The wait:** set per vault, from a minute to 14 days. A day is a sensible choice. It starts when the answers are opened, so signers always get all of it.
-- **Allowance** *(planned)*: how much of each asset can leave per day without waiting. Splitting a large payment into small ones doesn't get around it.
+- **Why a missing signer means waiting:** someone who didn't answer may simply not have heard of the payment. An early version paid at once if everyone *who answered* agreed, so two signers could have paid while the third was asleep.
+- **Allowance** *(planned)*: how much of each asset can leave per day without waiting, even if everyone agrees. Splitting a large payment into small ones doesn't get around it.
 - **Enough:** set per vault. It must be at least two, more than half the signers, and fewer than all of them, so one lost key never locks the money. That allows 2 of 3, 3 of 5 and 4 of 5, for example.
-- **Always waits** *(planned)*: new suppliers, signer changes and releases. A signer who is being replaced can't stop their own replacement.
+- **Always waits** *(planned)*: new suppliers and signer changes. A signer who is being replaced can't stop their own replacement.
 
 ```mermaid
 stateDiagram-v2
   [*] --> Sealing: ask
   Sealing --> Opening: the set time arrives
-  Opening --> Paid: enough match, nothing unusual
-  Opening --> Waiting: enough match, something unusual
-  Opening --> Closed: too few match, or nobody opened it in time
-  Waiting --> Paid: the wait ends
+  Opening --> Done: every signer gave the same answer
+  Opening --> Waiting: enough match, but not everyone
+  Opening --> Closed: too few match, or nobody opened it within a day
+  Opening --> Stopped: undecided after ten minutes, and a signer gives up on it
+  Waiting --> Done: the wait ends
   Waiting --> Stopped: any one signer
+  Waiting --> Closed: nobody ran it within a day
 ```
 
-If a sealed answer is missing when the others open, it can still be added during the wait. If it then turns out that everyone agreed, the vault pays without waiting further. So nobody can slow a payment down by opening only some of the answers.
+For the first ten minutes, the vault neither starts a wait nor says "no match" while a sealed answer is left out. So nobody can hide an answer to turn a payment everyone agreed on into one that can be stopped. After that it can go on without the missing answer. If the payment then waits, the answer can still be added, until a day after the length of a wait has passed since the opening time. If it turns out that every signer agreed, the vault pays without waiting further. Adding an answer never makes the wait longer.
 
-If the missing answers could still change the result, the vault doesn't decide yet. Once a wait's length has passed since the opening time, it decides without them. A day after that, an unopened question expires and has to be asked again.
+If the missing answers could still change the result, the vault doesn't decide at all. The same goes for something everyone agreed on that can't be done at the moment, because the vault is short of money or the contract refuses the call. Such a question stays open for a day after its opening time, and then it expires.
 
-*Planned:* running a payment once its wait is over, and stopping one. Until then, a waiting payment is only paid if every sealed answer turns out to match.
+**Asking again.** Until then, an undecided question could still pay. So a team that asks for the same invoice again must stop the first one before that, or both could go out. That is why any signer can stop it from ten minutes after the opening time. The app won't ask twice under the same name while the first one is open. Under another name it can't tell, so it points out every payment that is still undecided.
+
+When the wait is over, anyone can have the vault carry it out. Until someone does, any signer can still stop it. If that hasn't worked a day after the wait, for example because the vault was empty all that time, it expires. Otherwise a payment that everyone had given up on, and paid in another way, could still go out weeks later.
 
 ## Rules that must always hold
 
 Each of these gets a test that tries to break it.
 
-1. Money leaves only when enough different, current signers have signed the same answer.
-2. Money only goes to a wallet in the vault's book. After setup, a wallet gets into the book only with both halves of a code.
+1. The vault pays or calls only when enough different signers have signed the same answer.
+2. A payment only goes to a payee on the vault's list, and a call only to a contract on it. A call never takes more of the vault's money than its signers named.
 3. An answer can't be changed or withdrawn once it is sealed, and none can be added in the last 30 seconds before opening.
 4. An answer counts once, for one signer, one question and one vault. Copying someone else's sealed answer is useless, because the signer's name is part of the sentence.
-5. One signer can never cause a payment. The most they can do is make it wait, or stop it while it waits.
-6. A question ends once. A paid question can't pay again.
+5. One signer can never make the vault do anything. The most they can do is make it wait, stop it while it waits, or give up on one that is still undecided ten minutes after its opening time.
+6. A question ends once. What is done can't be done again, and what was stopped can never happen.
 7. Two different answers never read as the same sentence.
 8. Nobody can change the vault's code, including us.
 
@@ -108,15 +140,17 @@ Each of these gets a test that tries to break it.
 | If this happens | The result |
 |---|---|
 | One signer is fooled by a fake invoice | Their answer doesn't match the others |
-| One signer's key is stolen | The thief can delay payments, and stop ones that are waiting, until the others replace that signer |
-| Enough signers are fooled in the same way | The money can still only go to someone in the book. A thief would first have to join as a supplier, and wait a day in the open |
-| A thief gets both halves of a supplier's code | They join under the supplier's name and wait a day. The real supplier's code stops working, which is the warning, and any signer can stop it |
+| One signer's key is stolen | The thief can delay payments, and stop ones that wait or stay undecided, until the others replace that signer *(planned)* |
+| One signer turns hostile | They can never take money. But they can answer differently every time, or lock an answer nobody can open, and stop every payment that then waits. So the money stays locked until signers can be replaced *(planned)* |
+| Enough signers are fooled in the same way | A payment can still only go to a payee on the list. A call does what the contract allows, so think about which contracts to put on it |
+| A contract on the list turns out to be hostile, or its owner changes its code | It can do as it likes with money that is already in it. From the vault it only gets what the signers named in that call |
+| The app shows a wrong form for a contract | The wallet still shows the real function and the real values. The vault can't check what each value is called, because contracts don't tell it, so the names in the sentence are only as good as the app that wrote them |
+| Someone breaks ordinary keys with a quantum computer | See [Quantum-safe signers](#quantum-safe-signers) |
 | The app is hacked while a signer answers | It can show one thing and ask the wallet to sign another. The wallet shows the true sentence |
-| The app is hacked while a supplier joins | It can put a thief's wallet in the book instead. That waits a day, in the open, and any signer can stop it |
-| The backend swaps the locked copy of an answer | The copy isn't covered by the signature, so it no longer opens to what was signed. The answer counts as missing, the payment waits, and the signer can open their answer by hand |
-| A signer seals nonsense, or a payee the vault doesn't know | Their answer is left out and counts as missing. It can't block the others |
-| The backend goes down | Answers open late. The app can still send calls straight to Stellar, with the signer's wallet paying the fee |
-| The backend is hacked | It can hold calls back, leave out an answer or show false history. A missing answer makes the payment wait, and anyone can add it |
+| The backend swaps the locked copy of an answer | The vault refuses it, because the signer's wallet approved that exact copy |
+| A signer seals nonsense, or a payee or contract the vault doesn't know | Their answer is left out and counts as missing. It can't block the others |
+| The backend goes down | The app doesn't work, and answers open late. The vault still does: anyone can open its questions and carry out its decisions with Stellar's own tools. If nobody does for ten minutes, one signer can call it off, and after a day it expires |
+| The backend is hacked | It can hold calls back, leave out an answer or show false history. A missing answer makes the decision wait, and anyone can add it. Holding everything back for a day lets it expire, but can't change it |
 | The backend's fee account is drained | Calls stop until it is topped up. It never holds a team's money |
 | A signer loses their key | The others still reach the number |
 | Enough signers work together to steal | They can. No multisig prevents this |
@@ -127,82 +161,139 @@ Each of these gets a test that tries to break it.
 | Function | Who can call it | What it does |
 |---|---|---|
 | `ask` | A signer | Opens a question with a label and an opening time |
-| `seal` | Anyone holding a signer's signed answer | Stores it, one per signer |
+| `seal` | The signer | Stores their signed answer, one per signer |
 | `open` | Anyone, once it is time | Checks the answers, counts and decides |
-| `run` *(planned)* | Anyone, once the wait is over | Carries out a decision that was waiting |
-| `stop` *(planned)* | Any one signer | Cancels a decision that is waiting |
+| `run` | Anyone, for a day once the wait is over | Carries out a decision that was waiting |
+| `stop` | Any one signer | Cancels a decision that waits, until it is carried out, or one that is still open ten minutes after its opening time |
 | `invite` *(planned)* | Two signers, one half each | Lets a supplier join under a name |
 | `join` *(planned)* | The supplier, with both halves and their wallet | Adds that wallet to the book after the wait |
 
 ```text
 contracts/vault/src
   lib.rs         the functions above: check the caller, call one module, emit one event
-  questions.rs   asking, sealing, opening
+  questions.rs   asking, sealing, opening, running and stopping
   tally.rs       opened answers in, decision out
   sentence.rs    an answer in, its exact words out
-  book.rs        signers and suppliers
+  words.rs       any value a contract can take, in words
+  book.rs        signers, payees and contracts
   treasury.rs    assets and paying
-  releases.rs    moving the team's own contracts to a named version (planned)
+  calls.rs       calling a contract, and letting go of only the money that was named
   storage.rs     the only file that reads or writes the ledger
   types.rs, errors.rs, events.rs
 ```
+
+**Why sealing needs two approvals.** The signature on the sentence shows what a signer read. It can't show that they meant it for this question, because the vault only gets a hash and can't look inside. An early version took any valid signature by a signer, so a stranger could have handed in an old one and used up that signer's only answer. Now the signer's wallet approves the call as well.
 
 `tally.rs` and `sentence.rs` hold the rules that matter most. They touch no storage and no clock, so they can be tested with thousands of random cases without a chain.
 
 | Stored | Kind of storage | Lives for |
 |---|---|---|
-| Signers, rules, assets | Instance | For good |
-| Suppliers, and each question with its result | Persistent | For good |
+| Name, signers, rules, assets, contracts | Instance | For good |
+| Payees, and each question with its result | Persistent | For good |
 | Sealed answers | Temporary | As long as the question can still be opened |
 
 Stellar archives records that nobody has used for a long time, and brings them back when they are next needed. So the vault doesn't prepay to keep them alive. An early version did, and creating a vault cost 270 XLM on testnet.
 
-**Releases** *(planned)*. Since Protocol 30 a contract can own a code reference that many other contracts run from. The team's contracts point at a reference the vault owns. Signers type a name and version, such as `lending-pool 1.2.0`. The vault gets that version's hash from Stellar Registry, shows it to the signers, waits a day, and moves every contract on that reference at once.
-
 ## Inside the backend
 
-One Node process runs the web server and two jobs. Everything the backend does on Stellar, anyone else could do too, so it has no special rights over a vault.
+One Node process serves the app and its API, and runs a few small jobs. Everything the backend does on Stellar, anyone else could do too, so it has no special rights over a vault.
 
 | Request | What it does |
 |---|---|
-| `GET /vaults/:id` | Everything the vault's screen needs, in one reply |
-| `GET /vaults/:id/live` | Sends the same reply again after each change, so the page doesn't have to keep asking |
-| `POST /vaults/:id/calls` | Takes a signed answer or signed transaction, test-runs it, pays the fee, sends it and waits until it is final |
-| `POST /demo` *(planned)* | Creates a demo vault with simulated signers |
+| `GET /api/wallets/:wallet/vaults` | The vaults a wallet joined or has used, and what each still needs from it |
+| `GET /api/vaults/:id` | Everything the vault's screen needs, in one reply |
+| `GET /api/vaults/:id/live` | Sends the same reply again after each change, so the page doesn't have to keep asking |
+| `POST /api/vaults/:id/calls` | Takes a call a signer's wallet has signed, test-runs it, pays the fee, sends it and waits until it is final |
+| `POST /api/setups` | Proposes a new vault. The reply has an id to share, and a code that only its owner has |
+| `GET /api/setups/:id` | The proposed terms, and who has joined |
+| `POST /api/setups/:id/seats` | Joins as one of the signers, with a signature over the terms |
+| `DELETE /api/setups/:id/seats/:seat`, `DELETE /api/setups/:id` | The owner frees a seat, or cancels |
+| `POST /api/setups/:id/vault` | The owner creates the vault, once everyone has joined |
+| `POST /api/thief` | Hands the visitor a demo vault to rob, or puts them in line for one |
+| `GET /api/thief/:id` | How far their vault is, and what came of each attack |
+| `POST /api/thief/:id/attacks` | Starts one of the attacks |
+| Any other path | The app itself |
 
 ```text
 apps/api/src
   http/        check a request, call one service, reply
   vaults/      the local copy, reading vaults again, telling open pages
-  jobs/        follow what the vaults announce, and open answers on time
+  setups/      vaults before they exist: who has joined, and creating them once
+  thief/       the thief demo: keeps vaults ready and plays their signers
+  jobs/        follow what the vaults announce, open answers and pay on time, settle new vaults
   stellar/     the only folder that talks to Stellar: read, test-run, pay the fee, send
   main.ts      puts the pieces together and starts them
 ```
 
 - **Meeting a vault:** the first time someone asks for a vault, the backend checks that it runs code Lionmouth released, reads it, and follows it from then on. It looks after a vault until nobody has opened it for a week and nothing in it is undecided.
-- **Database:** SQLite, which comes with Node, so there is nothing extra to install. It is only a copy. If it is deleted, it is rebuilt from the vaults, except that Stellar's servers forget the links to transactions after a week.
-- **Restarts:** the opening job reads the vault before it acts, and the vault refuses anything done twice. Stopping it halfway through can't pay an invoice twice.
+- **Setting up a vault:** each signer signs the exact terms, so nobody can change them afterwards, including us. The backend only creates the vault once every signature is right, reads it back, and shows it only if it is exactly what was signed. Each signer's app can check the same. The new vault's address is written down before it is sent, so a crash can't lose one or make two. Unfinished setups are deleted after 30 days.
+- **Database:** SQLite, which comes with Node, so there is nothing extra to install. What it knows about vaults is only a copy. If it is deleted, that is rebuilt as people open their vaults, except that Stellar's servers forget the links to transactions after a week. Unfinished setups exist nowhere else, so they would be lost.
+- **Restarts:** the jobs that open answers and run payments read the vault before they act, and the vault refuses anything done twice. Stopping it halfway through can't pay an invoice twice.
 - **When drand is down:** nothing is opened until its key can be fetched and checked. Otherwise the vault could close a question because the answers *seemed* unreadable.
-- **When a payment can't go through,** such as an empty vault: the page says why, and the backend tries again, less and less often, until the question expires.
+- **When a payment can't go through,** such as an empty vault: the page says why, and the backend tries again, less and less often. It tries at once when new money comes in, and stops when the payment expires.
 - **Lost replies:** each transaction stops being valid after 30 seconds. The backend waits until it was either included or never can be, so it never sends a second one while the first could still land. If the app sends the same answer twice, the second time counts as a success.
 - **Several answers at once:** three fee accounts take turns, because Stellar handles one transaction per account at a time. They are made at each start, hold test money from Friendbot, and are never stored.
-- **Abuse:** it only works with vaults running Lionmouth's code. It pays for a signed transaction only if that makes one allowed call to the vault and nothing else. It refuses calls that fail their test run or would cost more than 2 XLM, and limits how many each visitor can make.
-- **Transactions a signer must send themselves,** such as asking a question: their wallet signs, and the backend wraps the transaction and pays the fee. The signer's account has to exist on Stellar.
+- **Abuse:** it only works with vaults running Lionmouth's code. It pays for a signed transaction only if that makes one allowed call to the vault and nothing else. It refuses calls that fail their test run or would cost more than a set limit. It limits how many calls each visitor can make, and new vaults most of all.
+- **When Stellar is crowded:** storage on the test network gets very dear while it is full. On 22 December 2026 a small vault cost 55 XLM, and twice as much as four hours before. So the limit is high, at 5,000 XLM of free test money, and an account that runs low makes way for a new one. A transaction can't offer more than 429 XLM for itself, so each of ours is wrapped in one that pays for it. If a server has no room for a test run, we ask again.
+- **Asking, answering and stopping:** the signer's wallet signs the transaction, and the backend wraps it and pays the fee. The signer's account has to exist on Stellar.
+- **Look-alike vaults:** anyone can create a vault that names other people's wallets as its signers. So being named isn't enough to get a vault onto someone's list: they have to have joined it here, or used it.
 
-Not handled yet: two people asking at the same moment. Both would get the same number, so the second is refused and has to sign again.
+Not handled yet:
+
+- **Two people asking at the same moment.** Both would get the same number, so the second is refused and has to sign again.
+- **Keeping the vault's code on testnet.** The network archives it after about a week unless someone pays to keep it. At the moment that costs more than the backend may spend, so `pnpm testnet` does that.
+- **A review of the server by someone trying to break in.** The limits above are tested one by one, but nobody has gone looking for ways around them.
+
+## Inside the app
+
+```text
+apps/web/src
+  landing/     the front page, with an answer to try
+  thief/       robbing a demo vault
+  setup/       writing a vault's terms, the invite, and joining
+  vaults/      every vault of a wallet
+  vault/       one vault: requests, asking, answering, results, signers, its lists, rules, adding money
+  calls/       a form for any function of any contract, and trying a call out
+  account/     connecting and switching wallets, and showing what is about to be signed
+  wallet/      wallet extensions and test wallets behind one interface
+  data/        talks to the backend, and to Stellar itself to check on it
+  rings/       draws the woven rings
+```
+
+- **What it trusts:** the vault, not the backend, and only a vault that runs code Lionmouth released and holds the real assets. Before anyone signs, the app reads the question, the lists and the signers from Stellar itself, and refuses if they differ from what the page shows. Every minute it compares the whole page with the vault, and warns if anything is missing or different, such as something waiting that isn't shown.
+- **What a wallet is asked to sign:** a contract can ask for more than the call itself, such as moving the signer's own money, and one signature would approve all of it. So the app looks through each transaction first. It must be the one call that was asked for, and approve nothing else.
+- **Forms for contracts:** a contract on Stellar carries a description of its functions and their types. The app reads it from the network each time, never from the backend. It handles every type a function can take, however deeply they are nested, and an amount can be typed as `400 XLM`, so nobody has to count zeros.
+- **Trying a call out:** the test run goes to Stellar's public server, so whoever runs that server could see it. The page says so. Nothing in the request itself gives the answer away.
+- **Clocks:** many computers are minutes off. Deadlines go by Stellar's clock, and countdowns by the server's.
+- **Joining:** the invite link shows the terms, and joining is a signature over exactly those terms. Once the vault exists, each signer's app reads it back and compares it with what they signed.
+- **What it remembers:** a signer's own answer until they clear the browser, so they can look up what they signed, and the code that lets the person who started a vault create it. None of it is needed to use a vault.
+- **Test wallets:** so that anyone can try it without installing anything. They live in the browser, only work on testnet, and one person can play every signer.
 
 ## Around the contract
 
 ```text
 packages/shared   sentence, lock and unlock, vault calls: used by the app and the backend
 apps/api          the backend
-apps/web          signers' desk, supplier's join page, thief demo
+apps/web          the front page and the signers' screens
 tests/vectors     example sentences that both Rust and TypeScript must reproduce exactly
-scripts           create a vault on testnet, run a payment and the attacks on it, print each link
+scripts           make real payments and calls on testnet, attack them, and print each link
 docs              this file, and the evidence
 ```
 
-**Thief demo** *(planned)*. Each visitor gets their own vault on testnet, with three signers. The visitor sends a fake invoice or takes over a signer, and the backend plays the others. Those signers are simulated, so the backend holds their keys, and the page says so. Every signature and transaction is real and linked.
+## The thief demo
+
+At `/thief`, anyone can attack a real vault on testnet without a wallet. Each visitor gets a vault of their own. It holds 300 XLM, its lending pool holds 500 more, and two of its three signers must match. A visitor can:
+
+- **Send a false bill** to any of the signers. Whoever gets it believes it, and the others write what Acme is really owed. One fooled signer stands out. With two, the thief's answer wins, but it has to wait a minute, and the third signer stops it. With all three, the thief gets the money, and the page says so.
+- **Use a stolen key.** The thief signs as Esi, and then tries to hand in a second answer as Ama with the same key. The vault refuses that one, and a single answer isn't enough.
+- **Hide a zero in a call.** All three type 300 XLM into the call and believe it is 30. They also write that 30 may leave, so Stellar refuses the call when the pool asks for more.
+- **Read the answers early.** The visitor's own browser fetches the locked answers from Stellar and asks drand for the key, which drand refuses until the opening time.
+
+**What is real:** the vault, its code, every answer, every opening and every payment. The demo has no way around the contract: it proposes, joins, asks, seals and opens like any other vault, and each step links to its transaction. Stellar tries a call out before it takes it, so what it refuses leaves no transaction to link to. The page says so in those two places.
+
+**What is played:** the people. The backend holds the three keys and answers for them, always in the way described above, and the page says that too.
+
+Making a vault takes about two minutes, so the backend keeps one ready. `THIEF_VAULTS` sets how many, and 0 turns the demo off. A game lasts three hours or eight attacks. A visitor can start six games an hour, and at most twelve people can wait in line. The keys are only kept in memory, so a restart ends every game, and a vault left behind holds nothing but test money.
 
 ## How the code is checked
 
@@ -211,19 +302,20 @@ docs              this file, and the evidence
 - Rust and TypeScript are tested against the same example sentences, so they can't drift apart.
 - The TypeScript client is generated from the contract, and the checks fail if the two differ.
 - The backend is tested against a stand-in for Stellar that can fail at any moment, such as between a payment and the news that it worked.
-- A second script kills the real backend in the middle of a testnet payment and starts it again, then deletes its database.
-- A script runs a payment and the attacks on it on testnet, and prints the transaction links, failures included.
+- Four scripts run on testnet, and print a link for every transaction, failures included. The first makes four payments and the attacks on them. The second has the signers run a contract. The third goes through the real backend, kills it halfway, starts it again, and then deletes its database. In the fourth, three people use the app, each in their own browser.
 - Formatting, lint warnings and tests are checked on every push. Build actions are pinned to exact commits.
 
 ## Tested so far
 
-- **Contract:** 58 tests. One plays five people making random calls at random times and compares the vault with a separate record of who signed what.
-- **Shared library:** 81 tests, using a real key that drand has published.
-- **Backend:** 70 tests.
-- **Do the tests notice?** We broke copies of the contract in 15 ways, such as skipping the signature check or paying with one signature too few, and copies of the backend in 14. The tests caught all 29.
-- **Testnet:** a real payment, a fooled signer, an attempt to be paid twice, and a payment through the backend while it was killed and restarted. See [testnet.md](testnet.md).
+- **Contract:** 109 tests, run on the source and on the compiled code that is on testnet, and 4 for the example pool. One plays five people making random calls at random times and compares the vault with a separate record of who signed what. Others let a hostile token, and a hostile contract the vault calls, attack it from inside.
+- **Shared library:** 249 tests, using a real key that drand has published. We also took 3,975 real calls from mainnet, and Rust and TypeScript put every one into the same words.
+- **Backend:** 263 tests.
+- **App:** 321 tests. They cover what it writes, checks and says, but not how it looks. For 5,192 made-up calls to 35 contracts on mainnet, its forms produced the same bytes as Stellar's own library.
+- **Do the tests notice?** We broke copies of the contract in 52 ways, such as skipping the signature check or letting a call take more money than it names, copies of the backend in 65, such as paying before the wait is over or creating a vault twice, and what the thief demo says in 6. The tests now catch all 123. Of those 52, we tried 38 before calls were added and 14 after.
+- **Screens:** four AI testers went through the app: as a newcomer, as a team, with a keyboard and a screen reader, and with bad input and lost connections. We fixed the 63 problems they found. Nobody outside the project has tried it yet.
+- **Testnet:** thirteen payments and seven calls in four vaults, with a fooled signer, a hidden answer, an attempt to be paid twice, a call that takes more than it says, a quantum-safe signer, and a backend that was killed halfway. Every attack of the thief demo was played there too. See [testnet.md](testnet.md).
 
-Not tested yet: a real wallet extension. On testnet the scripts sign the sentences themselves, with Stellar's own library.
+Not tested yet: a real wallet extension. The scripts sign with Stellar's own library, and the browser run with the app's test wallets. The four AI testers saw the app before it could make calls. We checked the screens for calls ourselves.
 
 ## Choices
 
@@ -233,16 +325,15 @@ Not tested yet: a real wallet extension. On testnet the scripts sign the sentenc
 
 ## Not in the first version
 
-- Passkeys and contract accounts as signers. Signing a sentence needs an ordinary Stellar key.
+- Passkeys and contract accounts as signers. Signing a sentence needs an ordinary Stellar account, with a quantum-safe key next to it if wanted.
+- Contracts that take money through an allowance (`approve`), or in more than one step. The vault only approves transfers that the called contract makes directly.
 - Ledger. The device can sign these sentences, but the wallet kit refuses to ask it, so it needs its own adapter.
-- Exchange deposit addresses as suppliers. The supplier has to sign with their own wallet to join.
 - Email or message reminders for signers.
 
 ## Order of work
 
 1. ~~Contract: ask, seal, open and pay, with one real payment on testnet.~~ Done, with the shared library.
-2. ~~The backend.~~ Done. Next, the signers' screens for that same payment.
-3. The wait, the daily allowance and stopping.
-4. The thief demo.
-5. Suppliers joining with a code.
-6. Replacing signers, and releases.
+2. ~~The backend, and the signers' screens.~~ Done, with the wait and stopping.
+3. ~~Any call to the contracts on a vault's list, and quantum-safe signers.~~ Done, in a new version of the vault.
+4. ~~The thief demo.~~ Done.
+5. After the hackathon: the daily allowance, suppliers joining with a code, and replacing signers. Upgrading a team's own contracts needs no feature of its own: it is a call like any other.

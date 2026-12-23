@@ -17,7 +17,8 @@
     "start": "pnpm run build && pnpm --filter @lionmouth/api run start",
     "testnet": "pnpm run build && pnpm --filter @lionmouth/scripts run first-payment",
     "testnet:call": "pnpm run build && pnpm --filter @lionmouth/scripts run first-call",
-    "testnet:backend": "pnpm run build && pnpm --filter @lionmouth/scripts run backend-payment"
+    "testnet:backend": "pnpm run build && pnpm --filter @lionmouth/scripts run backend-payment",
+    "testnet:app": "pnpm run build && pnpm --filter @lionmouth/scripts run app-payment"
   },
   "devDependencies": {
     "prettier": "^3.10.3"

@@ -145,6 +145,9 @@ importers:
       '@types/node':
         specifier: ^22.20.8
         version: 22.20.8
+      playwright-core:
+        specifier: ^1.66.1
+        version: 1.66.1
       typescript:
         specifier: ^7.1.2
         version: 7.1.2
@@ -2215,6 +2218,11 @@ packages:
 
   pino@10.0.0:
     resolution: {integrity: sha512-eI9pKwWEix40kfvSzqEP6ldqOoBIN7dwD/o91TY5z8vQI12sAffpR/pOqAD1IVVwIVHDpHjkq0joBPdJD0rafA==}
+    hasBin: true
+
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
+    engines: {node: '>=20'}
     hasBin: true
 
   pngjs@5.0.0:
@@ -5742,6 +5750,8 @@ snapshots:
       slow-redact: 0.3.2
       sonic-boom: 4.2.1
       thread-stream: 3.2.0
+
+  playwright-core@1.66.1: {}
 
   pngjs@5.0.0: {}
 

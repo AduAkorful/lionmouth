@@ -1,0 +1,1141 @@
+/* The top of every screen */
+.top-bar,
+main,
+.note.slim {
+  position: relative;
+  width: 100%;
+  max-width: 1360px;
+  margin-inline: auto;
+  padding-inline: clamp(18px, 3.4vw, 48px);
+}
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px 28px;
+  padding-block: 20px;
+  flex-wrap: wrap;
+  z-index: 3;
+}
+
+main {
+  padding-bottom: 120px;
+  overflow-x: clip;
+  flex: 1;
+}
+
+.inside {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-weight: 680;
+  font-stretch: 112%;
+  font-size: 19px;
+  letter-spacing: -0.01em;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.logo {
+  width: 40px;
+  height: 40px;
+}
+
+.push {
+  margin-inline-end: auto;
+}
+
+nav {
+  display: flex;
+  gap: 4px;
+  margin-inline-end: auto;
+}
+
+nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  color: var(--soft);
+  font-weight: 540;
+  border-radius: 99px;
+  text-decoration: none;
+}
+
+nav a:hover,
+nav [aria-current] {
+  color: var(--ink);
+}
+
+nav [aria-current] {
+  font-weight: 660;
+}
+
+.me {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  font-weight: 560;
+}
+
+.me:hover span:not(.mono) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* It gives way to everything else in its row, and shortens the name. */
+.switcher {
+  position: relative;
+  flex: 1 1 120px;
+  max-width: max-content;
+}
+
+.switcher > button {
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  anchor-name: --switcher;
+}
+
+.switcher > button b {
+  font-weight: 640;
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.switcher > button svg:last-child {
+  flex: none;
+  width: 10px;
+  height: 6px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.menu {
+  position: fixed;
+  position-anchor: --switcher;
+  inset: auto;
+  top: calc(anchor(bottom) + 8px);
+  left: anchor(left);
+  min-width: 260px;
+  max-width: calc(100vw - 36px);
+  max-height: 60vh;
+  overflow: auto;
+  margin: 0;
+  padding: 10px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: 0 20px 60px #05030f99;
+}
+
+/* Without anchors the list opens in the middle, like a dialog. */
+@supports not (top: anchor(bottom)) {
+  .menu {
+    inset: 80px auto auto 18px;
+  }
+}
+
+.menu a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 12px;
+  border-radius: 12px;
+  text-decoration: none;
+  font-weight: 560;
+}
+
+.menu a:hover {
+  background: #f1eff814;
+}
+
+.menu b {
+  flex: 1;
+  font-weight: 640;
+}
+
+.loading {
+  margin: 24vh auto;
+  color: var(--soft);
+  animation: in 0.4s 0.4s both;
+}
+
+.note.slim {
+  border-radius: 0;
+  margin-block: 0 6px;
+}
+
+@media (min-width: 1360px) {
+  .note.slim {
+    border-radius: 16px;
+    max-width: 1264px;
+    padding-inline: 18px;
+  }
+}
+
+/* Small arrangements */
+.whole-width {
+  width: 100%;
+}
+
+.wide {
+  max-width: 60ch;
+}
+
+.row.tight {
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+
+.row.tight > .box {
+  flex: 1;
+}
+
+.box.code {
+  width: auto;
+  flex: 0 0 auto !important;
+}
+
+.pick.away {
+  text-decoration: none;
+}
+
+button.pick {
+  text-align: left;
+}
+
+button.pick:hover b,
+.pick.away:hover b,
+.switch:hover b {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.pick img {
+  border-radius: 7px;
+  flex: none;
+}
+
+.pick .switch {
+  flex: 1;
+  min-height: 48px;
+}
+
+.pick .switch b {
+  flex: none;
+}
+
+/* Lists of requests */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 18px 40px;
+  padding-top: clamp(16px, 3vh, 36px);
+}
+
+.top h1 {
+  font-size: clamp(32px, 3.45vw, 52px);
+}
+
+@media (min-width: 1000px) {
+  .top {
+    flex-wrap: nowrap;
+  }
+
+  .top .held {
+    flex: none;
+  }
+}
+
+.top + .note {
+  margin-top: 28px;
+}
+
+.held {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 28px;
+}
+
+.held.start {
+  margin-top: 26px;
+}
+
+.held .num {
+  font-size: 28px;
+  display: block;
+}
+
+.vault {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 36px;
+  margin-bottom: 6px;
+  text-decoration: none;
+}
+
+.vault b {
+  font-weight: 640;
+}
+
+.vault:hover b {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.tally {
+  font-weight: 640;
+}
+
+.open {
+  display: grid;
+  grid-template-columns: 1.62fr 1fr 1fr;
+  gap: clamp(16px, 2.6vw, 40px);
+  align-items: center;
+  margin-top: clamp(8px, 2vh, 24px);
+}
+
+.open article {
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 14px;
+  height: 100%;
+  cursor: pointer;
+}
+
+.open article .btn {
+  margin-top: 4px;
+}
+
+/* As wide as its ring, so the names know whether they fit on it. */
+.named {
+  container-type: inline-size;
+  width: min(100%, 36vh);
+  display: grid;
+  gap: 14px;
+}
+
+.open .lead .named {
+  width: min(100%, 47vh, 560px);
+}
+
+.open h2 {
+  font-size: 22px;
+}
+
+.open .lead h2 {
+  font-size: 30px;
+}
+
+.open.one {
+  grid-template-columns: 1fr 1fr;
+}
+
+.open.one .named {
+  width: min(100%, 46vh);
+}
+
+.open.one h2 {
+  font-size: 24px;
+}
+
+.open.one article:only-child {
+  grid-column: 1 / -1;
+}
+
+.vaults:not(:empty) + .empty {
+  display: none;
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  padding: 44px clamp(22px, 4vw, 52px);
+  margin-top: 40px;
+  border-radius: 28px;
+  background: #f1eff80a;
+}
+
+.ledger {
+  margin-top: 72px;
+}
+
+.ledger h2 {
+  margin-bottom: 14px;
+}
+
+.page .ledger {
+  margin-top: 48px;
+}
+
+.below {
+  margin-top: 16px;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 58px 1.3fr 1.2fr 1.4fr 150px 90px;
+  gap: 20px;
+  align-items: center;
+  width: 100%;
+  min-height: 78px;
+  border-top: 1.5px solid var(--line);
+  text-decoration: none;
+}
+
+.item:last-child {
+  border-bottom: 1.5px solid var(--line);
+}
+
+a.item:hover b {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.item b {
+  font-weight: 640;
+  overflow-wrap: anywhere;
+}
+
+.item .num {
+  text-align: right;
+  font-size: 19px;
+  letter-spacing: -0.01em;
+}
+
+.item > .who {
+  display: flex;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+}
+
+.item > .who span {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+
+.item.plain {
+  grid-template-columns: 1.4fr 1fr 1.4fr 150px;
+}
+
+.item.plain > :last-child {
+  justify-self: end;
+}
+
+/* One request: words on the left, its ring on the right, in the same place on every screen */
+.one-request {
+  display: grid;
+  grid-template-columns: minmax(320px, 440px) minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 72px);
+  align-items: center;
+  min-height: calc(100vh - 150px);
+}
+
+/* In a form the ring comes between the title and the rest, because it holds the first field. */
+@media (min-width: 901px) {
+  .one-request.form:not(.tall) {
+    grid-template-rows: 1fr auto auto 1fr;
+    row-gap: 0;
+  }
+
+  .one-request.form > .title {
+    grid-row: 2;
+    padding-top: 24px;
+  }
+
+  .one-request.form.tall:has(> .title) {
+    grid-template-rows: auto 1fr;
+    row-gap: 0;
+  }
+
+  .one-request.form.tall:has(> .title) > .title {
+    grid-row: 1;
+  }
+
+  .one-request.form.tall:has(> .title) > .words {
+    grid-area: 2 / 1;
+  }
+
+  .one-request.form.tall:has(> .title) > .scene {
+    grid-area: 1 / 2 / -1;
+  }
+
+  .one-request.form:not(.tall) > .words {
+    grid-area: 3 / 1;
+  }
+
+  .one-request.form:not(.tall) > .scene {
+    grid-area: 1 / 2 / -1;
+  }
+}
+
+.words {
+  display: grid;
+  gap: 22px;
+  justify-items: start;
+  padding-block: 24px;
+}
+
+.title {
+  display: grid;
+  gap: 10px;
+}
+
+.words h2 {
+  margin-top: 14px;
+}
+
+.scene {
+  width: min(100%, calc(100vh - 150px), 780px);
+  margin-inline: auto;
+  aspect-ratio: 1;
+  position: relative;
+}
+
+.scene > .ring {
+  position: absolute;
+  animation: none;
+}
+
+.scene.rows {
+  aspect-ratio: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 30%), 1fr));
+  gap: 26px 12px;
+}
+
+.scene.rows > .ring {
+  position: relative;
+}
+
+/* A long form scrolls past its ring */
+.one-request.tall {
+  align-items: start;
+  grid-template-columns: minmax(320px, 520px) minmax(0, 1fr);
+}
+
+.scene.sticky {
+  position: sticky;
+  top: max(24px, calc(50vh - min(50vw - 300px, 50vh - 75px, 390px)));
+}
+
+.says {
+  font-size: 16px;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+
+/* The parts of an answer, one below the other */
+.fields {
+  display: grid;
+  gap: 24px;
+}
+
+.fields .pick:last-child {
+  border-bottom: 1.5px solid var(--line);
+}
+
+/* Money that leaves during a call: how much of what, and under it who gets it */
+.leaving {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 14px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.money > .small + .link,
+.leaving + .link {
+  margin-top: 4px;
+}
+
+.aside {
+  flex: 1 1 20ch;
+}
+
+.block {
+  display: block;
+  margin-top: 3px;
+}
+
+.says b {
+  color: var(--ink);
+  font-weight: 640;
+}
+
+.answers th {
+  width: 110px;
+}
+
+.answers .end {
+  white-space: nowrap;
+}
+
+/* The same words on the left of every row, and room for the rest */
+.facts th {
+  width: 9.5em;
+  color: var(--soft);
+  vertical-align: top;
+}
+
+.facts td {
+  font-weight: 400;
+}
+
+.facts td > * + * {
+  margin-top: 4px;
+}
+
+.facts td > .small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.facts li + li {
+  margin-top: 14px;
+}
+
+.facts .address-text {
+  display: block;
+  margin-top: 5px;
+}
+
+.facts b {
+  font-weight: 640;
+}
+
+.people {
+  display: grid;
+  gap: 24px;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.person {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 14px;
+  align-items: end;
+}
+
+.person > .wide {
+  grid-column: 1 / -1;
+  max-width: none;
+}
+
+/* As tall as the field it stands beside */
+.person > .link:not(.wide) {
+  min-height: 52px;
+}
+
+.person > .link.wide {
+  justify-self: start;
+}
+
+/* Waiting for the answers to open */
+.wait {
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding-top: clamp(10px, 4vh, 48px);
+}
+
+.wait .wide {
+  max-width: 52ch;
+}
+
+.clock {
+  font-size: clamp(56px, 11vw, 156px);
+  font-weight: 560;
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+}
+
+.each {
+  display: grid;
+  grid-template-columns: repeat(var(--wide), minmax(0, 1fr));
+  gap: 26px clamp(4px, 2vw, 36px);
+  width: 100%;
+  max-width: 1160px;
+  margin-top: clamp(8px, 2vh, 28px);
+}
+
+.each > div {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+}
+
+.each .ring {
+  width: min(100%, 38vh);
+}
+
+.each.many .ring {
+  width: min(100%, 25vh);
+}
+
+.each b {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 19px;
+}
+
+.each .state {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.row.centred {
+  justify-content: center;
+}
+
+.wait > .note {
+  width: min(100%, 640px);
+  text-align: left;
+}
+
+/* Pages of text */
+.page {
+  padding-top: clamp(20px, 5vh, 56px);
+}
+
+.page > .soft {
+  margin-top: 14px;
+}
+
+.page > .row {
+  margin-top: 28px;
+}
+
+.rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 44px clamp(32px, 6vw, 96px);
+  margin-top: 44px;
+}
+
+.rules .num {
+  font-size: clamp(28px, 2.7vw, 38px);
+  margin-bottom: 10px;
+}
+
+.rules p {
+  max-width: 46ch;
+}
+
+.halves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 48px clamp(32px, 6vw, 96px);
+  margin-top: 48px;
+}
+
+.halves section {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+
+.halves .words {
+  padding: 0;
+}
+
+.address {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+}
+
+.qr {
+  width: 148px;
+  height: 148px;
+  flex: none;
+  background: #fff;
+  border-radius: 14px;
+}
+
+.qr path {
+  fill: #18133c;
+}
+
+/* Your vaults */
+.vaults {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 44px clamp(16px, 2.6vw, 40px);
+  margin-top: 40px;
+}
+
+.card {
+  display: grid;
+  gap: 18px;
+  justify-items: center;
+  text-align: center;
+  align-content: start;
+  text-decoration: none;
+}
+
+.card:hover h2 {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+.card .ring {
+  width: min(100%, 360px);
+}
+
+.card h2 {
+  margin-bottom: 4px;
+}
+
+.card .held {
+  margin-top: 6px;
+  justify-content: center;
+}
+
+.card.gone {
+  align-content: center;
+  border-radius: 28px;
+  background: #f1eff80a;
+  padding: 32px;
+}
+
+.open-by {
+  margin-top: 72px;
+  max-width: 620px;
+}
+
+/* In a vault the menu needs the room. */
+.inside .me .mono {
+  display: none;
+}
+
+@media (max-width: 1320px) {
+  .inside :not(.front) > .brand span {
+    display: none;
+  }
+}
+
+@media (max-width: 1160px) {
+  .top-bar nav {
+    order: 3;
+    width: 100%;
+    margin-inline: -14px;
+  }
+
+  .top-bar .switcher {
+    margin-inline-end: auto;
+  }
+}
+
+@media (max-width: 900px) {
+  main {
+    padding-bottom: 80px;
+  }
+
+  .open,
+  .open.one {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .open .lead {
+    grid-column: 1 / -1;
+  }
+
+  .open .lead .named {
+    width: min(100%, 420px);
+  }
+
+  .one-request,
+  .one-request.tall {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    gap: 8px;
+  }
+
+  .one-request .scene {
+    order: -1;
+    width: min(100%, 440px);
+  }
+
+  /* What can still be stopped comes before the picture of it. */
+  .one-request.urgent .scene,
+  .one-request .scene.rows {
+    order: 1;
+  }
+
+  /* One below the other, in the order they are written. */
+  .one-request.form:not(.tall) {
+    row-gap: 14px;
+  }
+
+  .one-request.form:has(> .title) > .scene {
+    order: 0;
+  }
+
+  .one-request.form > .title {
+    padding-top: 10px;
+  }
+
+  .one-request.form:not(.tall) > .words {
+    padding-top: 0;
+  }
+
+  .one-request.form .scene {
+    width: min(100%, 350px);
+  }
+
+  .scene.sticky {
+    position: relative;
+    top: 0;
+  }
+
+  .one-request.tall .scene {
+    width: min(100%, 320px);
+  }
+
+  .item {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+    gap: 2px 14px;
+    padding-block: 12px;
+  }
+
+  .item .mini {
+    grid-row: span 3;
+    width: 50px;
+    height: 50px;
+  }
+
+  .item > .who {
+    display: none;
+  }
+
+  .item time {
+    grid-column: 2 / -1;
+    font-size: 15px;
+  }
+
+  .item .payee {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 15px;
+  }
+
+  .item .num {
+    grid-row: 1 / 3;
+    grid-column: 3;
+  }
+
+  .item.plain {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .item.plain > :nth-child(3) {
+    grid-column: 1;
+    font-size: 15px;
+  }
+
+  .item.plain > :last-child {
+    grid-column: 2;
+    grid-row: 1 / 4;
+  }
+
+  .rules,
+  .halves {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .held .num {
+    font-size: 23px;
+  }
+
+  .each {
+    grid-template-columns: repeat(min(var(--wide), 3), minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .top-bar {
+    gap: 0 12px;
+    padding-block: 12px 4px;
+  }
+
+  .brand span,
+  .me .mono {
+    display: none;
+  }
+
+  .front .brand span {
+    display: inline;
+  }
+
+  nav a {
+    padding: 0 10px;
+  }
+
+  .top-bar nav {
+    margin-inline: -10px;
+  }
+
+  .top-bar > .badge {
+    font-size: 13px;
+    padding: 2px 9px;
+  }
+
+  /* First whose wallet this is, then which vault and what to do there, then its pages. */
+  .inside .top-bar > .me {
+    margin-inline-start: auto;
+  }
+
+  .inside .switcher {
+    order: 1;
+  }
+
+  .switcher > button {
+    padding: 0 12px;
+    gap: 7px;
+  }
+
+  .inside .top-bar > .btn.slim.line {
+    order: 2;
+  }
+
+  /* On a phone the button only shows where there is room for it: on the list of requests. */
+  .inside .top-bar > .btn.roomy {
+    display: none;
+  }
+
+  .held {
+    gap: 8px 18px;
+  }
+
+  .sigs {
+    gap: 4px 11px;
+    font-size: 15px;
+  }
+
+  .open h2 {
+    font-size: 18px;
+  }
+
+  .open.one article {
+    grid-column: 1 / -1;
+  }
+
+  .ledger {
+    margin-top: 48px;
+  }
+
+  .address {
+    align-items: start;
+    flex-direction: column;
+  }
+
+  .facts th {
+    width: 6.8em;
+  }
+
+  .each {
+    margin-inline: -10px;
+    width: calc(100% + 20px);
+  }
+
+  .each .mouth {
+    display: none;
+  }
+
+  .each b {
+    font-size: 16px;
+  }
+
+  .each .small {
+    font-size: 13px;
+  }
+
+  .each .state {
+    gap: 4px;
+  }
+
+  .each .state .mark {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+/* The narrowest phones: one request below the other, and a menu that uses the whole width. */
+@media (max-width: 380px) {
+  .front,
+  .front .brand {
+    column-gap: 8px;
+  }
+
+  .front .btn.slim {
+    padding-inline: 11px;
+  }
+
+  .top-bar nav {
+    width: calc(100% + 12px);
+    margin-inline: -6px;
+    justify-content: space-between;
+    gap: 0;
+  }
+
+  nav a {
+    flex: none;
+    padding: 0 5px;
+    font-size: 14.5px;
+  }
+
+  nav .count {
+    margin-left: 3px;
+  }
+
+  .open,
+  .open.one {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  .members th[scope="row"] {
+    width: 42%;
+  }
+
+  .open .named,
+  .open .lead .named {
+    width: min(100%, 290px);
+  }
+}

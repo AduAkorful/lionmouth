@@ -1,0 +1,301 @@
+.landing main {
+  padding-bottom: 40px;
+}
+
+.landing section,
+.landing .try {
+  margin-top: clamp(96px, 15vh, 170px);
+}
+
+.landing h2 {
+  font-size: clamp(30px, 3.6vw, 50px);
+}
+
+/* First screen: the ring is larger than its half of the page. */
+.landing .hello {
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
+  min-height: calc(100vh - 130px);
+  align-items: center;
+  margin-top: 0;
+}
+
+.hello h1 {
+  font-size: clamp(42px, 6.3vw, 96px);
+  letter-spacing: -0.035em;
+  line-height: 0.97;
+}
+
+.hello .words {
+  gap: 30px;
+  position: relative;
+  z-index: 1;
+}
+
+.hello p {
+  font-size: clamp(18px, 1.5vw, 21px);
+  max-width: 46ch;
+}
+
+.hello .scene {
+  width: min(68vw, 1040px);
+  margin: 0 0 0 -4vw;
+  align-self: stretch;
+  aspect-ratio: auto;
+}
+
+.hello .scene .ring {
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(100%, 52vw, calc(100vh - 150px));
+}
+
+.problem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px clamp(24px, 6vw, 96px);
+}
+
+.problem > div {
+  display: grid;
+  gap: 18px;
+  font-size: clamp(18px, 1.45vw, 21px);
+  max-width: 54ch;
+}
+
+.problem p:last-child {
+  font-weight: 640;
+}
+
+.landing .try {
+  min-height: 0;
+  scroll-margin-top: 24px;
+}
+
+.landing .try h2 {
+  margin: 0;
+}
+
+.landing .try .title {
+  gap: 16px;
+}
+
+.landing .try h2 {
+  scroll-margin-top: 24px;
+}
+
+.try .scene {
+  width: min(100%, 640px);
+}
+
+@media (min-width: 901px) {
+  .narrow-only {
+    display: none;
+  }
+
+  /* The ring reaches 4vw into this column. */
+  .hello p {
+    max-width: min(46ch, 100% - 5vw);
+  }
+}
+
+/* The only sheet of paper in the app: a copy of an invoice, in someone's hand. */
+.invoice {
+  width: 100%;
+  padding: 18px 22px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: #17132e;
+  rotate: -0.6deg;
+  font-size: 16px;
+}
+
+.invoice p {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 7px;
+}
+
+.invoice p + p {
+  border-top: 1px solid #17132e2e;
+}
+
+.invoice b {
+  font-weight: 680;
+}
+
+.pick.lone {
+  border: 0;
+  justify-content: flex-start;
+  min-height: 44px;
+}
+
+.steps ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 40px clamp(18px, 2.6vw, 44px);
+  margin-top: 40px;
+}
+
+.steps li {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.steps .ring {
+  width: min(100%, 300px);
+  margin-bottom: 10px;
+}
+
+.compare table {
+  margin-top: 36px;
+}
+
+.compare thead th {
+  border: 0;
+  font-weight: 640;
+}
+
+.compare thead td {
+  border: 0;
+}
+
+.compare tbody th {
+  font-weight: 640;
+  width: 22%;
+}
+
+.compare td,
+.compare tbody th {
+  padding-block: 18px;
+  vertical-align: top;
+}
+
+.compare td:last-child {
+  width: 40%;
+}
+
+.know dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 34px clamp(24px, 5vw, 72px);
+  margin-top: 36px;
+}
+
+.know dt {
+  font-size: 19px;
+  font-weight: 640;
+  margin-bottom: 6px;
+}
+
+.last {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: center;
+}
+
+.last h2 {
+  font-size: clamp(36px, 5vw, 76px);
+  letter-spacing: -0.03em;
+  margin: 0;
+}
+
+.last .scene {
+  width: min(100%, 520px);
+}
+
+.landing footer {
+  position: relative;
+  max-width: 1360px;
+  margin: 90px auto 0;
+  padding: 26px clamp(18px, 3.4vw, 48px) 40px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 30px;
+  font-size: 15px;
+}
+
+.landing footer span {
+  flex: 1 1 40ch;
+  max-width: 60ch;
+}
+
+.landing footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  text-underline-offset: 4px;
+}
+
+@media (max-width: 900px) {
+  .landing .hello {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    min-height: 0;
+  }
+
+  .hello .scene {
+    width: min(100%, 560px);
+    margin: 18px auto 0;
+  }
+
+  .hello .scene .ring {
+    position: relative;
+    top: 0;
+    transform: none;
+    width: 100%;
+  }
+
+  .problem,
+  .last {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .steps ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Three columns don't fit, so each row says which side is which. */
+  .compare thead {
+    display: none;
+  }
+
+  .compare tr {
+    display: grid;
+    gap: 8px;
+    padding-block: 18px;
+    border-top: 1.5px solid var(--line);
+  }
+
+  .compare tr > * {
+    border: 0 !important;
+    padding: 0 !important;
+    width: auto !important;
+  }
+
+  .compare td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 14px;
+    color: var(--soft);
+  }
+}
+
+@media (max-width: 560px) {
+  .steps ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .steps li {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 4px 18px;
+  }
+
+  .steps .ring {
+    grid-row: span 2;
+    width: 96px;
+  }
+}

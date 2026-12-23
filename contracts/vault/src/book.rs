@@ -1,11 +1,11 @@
-//! Who controls the vault and who it can pay.
+//! Who controls the vault, who it can pay and what it can call.
 
-use soroban_sdk::{Address, Env, String, Vec};
+use soroban_sdk::{Address, Env, Executable, String, Vec};
 
 use crate::errors::Error;
 use crate::sentence;
 use crate::storage;
-use crate::types::{Payee, Rules, Signer};
+use crate::types::{Contract, Payee, Rules, Settings, Signer};
 
 const MIN_SIGNERS: u32 = 3;
 const MAX_SIGNERS: u32 = 15;
@@ -78,6 +78,47 @@ pub fn payee(env: &Env, name: &String) -> Result<Payee, Error> {
     storage::payee(env, &sentence::lower(env, name))
         .filter(|payee| payee.name == *name)
         .ok_or(Error::UnknownPayee)
+}
+
+/// INVARIANT: a name stands for one address only, whether it is a payee or a contract. The payees must
+/// be in the book already.
+pub fn check_contracts(env: &Env, contracts: &Vec<Contract>) -> Result<(), Error> {
+    for (i, contract) in contracts.iter().enumerate() {
+        if !sentence::is_name(&contract.name) {
+            return Err(Error::TextNotAllowed);
+        }
+        let missing = matches!(
+            contract.address.executable(),
+            None | Some(Executable::Account)
+        );
+        if missing || contract.address == env.current_contract_address() {
+            return Err(Error::ContractNotAllowed);
+        }
+        let name = sentence::lower(env, &contract.name);
+        let taken = contracts.iter().skip(i + 1).any(|other| {
+            other.address == contract.address || sentence::lower(env, &other.name) == name
+        });
+        if taken || storage::payee(env, &name).is_some() {
+            return Err(Error::Duplicate);
+        }
+    }
+    Ok(())
+}
+
+/// Finds a contract by its name exactly as it is written in the list.
+pub fn contract(contracts: &Vec<Contract>, name: &String) -> Result<Contract, Error> {
+    contracts
+        .iter()
+        .find(|contract| contract.name == *name)
+        .ok_or(Error::UnknownContract)
+}
+
+/// Finds where money goes during a call: to a contract on the list, or to a payee.
+pub fn recipient(env: &Env, settings: &Settings, name: &String) -> Result<Address, Error> {
+    match contract(&settings.contracts, name) {
+        Ok(contract) => Ok(contract.address),
+        Err(_) => Ok(payee(env, name)?.wallet),
+    }
 }
 
 pub fn payees(env: &Env) -> Vec<Payee> {

@@ -1,24 +1,29 @@
-//! A question's life: it is asked, answers are sealed, and then they are opened and counted.
+//! A question's life: it is asked, answers are sealed, and then they are opened and counted. If what
+//! they decided has to wait, it is run once the wait is over, unless a signer stops it.
 
-use soroban_sdk::{Address, Bytes, BytesN, Env, String, Vec};
+use soroban_sdk::{Address, Bytes, Env, String, Vec};
 
 use crate::book;
+use crate::calls;
 use crate::errors::Error;
 use crate::sentence::{self, Context};
 use crate::storage;
 use crate::tally::{self, Verdict};
 use crate::treasury;
-use crate::types::{Action, Answer, Question, Seal, Settings, Status};
+use crate::types::{Action, Answer, Key, Question, Seal, Settings, Signature, Status};
 
 const MIN_NOTICE: u64 = 60;
 const MAX_NOTICE: u64 = 14 * 86_400;
 /// Sealing stops this long before the answers can be read, so nobody can answer after reading
 /// someone else's, even if the ledger's clock runs a little behind.
 const SEALING_GAP: u64 = 30;
-/// Extra time to open the answers by hand, if everything else is down.
+/// For this long, a question can't be settled while a sealed answer is left out, and no signer can
+/// give up on it. Otherwise one signer could call off something that everyone agreed on.
+const HEAD_START: u64 = 600;
+/// How long the answers can be opened, and how long a decision can be run once its wait is over.
 const GRACE: u64 = 86_400;
-/// A locked answer is about 700 bytes.
-const MAX_LOCKED: u32 = 2_048;
+/// A locked payment is about 700 bytes. The longest call the vault can put into words fits as well.
+const MAX_LOCKED: u32 = 8_192;
 
 pub fn ask(env: &Env, signer: &Address, label: &String, opens_at: u64) -> Result<Question, Error> {
     book::signer(&storage::settings(env).signers, signer)?;
@@ -43,15 +48,12 @@ pub fn ask(env: &Env, signer: &Address, label: &String, opens_at: u64) -> Result
 }
 
 /// Stores a signed answer without learning what it says.
-///
-/// Anyone may hand it in, because the signature shows whose it is. The locked copy isn't covered by
-/// the signature. If someone swaps it, the signer can still open their answer by hand.
 pub fn seal(
     env: &Env,
     id: u32,
     signer: &Address,
     seal: &Seal,
-    signature: &BytesN<64>,
+    signature: &Signature,
 ) -> Result<(), Error> {
     let settings = storage::settings(env);
     let question = storage::question(env, id).ok_or(Error::NoSuchQuestion)?;
@@ -66,25 +68,43 @@ pub fn seal(
     if seal.locked.is_empty() || seal.locked.len() > MAX_LOCKED {
         return Err(Error::WrongLockedSize);
     }
-    let message = Bytes::from_array(env, &seal.hash.to_array());
-    env.crypto().ed25519_verify(&key, &message, signature);
+    check_signature(env, &key, seal, signature)?;
 
     let life = question.opens_at - now + settings.rules.wait + GRACE;
     storage::save_seal(env, id, signer, seal, life);
     Ok(())
 }
 
+/// Fails unless this key signed exactly this answer.
+fn check_signature(env: &Env, key: &Key, seal: &Seal, signature: &Signature) -> Result<(), Error> {
+    let message: Bytes = seal.hash.clone().into();
+    match (key, signature) {
+        (Key::Ed25519(key), Signature::Ed25519(signature)) => {
+            env.crypto().ed25519_verify(key, &message, signature);
+        }
+        (Key::MlDsa65(fingerprint), Signature::MlDsa65(key, signature)) => {
+            if env.crypto().sha256(&key.clone().into()).to_bytes() != *fingerprint {
+                return Err(Error::WrongKey);
+            }
+            env.crypto()
+                .ml_dsa_65_verify(key, &message, signature, &Bytes::new(env));
+        }
+        _ => return Err(Error::WrongKey),
+    }
+    Ok(())
+}
+
 /// Checks the answers against what was sealed, counts them, and acts on the result.
 ///
-/// Anyone may open a question. Leaving an answer out can't cause or cancel a payment. At most it
-/// makes the payment wait, until someone passes the missing answer in.
+/// Anyone may open a question. Leaving an answer out can't cause or cancel anything. At most it makes
+/// the decision wait, and the answer can still be added until that wait is over.
 pub fn open(env: &Env, id: u32, answers: &Vec<Answer>) -> Result<Question, Error> {
     let settings = storage::settings(env);
     let mut question = storage::question(env, id).ok_or(Error::NoSuchQuestion)?;
     let already_waiting = match question.status {
         Status::Asked => false,
         Status::Waiting(..) => true,
-        Status::Paid(_) | Status::NoMatch => return Err(Error::AlreadyDecided),
+        _ => return Err(Error::AlreadyDecided),
     };
     let now = env.ledger().timestamp();
     if now < question.opens_at {
@@ -92,8 +112,12 @@ pub fn open(env: &Env, id: u32, answers: &Vec<Answer>) -> Result<Question, Error
     }
     // INVARIANT: while a question can be opened, every answer sealed to it still exists. Otherwise
     // an answer that disagreed could expire first, and the rest would look unanimous.
-    let last_call = question.opens_at + settings.rules.wait;
-    if now >= last_call + GRACE {
+    let extra = if already_waiting {
+        settings.rules.wait
+    } else {
+        0
+    };
+    if now >= question.opens_at + GRACE + extra {
         return Err(Error::TooLate);
     }
 
@@ -110,31 +134,81 @@ pub fn open(env: &Env, id: u32, answers: &Vec<Answer>) -> Result<Question, Error
         actions.push_back(answer.action);
     }
 
-    let verdict = tally::decide(
-        settings.rules.needed,
-        count_sealed(env, &settings, id),
-        &actions,
-        now >= last_call,
-    );
-    question.status = match verdict {
-        Verdict::Agreed(Action::Pay(payment)) => Status::Paid(payment),
-        // A waiting decision can only be hurried along by a full set of matching answers.
+    let sealed = count_sealed(env, &settings, id);
+    let hidden = answers.len() < sealed;
+    let signers = settings.signers.len();
+    question.status = match tally::decide(settings.rules.needed, signers, sealed, &actions) {
+        Verdict::Agreed(action) => Status::Done(action),
+        // It is still the same decision, because two different answers can't both win. Its wait
+        // isn't extended, so adding answers one by one can't put it off.
+        Verdict::Unusual(_) if already_waiting && adds_to(&question.answers, answers) => {
+            question.status
+        }
         _ if already_waiting => return Err(Error::AlreadyDecided),
+        Verdict::Undecided => return Err(Error::AnswersMissing),
+        _ if hidden && now < question.opens_at + HEAD_START => return Err(Error::AnswersMissing),
         // The wait starts now, not at the opening time, so signers always get all of it to object.
         Verdict::Unusual(action) => Status::Waiting(action, now + settings.rules.wait),
         Verdict::NoMatch => Status::NoMatch,
-        Verdict::Undecided => return Err(Error::AnswersMissing),
     };
     question.answers = answers.clone();
-
-    // Recorded before any money moves, so a paid question can never pay again.
-    storage::save_question(env, &question);
-    if let Status::Paid(payment) = &question.status {
-        let asset = treasury::asset(&settings.assets, &payment.asset)?;
-        let payee = book::payee(env, &payment.payee)?;
-        treasury::pay(env, &asset, &payee.wallet, payment.amount)?;
-    }
+    settle(env, &settings, &question)?;
     Ok(question)
+}
+
+/// Does what was waiting, once its wait is over.
+///
+/// Anyone may run it, because there is nothing left to decide. If the token or the contract refuses, it
+/// can be tried again until the time for it runs out. After that the signers have to ask again, so an
+/// old decision they gave up on can't come back and happen a second time.
+pub fn run(env: &Env, id: u32) -> Result<Question, Error> {
+    let mut question = storage::question(env, id).ok_or(Error::NoSuchQuestion)?;
+    let Status::Waiting(action, until) = question.status else {
+        return Err(Error::NotWaiting);
+    };
+    let now = env.ledger().timestamp();
+    if now < until {
+        return Err(Error::StillWaiting);
+    }
+    if now >= until + GRACE {
+        return Err(Error::TooLate);
+    }
+    question.status = Status::Done(action);
+    settle(env, &storage::settings(env), &question)?;
+    Ok(question)
+}
+
+/// Ends a question for good, so nothing can come of it.
+///
+/// It works on a waiting decision until somebody runs it. After the head start it also works on a
+/// question that isn't settled, because a signer is holding an answer back or the vault is short of
+/// money. Without that, the signers couldn't safely ask again: the old payment could go out as well.
+pub fn stop(env: &Env, signer: &Address, id: u32) -> Result<Question, Error> {
+    book::signer(&storage::settings(env).signers, signer)?;
+    let mut question = storage::question(env, id).ok_or(Error::NoSuchQuestion)?;
+    question.status = match question.status {
+        Status::Waiting(action, _) => Status::Stopped(action, signer.clone()),
+        Status::Asked if env.ledger().timestamp() < question.opens_at + HEAD_START => {
+            return Err(Error::TooEarly)
+        }
+        Status::Asked => Status::Abandoned(signer.clone()),
+        _ => return Err(Error::NotWaiting),
+    };
+    storage::save_question(env, &question);
+    Ok(question)
+}
+
+/// Records a decision, and acts on it if there is anything to do.
+///
+/// INVARIANT: it is recorded before any money moves and before any other code runs, so nothing can
+/// happen twice.
+fn settle(env: &Env, settings: &Settings, question: &Question) -> Result<(), Error> {
+    storage::save_question(env, question);
+    match &question.status {
+        Status::Done(Action::Pay(payment)) => treasury::pay(env, settings, payment),
+        Status::Done(Action::Call(call)) => calls::make(env, settings, call),
+        _ => Ok(()),
+    }
 }
 
 /// Makes sure an answer is one the vault could act on, and word for word what its signer signed.
@@ -146,30 +220,31 @@ fn check(
 ) -> Result<(), Error> {
     let signer = book::signer(&settings.signers, &answer.signer)?;
     let seal = storage::seal(env, question.id, &answer.signer).ok_or(Error::NothingSealed)?;
-    let Action::Pay(payment) = &answer.action;
-    if payment.amount <= 0 {
-        return Err(Error::WrongAmount);
+    match &answer.action {
+        Action::Pay(payment) => {
+            treasury::check(settings, payment)?;
+            book::payee(env, &payment.payee)?;
+        }
+        Action::Call(call) => calls::check(env, settings, call)?,
     }
-    let asset = treasury::asset(&settings.assets, &payment.asset)?;
-    book::payee(env, &payment.payee)?;
 
     let context = Context {
         label: &question.label,
         signer: &signer.name,
         question: question.id,
         vault: &env.current_contract_address(),
+        assets: &settings.assets,
     };
-    let hash = sentence::hash(
-        env,
-        &context,
-        &answer.action,
-        asset.decimals,
-        &answer.secret,
-    );
-    if hash != seal.hash {
+    let hash = sentence::hash(env, &context, &answer.action, &answer.secret);
+    if hash.ok_or(Error::CantBeSaid)? != seal.hash {
         return Err(Error::NotWhatWasSealed);
     }
     Ok(())
+}
+
+/// Whether these are the answers already shown, and at least one more.
+fn adds_to(shown: &Vec<Answer>, answers: &Vec<Answer>) -> bool {
+    answers.len() > shown.len() && shown.iter().all(|answer| answers.contains(answer))
 }
 
 fn count_sealed(env: &Env, settings: &Settings, id: u32) -> u32 {

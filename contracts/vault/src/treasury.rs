@@ -3,9 +3,10 @@
 use soroban_sdk::token::TokenClient;
 use soroban_sdk::{Address, Env, String, Vec};
 
+use crate::book;
 use crate::errors::Error;
 use crate::sentence;
-use crate::types::{Asset, NewAsset};
+use crate::types::{Asset, NewAsset, Payment, Settings};
 
 const MAX_DECIMALS: u32 = 18;
 
@@ -42,13 +43,30 @@ pub fn asset(assets: &Vec<Asset>, code: &String) -> Result<Asset, Error> {
         .ok_or(Error::UnknownAsset)
 }
 
+/// Whether a token is one of the vault's assets.
+pub fn holds(assets: &Vec<Asset>, token: &Address) -> bool {
+    assets.iter().any(|asset| asset.token == *token)
+}
+
+/// Makes sure a payment is of something the vault holds. Who gets it is checked by the caller.
+pub fn check(settings: &Settings, payment: &Payment) -> Result<(), Error> {
+    if payment.amount <= 0 {
+        return Err(Error::WrongAmount);
+    }
+    asset(&settings.assets, &payment.asset)?;
+    Ok(())
+}
+
 /// Sends money out. If the token refuses, the whole call fails and nothing is recorded, so it can
 /// be tried again.
 ///
 /// The token's own error is replaced, because its numbers could be mistaken for the vault's.
-pub fn pay(env: &Env, asset: &Asset, wallet: &Address, amount: i128) -> Result<(), Error> {
+pub fn pay(env: &Env, settings: &Settings, payment: &Payment) -> Result<(), Error> {
+    let asset = asset(&settings.assets, &payment.asset)?;
+    let payee = book::payee(env, &payment.payee)?;
     let token = TokenClient::new(env, &asset.token);
-    match token.try_transfer(&env.current_contract_address(), wallet, &amount) {
+    let vault = env.current_contract_address();
+    match token.try_transfer(&vault, &payee.wallet, &payment.amount) {
         Ok(Ok(())) => Ok(()),
         _ => Err(Error::PaymentFailed),
     }

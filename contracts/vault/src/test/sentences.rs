@@ -1,11 +1,12 @@
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use proptest::prelude::*;
 use serde::Deserialize;
-use soroban_sdk::{Address, BytesN, Env, String};
+use soroban_sdk::testutils::Address as _;
+use soroban_sdk::{Address, Bytes, BytesN, Env, String, Symbol, Vec};
 
 use super::quiet_env;
 use crate::sentence::{hash, is_code, is_name, lower, write, Context};
-use crate::{Action, Payment};
+use crate::{Action, Asset, Call, Payment};
 
 /// Example sentences that the TypeScript library is tested against too.
 #[derive(Deserialize)]
@@ -31,6 +32,180 @@ struct Example {
     signature: std::string::String,
 }
 
+/// Only the decimals matter for a sentence.
+fn assets(env: &Env, assets: &[(&str, u32)]) -> Vec<Asset> {
+    let mut all = Vec::new(env);
+    for (code, decimals) in assets {
+        all.push_back(Asset {
+            code: String::from_str(env, code),
+            token: Address::generate(env),
+            decimals: *decimals,
+        });
+    }
+    all
+}
+
+/// Example calls that the TypeScript library is tested against too.
+#[derive(Deserialize)]
+struct Calls {
+    vault: std::string::String,
+    assets: std::vec::Vec<ExampleAsset>,
+    cases: std::vec::Vec<ExampleCall>,
+    refused: std::vec::Vec<Refused>,
+    quantum: Quantum,
+}
+
+#[derive(Deserialize)]
+struct ExampleAsset {
+    code: std::string::String,
+    decimals: u32,
+}
+
+#[derive(Deserialize)]
+struct ExampleCall {
+    sentence: std::string::String,
+    label: std::string::String,
+    signer: std::string::String,
+    question: u32,
+    contract: std::string::String,
+    function: std::string::String,
+    names: std::vec::Vec<std::string::String>,
+    args: std::string::String,
+    money: std::vec::Vec<ExampleMoney>,
+    secret: std::string::String,
+    hash: std::string::String,
+}
+
+#[derive(Deserialize)]
+struct ExampleMoney {
+    payee: std::string::String,
+    asset: std::string::String,
+    amount: std::string::String,
+}
+
+#[derive(Deserialize)]
+struct Refused {
+    why: std::string::String,
+    names: std::vec::Vec<std::string::String>,
+    args: std::string::String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Quantum {
+    public_key: std::string::String,
+    fingerprint: std::string::String,
+    signature: std::string::String,
+}
+
+fn calls() -> Calls {
+    serde_json::from_str(include_str!("../../../../tests/vectors/calls.json")).unwrap()
+}
+
+fn symbols(env: &Env, names: &[std::string::String]) -> Vec<Symbol> {
+    let mut all = Vec::new(env);
+    for name in names {
+        all.push_back(Symbol::new(env, name));
+    }
+    all
+}
+
+fn bytes(env: &Env, text: &str) -> Bytes {
+    let mut bytes = Bytes::new(env);
+    for at in (0..text.len()).step_by(2) {
+        bytes.push_back(u8::from_str_radix(&text[at..at + 2], 16).unwrap());
+    }
+    bytes
+}
+
+#[test]
+fn writes_calls_as_the_app_does() {
+    let env = quiet_env();
+    let calls = calls();
+    let known: std::vec::Vec<_> = calls
+        .assets
+        .iter()
+        .map(|asset| (asset.code.as_str(), asset.decimals))
+        .collect();
+    let known = assets(&env, &known);
+    assert!(calls.cases.len() > 50);
+    let text = |text: &str| String::from_str(&env, text);
+    for example in &calls.cases {
+        let context = Context {
+            label: &text(&example.label),
+            signer: &text(&example.signer),
+            question: example.question,
+            vault: &Address::from_str(&env, &calls.vault),
+            assets: &known,
+        };
+        let mut money = Vec::new(&env);
+        for payment in &example.money {
+            money.push_back(Payment {
+                payee: text(&payment.payee),
+                asset: text(&payment.asset),
+                amount: payment.amount.parse().unwrap(),
+            });
+        }
+        let action = Action::Call(Call {
+            contract: text(&example.contract),
+            function: Symbol::new(&env, &example.function),
+            names: symbols(&env, &example.names),
+            args: bytes(&env, &example.args),
+            money,
+        });
+        let secret = BytesN::from_array(&env, &hex(&example.secret));
+        let written = write(&env, &context, &action, &secret).expect(&example.sentence);
+        let written: std::vec::Vec<u8> = written.iter().collect();
+        assert_eq!(std::str::from_utf8(&written).unwrap(), example.sentence);
+        let hash = hash(&env, &context, &action, &secret).unwrap();
+        assert_eq!(hash.to_array(), hex(&example.hash));
+    }
+}
+
+#[test]
+fn refuses_calls_it_cannot_say_in_full() {
+    let env = quiet_env();
+    for refused in calls().refused {
+        let context = Context {
+            label: &String::from_str(&env, "Test"),
+            signer: &String::from_str(&env, "Ama"),
+            question: 1,
+            vault: &Address::from_str(&env, VAULT),
+            assets: &Vec::new(&env),
+        };
+        let action = Action::Call(Call {
+            contract: String::from_str(&env, "Test"),
+            function: Symbol::new(&env, "test"),
+            names: symbols(&env, &refused.names),
+            args: bytes(&env, &refused.args),
+            money: Vec::new(&env),
+        });
+        let secret = BytesN::from_array(&env, &[7; 16]);
+        let written = write(&env, &context, &action, &secret);
+        assert!(written.is_none(), "{}", refused.why);
+    }
+}
+
+/// The app signs with another library than these tests do.
+#[test]
+fn a_quantum_safe_signature_from_the_app_is_genuine() {
+    let env = quiet_env();
+    let calls = calls();
+    let Quantum {
+        public_key,
+        fingerprint,
+        signature,
+    } = calls.quantum;
+    let key = BytesN::<1952>::from_array(&env, &hex(&public_key));
+    let kept = env.crypto().sha256(&key.clone().into()).to_array();
+    assert_eq!(kept, hex(&fingerprint));
+    let message = Bytes::from_array(&env, &hex::<32>(&calls.cases[0].hash));
+    let signature = BytesN::<3309>::from_array(&env, &hex(&signature));
+    // It panics if the signature isn't genuine.
+    env.crypto()
+        .ml_dsa_65_verify(&key, &message, &signature, &Bytes::new(&env));
+}
+
 fn hex<const N: usize>(text: &str) -> [u8; N] {
     core::array::from_fn(|i| u8::from_str_radix(&text[2 * i..2 * i + 2], 16).unwrap())
 }
@@ -48,6 +223,7 @@ fn matches_the_sentences_stellars_own_library_signed() {
             signer: &text(&example.signer),
             question: example.question,
             vault: &Address::from_str(&env, &examples.vault),
+            assets: &assets(&env, &[(&example.asset, example.decimals)]),
         };
         let action = Action::Pay(Payment {
             payee: text(&example.payee),
@@ -56,11 +232,11 @@ fn matches_the_sentences_stellars_own_library_signed() {
         });
         let secret = BytesN::from_array(&env, &hex(&example.secret));
 
-        let written = write(&env, &context, &action, example.decimals, &secret);
+        let written = write(&env, &context, &action, &secret).unwrap();
         let written: std::vec::Vec<u8> = written.iter().collect();
         assert_eq!(std::str::from_utf8(&written).unwrap(), example.sentence);
 
-        let hash = hash(&env, &context, &action, example.decimals, &secret).to_array();
+        let hash = hash(&env, &context, &action, &secret).unwrap().to_array();
         assert_eq!(hash, hex(&example.hash));
         let key = VerifyingKey::from_bytes(&hex(&example.public_key)).unwrap();
         let signature = Signature::from_bytes(&hex(&example.signature));
@@ -145,6 +321,7 @@ fn say(env: &Env, fields: &Fields, decimals: u32) -> std::string::String {
         signer: &text(&fields.1),
         question: fields.5,
         vault: &Address::from_str(env, VAULT),
+        assets: &assets(env, &[(&fields.3, decimals)]),
     };
     let action = Action::Pay(Payment {
         payee: text(&fields.2),
@@ -152,7 +329,8 @@ fn say(env: &Env, fields: &Fields, decimals: u32) -> std::string::String {
         amount: fields.4,
     });
     let secret = BytesN::from_array(env, &fields.6);
-    let bytes: std::vec::Vec<u8> = write(env, &context, &action, decimals, &secret)
+    let bytes: std::vec::Vec<u8> = write(env, &context, &action, &secret)
+        .unwrap()
         .iter()
         .collect();
     std::string::String::from_utf8(bytes).unwrap()

@@ -14,12 +14,16 @@ pub enum Error {
     WrongWait = 3,
     /// Names, labels and codes may only use plain characters, so a signed sentence has one meaning.
     TextNotAllowed = 4,
-    /// Two signers, assets or payees share a name, or two signers share a wallet or a key.
+    /// A name, a signer's wallet or key, or the address of an asset or a contract is there twice.
     Duplicate = 5,
     /// A vault needs at least one asset, and each may have at most 18 decimals.
     AssetNotSupported = 6,
     /// A vault can't be its own payee.
     PayeeNotAllowed = 7,
+    /// A vault needs at least one payee or contract, or it could never do anything.
+    NothingToDo = 8,
+    /// A contract on the list doesn't exist, or is the vault itself.
+    ContractNotAllowed = 9,
 
     // Asking and sealing
     /// Only a signer of this vault can do this.
@@ -34,9 +38,11 @@ pub enum Error {
     AlreadySealed = 24,
     /// The locked copy of an answer is empty or too long.
     WrongLockedSize = 25,
+    /// The signature was made with another key than the one this signer has in the vault.
+    WrongKey = 26,
 
     // Opening
-    /// It isn't time to open the answers yet.
+    /// It isn't time to open the answers yet, or to give up on them.
     TooEarly = 40,
     /// This question has already been decided.
     AlreadyDecided = 41,
@@ -52,11 +58,28 @@ pub enum Error {
     UnknownAsset = 46,
     /// An amount must be more than zero.
     WrongAmount = 47,
-    /// Some answers haven't been opened yet, and they could still change the result.
+    /// Some answers haven't been opened yet. For the first ten minutes all of them are needed, and
+    /// after that only those that could still change the result.
     AnswersMissing = 48,
     /// Nobody opened this question in time. Nothing moved, and it has to be asked again.
     TooLate = 49,
     /// The token refused the payment. The vault may not hold enough, or the payee may not be able to
     /// receive this asset yet. Nothing was recorded, so it can be tried again.
     PaymentFailed = 50,
+    /// The contract isn't on the vault's list.
+    UnknownContract = 51,
+    /// This call can't be put into words in full, so nobody could know what they signed.
+    CantBeSaid = 52,
+    /// This would spend one of the vault's assets by calling its token. A payment does that, to a
+    /// payee.
+    UsePayment = 53,
+    /// The contract refused the call, or it tried to take money the call doesn't name. Nothing was
+    /// recorded, so it can be tried again.
+    CallFailed = 54,
+
+    // Waiting
+    /// There is nothing here to run or stop.
+    NotWaiting = 60,
+    /// The wait isn't over yet, so any signer can still stop this.
+    StillWaiting = 61,
 }

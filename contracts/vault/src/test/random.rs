@@ -2,17 +2,21 @@
 //! checked against a separate record of who really signed what.
 
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use proptest::prelude::*;
 use proptest::test_runner::TestRunner;
-use soroban_sdk::testutils::Ledger;
+use soroban_sdk::testutils::{Address as _, Ledger};
+use soroban_sdk::Address;
 
-use super::{World, FUNDS, USDC, WAIT};
+use super::{World, DAY, FUNDS, USDC, WAIT};
 use crate::{Action, Answer, Status};
 
 const PEOPLE: usize = 5;
 const NEEDED: usize = 3;
+const HEAD_START: u64 = 600;
+/// Stands for someone who isn't a signer.
+const STRANGER: usize = PEOPLE;
 
 #[derive(Clone, Debug)]
 enum Step {
@@ -21,6 +25,12 @@ enum Step {
         notice: u64,
     },
     Seal {
+        question: usize,
+        who: usize,
+        choice: usize,
+    },
+    /// Hands in what someone really signed, without asking them.
+    Replay {
         question: usize,
         who: usize,
         choice: usize,
@@ -36,6 +46,13 @@ enum Step {
         question: usize,
         shown: [bool; PEOPLE],
     },
+    Run {
+        question: usize,
+    },
+    Stop {
+        question: usize,
+        who: usize,
+    },
     Wait {
         seconds: u64,
     },
@@ -43,12 +60,47 @@ enum Step {
     Round {
         choices: [Option<usize>; PEOPLE],
         shown: [bool; PEOPLE],
+        delay: u64,
+        then: Then,
     },
 }
 
-/// Most people read the invoice correctly, so most answers are the first one.
+/// What happens to a question once it is opened.
+#[derive(Clone, Copy, Debug)]
+enum Then {
+    Leave,
+    Run { after: u64 },
+    Stop { who: usize },
+}
+
+/// Most people read the invoice correctly, so most answers are the first one. The last two are calls,
+/// one of which takes money.
 fn choice() -> impl Strategy<Value = usize> {
-    prop_oneof![8 => Just(0_usize), 1 => Just(1), 1 => Just(2)]
+    prop_oneof![8 => Just(0_usize), 1 => Just(1), 1 => Just(2), 1 => Just(3)]
+}
+
+fn then() -> impl Strategy<Value = Then> {
+    prop_oneof![
+        2 => Just(Then::Leave),
+        4 => prop_oneof![1 => Just(WAIT - 1), 8 => WAIT..WAIT + DAY, 1 => Just(WAIT + DAY)]
+            .prop_map(|after| Then::Run { after }),
+        4 => (0..=STRANGER).prop_map(|who| Then::Stop { who }),
+    ]
+}
+
+/// What each signer answers in a round. Now and then everyone does, and agrees.
+fn answers() -> impl Strategy<Value = [Option<usize>; PEOPLE]> {
+    prop_oneof![
+        2 => (0_usize..4).prop_map(|choice| [Some(choice); PEOPLE]),
+        3 => prop::array::uniform5(prop::option::weighted(0.8, choice())),
+    ]
+}
+
+fn shown() -> impl Strategy<Value = [bool; PEOPLE]> {
+    prop_oneof![
+        1 => Just([true; PEOPLE]),
+        2 => prop::array::uniform5(prop::bool::weighted(0.7)),
+    ]
 }
 
 fn step() -> impl Strategy<Value = Step> {
@@ -57,18 +109,25 @@ fn step() -> impl Strategy<Value = Step> {
         1 => (person.clone(), 60_u64..2_000).prop_map(|(who, notice)| Step::Ask { who, notice }),
         6 => (0_usize..3, person.clone(), choice())
             .prop_map(|(question, who, choice)| Step::Seal { question, who, choice }),
+        1 => (0_usize..3, person.clone(), choice())
+            .prop_map(|(question, who, choice)| Step::Replay { question, who, choice }),
         1 => (0_usize..3, person.clone(), person)
             .prop_map(|(question, who, claims)| Step::Forge { question, who, claims }),
         3 => (0_usize..3, any::<[bool; PEOPLE]>())
             .prop_map(|(question, shown)| Step::Open { question, shown }),
         1 => (0_usize..3).prop_map(|question| Step::Open { question, shown: [true; PEOPLE] }),
-        2 => prop_oneof![1_u64..900, Just(WAIT), Just(WAIT + 86_400)]
+        3 => (0_usize..3).prop_map(|question| Step::Run { question }),
+        1 => (0_usize..3, 0..=STRANGER)
+            .prop_map(|(question, who)| Step::Stop { question, who }),
+        2 => prop_oneof![1_u64..900, Just(WAIT), Just(WAIT + DAY)]
             .prop_map(|seconds| Step::Wait { seconds }),
-        4 => (
-            prop::array::uniform5(prop::option::weighted(0.8, choice())),
-            prop::array::uniform5(prop::bool::weighted(0.8)),
+        9 => (
+            answers(),
+            shown(),
+            prop_oneof![1 => 0..HEAD_START, 2 => Just(HEAD_START)],
+            then(),
         )
-            .prop_map(|(choices, shown)| Step::Round { choices, shown }),
+            .prop_map(|(choices, shown, delay, then)| Step::Round { choices, shown, delay, then }),
     ]
 }
 
@@ -76,7 +135,24 @@ fn step() -> impl Strategy<Value = Step> {
 #[derive(Default)]
 struct Record {
     signed: BTreeMap<(u32, usize), Answer>,
+    /// How each question last stood, once it was opened.
     decided: BTreeMap<u32, Status>,
+    /// How many answers each question showed.
+    shown: BTreeMap<u32, u32>,
+    /// Questions someone ran after their whole wait.
+    ran: BTreeSet<u32>,
+    /// Questions a signer ended, while they waited or because nothing came of them.
+    stopped: BTreeMap<u32, Address>,
+}
+
+impl Record {
+    /// When a question's wait ends, if it is waiting.
+    fn waits_until(&self, id: u32) -> Option<u64> {
+        match self.decided.get(&id) {
+            Some(Status::Waiting(_, until)) => Some(*until),
+            _ => None,
+        }
+    }
 }
 
 fn run(steps: std::vec::Vec<Step>, seen: &Seen) {
@@ -84,7 +160,8 @@ fn run(steps: std::vec::Vec<Step>, seen: &Seen) {
     let choices = [
         world.pay("Acme", 10 * USDC),
         world.pay("Acme", 11 * USDC),
-        world.pay("Osu Landlord", 10 * USDC),
+        world.deposit(12 * USDC),
+        world.set_fee(200),
     ];
     let mut record = Record::default();
     world.ask();
@@ -106,26 +183,12 @@ fn run(steps: std::vec::Vec<Step>, seen: &Seen) {
                 question,
                 who,
                 choice,
-            } => {
-                let id = pick(question);
-                let answer = world.answer(who, &choices[choice]);
-                let hash = world.hash(id, who, &answer);
-                let in_time = world.now() + 30 < world.vault.question(&id).opens_at;
-                let done = world
-                    .vault
-                    .try_seal(
-                        &id,
-                        &answer.signer,
-                        &hash,
-                        &world.sign(who, &hash),
-                        &world.locked(),
-                    )
-                    .is_ok();
-                assert_eq!(done, in_time && !record.signed.contains_key(&(id, who)));
-                if done {
-                    record.signed.insert((id, who), answer);
-                }
-            }
+            } => seal(&world, &mut record, pick(question), who, &choices[choice]),
+            Step::Replay {
+                question,
+                who,
+                choice,
+            } => replay(&world, &record, pick(question), who, &choices[choice]),
             Step::Forge {
                 question,
                 who,
@@ -146,9 +209,15 @@ fn run(steps: std::vec::Vec<Step>, seen: &Seen) {
                 let id = pick(question);
                 open(&world, &record, id, shown);
             }
+            Step::Run { question } => run_payment(&world, &mut record, pick(question)),
+            Step::Stop { question, who } => {
+                stop_payment(&world, &mut record, pick(question), who);
+            }
             Step::Round {
                 choices: chosen,
                 shown,
+                delay,
+                then,
             } => {
                 let id = world.ask();
                 for (who, choice) in chosen.iter().enumerate() {
@@ -158,22 +227,79 @@ fn run(steps: std::vec::Vec<Step>, seen: &Seen) {
                     }
                 }
                 world.open_time(id);
+                world.env.ledger().set_timestamp(world.now() + delay);
                 check(&world, &mut record);
                 open(&world, &record, id, shown);
+                check(&world, &mut record);
+                match then {
+                    Then::Leave => {}
+                    Then::Run { after } => {
+                        world.env.ledger().set_timestamp(world.now() + after);
+                        run_payment(&world, &mut record, id);
+                    }
+                    Then::Stop { who } => stop_payment(&world, &mut record, id, who),
+                }
             }
             Step::Wait { seconds } => world.env.ledger().set_timestamp(world.now() + seconds),
         }
         check(&world, &mut record);
     }
 
-    for status in record.decided.values() {
+    for (id, status) in &record.decided {
         let ending = match status {
-            Status::Paid(_) => &seen.paid,
+            Status::Done(_) if record.ran.contains(id) => &seen.ran,
+            Status::Done(Action::Pay(_)) => &seen.paid,
+            Status::Done(Action::Call(_)) => &seen.called,
             Status::Waiting(..) => &seen.waiting,
+            Status::Stopped(..) => &seen.stopped,
+            Status::Abandoned(_) => &seen.abandoned,
             Status::NoMatch | Status::Asked => &seen.no_match,
         };
         ending.set(ending.get() + 1);
     }
+}
+
+/// Must work for a signer's first answer while there is time, and for nothing else.
+fn seal(world: &World, record: &mut Record, id: u32, who: usize, action: &Action) {
+    let answer = world.answer(who, action);
+    let hash = world.hash(id, who, &answer);
+    let in_time = world.now() + 30 < world.vault.question(&id).opens_at;
+    let done = world
+        .vault
+        .try_seal(
+            &id,
+            &answer.signer,
+            &hash,
+            &world.sign(who, &hash),
+            &world.locked(),
+        )
+        .is_ok();
+    assert_eq!(done, in_time && !record.signed.contains_key(&(id, who)));
+    if done {
+        record.signed.insert((id, who), answer);
+    }
+}
+
+/// Must never work, however genuine the signature: neither for this question nor for a later one.
+fn replay(world: &World, record: &Record, id: u32, who: usize, action: &Action) {
+    let old = record
+        .signed
+        .range(..(id, 0))
+        .rfind(|((_, by), _)| *by == who);
+    let hash = match old {
+        Some(((earlier, _), answer)) => world.hash(*earlier, who, answer),
+        None => world.hash(id, who, &world.answer(who, action)),
+    };
+    let wallet = &world.people[who].wallet;
+    let before = world.vault.sealed(&id, wallet);
+    world.env.set_auths(&[]);
+    let signature = world.sign(who, &hash);
+    let done = world
+        .vault
+        .try_seal(&id, wallet, &hash, &signature, &world.locked());
+    world.env.mock_all_auths();
+    assert!(done.is_err(), "someone else handed in an answer");
+    assert_eq!(world.vault.sealed(&id, wallet), before);
 }
 
 /// Opens a question with the chosen answers. The vault may refuse. `check` then makes sure that
@@ -186,8 +312,35 @@ fn open(world: &World, record: &Record, id: u32, shown: [bool; PEOPLE]) {
     let _ = world.vault.try_open(&id, &world.all(&answers));
 }
 
+/// Must work for a decision for a day once its whole wait is over, and for nothing else.
+fn run_payment(world: &World, record: &mut Record, id: u32) {
+    let due = record
+        .waits_until(id)
+        .is_some_and(|until| (until..until + DAY).contains(&world.now()));
+    let done = world.vault.try_run(&id).is_ok();
+    assert_eq!(done, due, "run at the wrong moment");
+    if done {
+        record.ran.insert(id);
+    }
+}
+
+/// Must work for a signer while the decision waits or once it has gone unsettled for too long, and for
+/// nobody else.
+fn stop_payment(world: &World, record: &mut Record, id: u32, who: usize) {
+    let signer = world.people.get(who).map(|person| person.wallet.clone());
+    let unsettled = !record.decided.contains_key(&id)
+        && world.now() >= world.vault.question(&id).opens_at + HEAD_START;
+    let allowed = signer.is_some() && (unsettled || record.waits_until(id).is_some());
+    let signer = signer.unwrap_or_else(|| Address::generate(&world.env));
+    let done = world.vault.try_stop(&signer, &id).is_ok();
+    assert_eq!(done, allowed, "stopped by a stranger or out of turn");
+    if done {
+        record.stopped.insert(id, signer);
+    }
+}
+
 fn check(world: &World, record: &mut Record) {
-    let mut left = 0;
+    let (mut left, mut calls) = (0, 0);
     for id in 1..=world.vault.latest() {
         let question = world.vault.question(&id);
         let signed: std::vec::Vec<&Action> = record
@@ -195,54 +348,104 @@ fn check(world: &World, record: &mut Record) {
             .range((id, 0)..=(id, PEOPLE))
             .map(|(_, answer)| &answer.action)
             .collect();
+        let hidden = signed.len() - question.answers.len() as usize;
         let backers = |wanted: &Action| signed.iter().filter(|a| **a == wanted).count();
 
         match &question.status {
-            Status::Paid(payment) => {
-                left += payment.amount;
-                let action = Action::Pay(payment.clone());
-                assert!(backers(&action) >= NEEDED, "paid without enough signers");
-                assert_eq!(
-                    backers(&action),
-                    signed.len(),
-                    "paid at once despite a difference"
+            Status::Done(action) => {
+                match action {
+                    Action::Pay(payment) => left += payment.amount,
+                    Action::Call(call) => {
+                        calls += 1;
+                        left += call.money.iter().map(|money| money.amount).sum::<i128>();
+                    }
+                }
+                assert!(backers(action) >= NEEDED, "done without enough signers");
+                let everyone_agreed = backers(action) == PEOPLE;
+                assert!(
+                    everyone_agreed || record.ran.contains(&id),
+                    "done at once although a signer differed or was away"
                 );
+                assert!(!record.stopped.contains_key(&id), "done after a stop");
             }
             Status::Waiting(action, until) => {
                 assert!(backers(action) >= NEEDED, "waiting without enough signers");
                 assert!(*until >= question.opens_at + WAIT, "the wait was cut short");
+                let head_start = question.opens_at + HEAD_START;
+                assert!(
+                    hidden == 0 || until - WAIT >= head_start,
+                    "it waits although an answer was left out too soon"
+                );
             }
-            Status::NoMatch | Status::Asked => {}
+            Status::Stopped(_, by) | Status::Abandoned(by) => {
+                assert_eq!(record.stopped.get(&id), Some(by), "stopped by nobody");
+            }
+            Status::NoMatch => {
+                let most = signed.iter().map(|action| backers(action)).max();
+                assert!(most.unwrap_or(0) < NEEDED, "called off what enough signed");
+                assert!(
+                    hidden == 0 || world.now() >= question.opens_at + HEAD_START,
+                    "it failed although an answer was left out too soon"
+                );
+            }
+            Status::Asked => {}
         }
+        let shown = record.shown.insert(id, question.answers.len());
+        assert!(
+            shown <= Some(question.answers.len()),
+            "an answer left the record"
+        );
         if question.status != Status::Asked {
             assert!(world.now() >= question.opens_at, "opened early");
         }
-        // Once decided, a question stays decided. Only a waiting one can still become paid.
+        // Once decided, a question stays decided. Only a waiting decision can still be carried out or
+        // stopped, and it stays the same decision.
         if let Some(before) = record.decided.get(&id) {
-            let hurried =
-                matches!(before, Status::Waiting(..)) && matches!(question.status, Status::Paid(_));
-            assert!(before == &question.status || hurried, "a decision changed");
+            let allowed = match (before, &question.status) {
+                (Status::Waiting(action, _), Status::Done(done)) => action == done,
+                (Status::Waiting(action, _), Status::Stopped(stopped, _)) => action == stopped,
+                (before, after) => before == after,
+            };
+            assert!(allowed, "a decision changed");
         }
-        if question.status != Status::Asked {
-            record.decided.insert(id, question.status);
+        if question.status != Status::Asked
+            && record.decided.insert(id, question.status.clone()).is_none()
+        {
+            let given_up = matches!(question.status, Status::Abandoned(_));
+            assert!(
+                given_up || world.now() < question.opens_at + DAY,
+                "opened after it had expired"
+            );
         }
     }
     let balance = world.token.balance(&world.vault.address);
-    assert_eq!(balance, FUNDS - left, "money left without a paid question");
+    assert_eq!(
+        balance,
+        FUNDS - left,
+        "money left without a question for it"
+    );
+    assert_eq!(
+        world.pool.calls(),
+        calls,
+        "a call without a question for it"
+    );
 }
 
 /// How each question of a run ended.
 #[derive(Default)]
 struct Seen {
     paid: Cell<u32>,
+    called: Cell<u32>,
+    ran: Cell<u32>,
+    stopped: Cell<u32>,
+    abandoned: Cell<u32>,
     waiting: Cell<u32>,
     no_match: Cell<u32>,
 }
 
-#[test]
-fn the_vaults_promises_hold_whatever_people_do() {
+fn many_runs(cases: u32) -> Seen {
     let config = ProptestConfig {
-        cases: 128,
+        cases,
         failure_persistence: None,
         ..ProptestConfig::default()
     };
@@ -253,12 +456,28 @@ fn the_vaults_promises_hold_whatever_people_do() {
             Ok(())
         })
         .unwrap();
+    seen
+}
+
+#[test]
+fn the_vaults_promises_hold_whatever_people_do() {
+    // Each share of the runs has its own randomness, so they can go at the same time.
+    let seen: std::vec::Vec<Seen> = std::thread::scope(|scope| {
+        let shares: std::vec::Vec<_> = (0..3).map(|_| scope.spawn(|| many_runs(48))).collect();
+        shares.into_iter().map(|s| s.join().unwrap()).collect()
+    });
     // A run where nothing ever happens would prove nothing.
-    for ending in [&seen.paid, &seen.waiting, &seen.no_match] {
-        assert!(
-            ending.get() >= 50,
-            "one kind of ending came up only {} times",
-            ending.get()
-        );
+    let count = |ending: fn(&Seen) -> &Cell<u32>| seen.iter().map(|s| ending(s).get()).sum::<u32>();
+    for (ending, times) in [
+        ("paid", count(|s| &s.paid)),
+        ("called", count(|s| &s.called)),
+        ("ran", count(|s| &s.ran)),
+        ("stopped", count(|s| &s.stopped)),
+        ("abandoned", count(|s| &s.abandoned)),
+        ("waiting", count(|s| &s.waiting)),
+        ("no match", count(|s| &s.no_match)),
+    ] {
+        std::println!("{ending}: {times}");
+        assert!(times >= 50, "{ending} came up only {times} times");
     }
 }

@@ -1,0 +1,1149 @@
+{
+  "about": "Calls and the sentences they are signed as. The words were written by a separate program, from the values as Stellar's JavaScript library reads them. The Rust contract and the TypeScript library must both reproduce them exactly. The signature is of the first sentence, by a quantum-safe key.",
+  "vault": "CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD",
+  "assets": [
+    {
+      "code": "USDC",
+      "decimals": 7
+    },
+    {
+      "code": "WBTC",
+      "decimals": 8
+    },
+    {
+      "code": "GUSD",
+      "decimals": 2
+    }
+  ],
+  "cases": [
+    {
+      "sentence": "Lower fees: on Pool, call set_fee with bps 200. Money out: none. Signer Kofi, question 1, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code ab922d8fdde03487276069c2c6a0c4e3",
+      "label": "Lower fees",
+      "signer": "Kofi",
+      "question": 1,
+      "contract": "Pool",
+      "function": "set_fee",
+      "names": [
+        "bps"
+      ],
+      "args": "00000010000000010000000100000003000000c8",
+      "money": [],
+      "secret": "5485cb5d03981cc3bd989290a6be33ca",
+      "hash": "9316be4e724b75ad8852e167b07eed8bb737e9ea19e120a1dc867ed17ce320fa"
+    },
+    {
+      "sentence": "Pause: on Pool, call pause with nothing. Money out: none. Signer Esi Mensah, question 2, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code ca43fa79509ddaf472432490db4cdd7a",
+      "label": "Pause",
+      "signer": "Esi Mensah",
+      "question": 2,
+      "contract": "Pool",
+      "function": "pause",
+      "names": [],
+      "args": "000000100000000100000000",
+      "money": [],
+      "secret": "ded6c02a4bc1fb712f3b71efcb883ad5",
+      "hash": "3770ddb057da310f52d624ffaa2b11975dbe4ed0381ba12e8cbaa3f41a33f129"
+    },
+    {
+      "sentence": "Upgrade to v2: on Fee Vault #2, call upgrade with new_wasm_hash hex 0b16212c37424d58636e79848f9aa5b0bbc6d1dce7f2fd08131e29343f4a5560. Money out: none. Signer Ama, question 3, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 586c9ac01719cd009eda7d96c79c0271",
+      "label": "Upgrade to v2",
+      "signer": "Ama",
+      "question": 3,
+      "contract": "Fee Vault #2",
+      "function": "upgrade",
+      "names": [
+        "new_wasm_hash"
+      ],
+      "args": "0000001000000001000000010000000d000000200b16212c37424d58636e79848f9aa5b0bbc6d1dce7f2fd08131e29343f4a5560",
+      "money": [],
+      "secret": "57bb17f3f5f52ee8b9737be34ae152fd",
+      "hash": "dcd6372bfd35d41feeddde0f0eb50ee15b23f3d7ee4604ba4f3c8aa9cbb86667"
+    },
+    {
+      "sentence": "New admin: on Pool, call set_admin with new_admin GABQMCIMB4JBKGA3DYQSIJZKFUYDGNRZHQ7UERKIJNHFCVCXLJOWA673. Money out: none. Signer Kofi, question 4, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code b6e59d62de013e55549c44e4c49f7ae0",
+      "label": "New admin",
+      "signer": "Kofi",
+      "question": 4,
+      "contract": "Pool",
+      "function": "set_admin",
+      "names": [
+        "new_admin"
+      ],
+      "args": "0000001000000001000000010000001200000000000000000306090c0f1215181b1e2124272a2d303336393c3f4245484b4e5154575a5d60",
+      "money": [],
+      "secret": "c8ce10bdf3f64984a2bb9e3b0535ce13",
+      "hash": "1403ad403c5084bc30741af4aa34406bbd2b31cb194f1485407a1c046525e9a0"
+    },
+    {
+      "sentence": "Deposit: on Pool, call deposit with from CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, amount 1,000,000,000. Money out: 100 USDC to Pool. Signer Esi Mensah, question 5, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 78d88e579b4015094f1a1a08773578ed",
+      "label": "Deposit",
+      "signer": "Esi Mensah",
+      "question": 5,
+      "contract": "Pool",
+      "function": "deposit",
+      "names": [
+        "from",
+        "amount"
+      ],
+      "args": "00000010000000010000000200000012000000019a4b4eaa808398cc725e0154449685077bc2af33bceea0ebab577987ab5cb88a0000000a0000000000000000000000003b9aca00",
+      "money": [
+        {
+          "payee": "Pool",
+          "asset": "USDC",
+          "amount": "1000000000"
+        }
+      ],
+      "secret": "51a449a0fd6d4608bf5497ec8ad79887",
+      "hash": "5cb1bcc30278b7e2a778049d89c40b868b4d7dfc1509974719aaddd235d992ba"
+    },
+    {
+      "sentence": "Pay the crew: on Splitter, call split with from CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, to [GABQMCIMB4JBKGA3DYQSIJZKFUYDGNRZHQ7UERKIJNHFCVCXLJOWA673, CACQUDYUDEPCGKBNGI3TYQKGJNIFKWS7MRUW443YPWBIPDERS2N2AJ24], shares [60, 40]. Money out: 6 USDC to Acme, 40.5 GUSD to Osu Landlord, 0.00000001 WBTC to Splitter. Signer Ama, question 6, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code abad7ff52b6c04320128185a2575d4c1",
+      "label": "Pay the crew",
+      "signer": "Ama",
+      "question": 6,
+      "contract": "Splitter",
+      "function": "split",
+      "names": [
+        "from",
+        "to",
+        "shares"
+      ],
+      "args": "00000010000000010000000300000012000000019a4b4eaa808398cc725e0154449685077bc2af33bceea0ebab577987ab5cb88a0000001000000001000000020000001200000000000000000306090c0f1215181b1e2124272a2d303336393c3f4245484b4e5154575a5d600000001200000001050a0f14191e23282d32373c41464b50555a5f64696e73787d82878c91969ba0000000100000000100000002000000030000003c0000000300000028",
+      "money": [
+        {
+          "payee": "Acme",
+          "asset": "USDC",
+          "amount": "60000000"
+        },
+        {
+          "payee": "Osu Landlord",
+          "asset": "GUSD",
+          "amount": "4050"
+        },
+        {
+          "payee": "Splitter",
+          "asset": "WBTC",
+          "amount": "1"
+        }
+      ],
+      "secret": "0597fc12cf47b596c5a5ab3744cc8f00",
+      "hash": "1c7d58c198c3190323d469965b408629115b631a4b2da05ae4f584a201744203"
+    },
+    {
+      "sentence": "Whole numbers: on Test, call unsigned with zero 0, a 4,294,967,295, b 18,446,744,073,709,551,615, c 340,282,366,920,938,463,463,374,607,431,768,211,455, d 115,792,089,237,316,195,423,570,985,008,687,907,853,269,984,665,640,564,039,457,584,007,913,129,639,935, e 1,000, f 999, g 18,446,744,073,709,551,616. Money out: none. Signer Kofi, question 7, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 672dec6e9780d29c4c09ba4663bb408d",
+      "label": "Whole numbers",
+      "signer": "Kofi",
+      "question": 7,
+      "contract": "Test",
+      "function": "unsigned",
+      "names": [
+        "zero",
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g"
+      ],
+      "args": "000000100000000100000008000000030000000000000003ffffffff00000005ffffffffffffffff00000009ffffffffffffffffffffffffffffffff0000000bffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000003000003e80000000500000000000003e70000000900000000000000010000000000000000",
+      "money": [],
+      "secret": "8f8cc8df1cf0c4f596b61f64cf7265ab",
+      "hash": "f1fd418c53c169a5a60969756b74071c0b0c109f6641f45754f8ea6309dfec65"
+    },
+    {
+      "sentence": "Signed numbers: on Test, call signed with a -2,147,483,648, b -9,223,372,036,854,775,808, c -170,141,183,460,469,231,731,687,303,715,884,105,728, d -57,896,044,618,658,097,711,785,492,504,343,953,926,634,992,332,820,282,019,728,792,003,956,564,819,968, e 57,896,044,618,658,097,711,785,492,504,343,953,926,634,992,332,820,282,019,728,792,003,956,564,819,967, f 170,141,183,460,469,231,731,687,303,715,884,105,727, g -1, h -1,000, i 0. Money out: none. Signer Esi Mensah, question 8, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 310d759bb16562bb27aa1b880e691e9c",
+      "label": "Signed numbers",
+      "signer": "Esi Mensah",
+      "question": 8,
+      "contract": "Test",
+      "function": "signed",
+      "names": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h",
+        "i"
+      ],
+      "args": "00000010000000010000000900000004800000000000000680000000000000000000000a800000000000000000000000000000000000000c80000000000000000000000000000000000000000000000000000000000000000000000c7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000a7fffffffffffffffffffffffffffffff0000000affffffffffffffffffffffffffffffff00000004fffffc180000000c0000000000000000000000000000000000000000000000000000000000000000",
+      "money": [],
+      "secret": "64a459da021e18aa80a972ca856e6f14",
+      "hash": "c60fb98d1f0ec3ed777e0bff6c0d987692f725e0676ec5f95b1350a78a803d40"
+    },
+    {
+      "sentence": "Times: on Test, call times with at 1,800,000,000, for 86,400, plain 1,800,000,000. Money out: none. Signer Ama, question 9, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 55796ae617de8d35bc4f3bb6b33f216b",
+      "label": "Times",
+      "signer": "Ama",
+      "question": 9,
+      "contract": "Test",
+      "function": "times",
+      "names": [
+        "at",
+        "for",
+        "plain"
+      ],
+      "args": "00000010000000010000000300000007000000006b49d20000000008000000000001518000000005000000006b49d200",
+      "money": [],
+      "secret": "df060c0693ab0d2a20cb0c5e7401509a",
+      "hash": "9467cce01c44dafbc1e5a56601b98058fddb7093111119fddd46644457a77af9"
+    },
+    {
+      "sentence": "Yes or no: on Test, call flags with on yes, off no, none nothing, empty empty bytes. Money out: none. Signer Kofi, question 10, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 14c009a84da5c064fcfc0c35b7687918",
+      "label": "Yes or no",
+      "signer": "Kofi",
+      "question": 10,
+      "contract": "Test",
+      "function": "flags",
+      "names": [
+        "on",
+        "off",
+        "none",
+        "empty"
+      ],
+      "args": "00000010000000010000000400000000000000010000000000000000000000010000000d00000000",
+      "money": [],
+      "secret": "6cce0a8c87195cc42ef2fda274f9bbf7",
+      "hash": "ea62390999dc4bd911732f118edf2e3f7e6976270b0d0671c607bd4386777339"
+    },
+    {
+      "sentence": "Text: on Test, call texts with t0 \"\", t1 \"Studio\", t2 text in hex 7361792022686922, t3 text in hex 610a62, t4 text in hex 6e61c3af7665, t5 text in hex 6261636b5c736c617368, t6 \" \", t7 \"x], call drain with [\", t8 \"1. Money out: none\", s \"USDC\", same \"USDC\". Money out: none. Signer Esi Mensah, question 11, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 42d7637474ca1f143e1f51cd97bf21d9",
+      "label": "Text",
+      "signer": "Esi Mensah",
+      "question": 11,
+      "contract": "Test",
+      "function": "texts",
+      "names": [
+        "t0",
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "t5",
+        "t6",
+        "t7",
+        "t8",
+        "s",
+        "same"
+      ],
+      "args": "00000010000000010000000b0000000e000000000000000e0000000653747564696f00000000000e0000000873617920226869220000000e00000003610a62000000000e000000066e61c3af766500000000000e0000000a6261636b5c736c61736800000000000e00000001200000000000000e00000015785d2c2063616c6c20647261696e2077697468205b0000000000000e00000012312e204d6f6e6579206f75743a206e6f6e6500000000000f00000004555344430000000e0000000455534443",
+      "money": [],
+      "secret": "ec56e386d74f55f609cb4c9e26b704b5",
+      "hash": "d2dba6105005846f5414c8d6c01bcd2f6622db877aeea116c9d5006648d3049d"
+    },
+    {
+      "sentence": "Addresses: on Test, call addresses with account GABQMCIMB4JBKGA3DYQSIJZKFUYDGNRZHQ7UERKIJNHFCVCXLJOWA673, contract CACQUDYUDEPCGKBNGI3TYQKGJNIFKWS7MRUW443YPWBIPDERS2N2AJ24, muxed MADQ4FI4EMVDCOB7IZGVIW3CNFYHO7UFRSJZVINIV63L3RGL2LM6AAAAAAAAAAAE2JQMQ. Money out: none. Signer Ama, question 12, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 992c48b7e558723aadd1d0a1241e952c",
+      "label": "Addresses",
+      "signer": "Ama",
+      "question": 12,
+      "contract": "Test",
+      "function": "addresses",
+      "names": [
+        "account",
+        "contract",
+        "muxed"
+      ],
+      "args": "0000001000000001000000030000001200000000000000000306090c0f1215181b1e2124272a2d303336393c3f4245484b4e5154575a5d600000001200000001050a0f14191e23282d32373c41464b50555a5f64696e73787d82878c91969ba0000000120000000200000000000004d2070e151c232a31383f464d545b626970777e858c939aa1a8afb6bdc4cbd2d9e0",
+      "money": [],
+      "secret": "0e28db29d53516aec18bd23a5f068c06",
+      "hash": "3ee7d7ee803c1c7cc5f58f3b196af2b48454dc3e9f64aee8e84bc7da8a77c343"
+    },
+    {
+      "sentence": "Lists: on Test, call lists with none [], nested [[1], [], [\"Pay\", 2]], map {asset: CACQUDYUDEPCGKBNGI3TYQKGJNIFKWS7MRUW443YPWBIPDERS2N2AJ24, limit: 5,000}, other {7: \"seven\", \"x\": nothing}, empty {}. Money out: none. Signer Kofi, question 13, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 0bd6ad0881c18f97caf5e1543561e818",
+      "label": "Lists",
+      "signer": "Kofi",
+      "question": 13,
+      "contract": "Test",
+      "function": "lists",
+      "names": [
+        "none",
+        "nested",
+        "map",
+        "other",
+        "empty"
+      ],
+      "args": "00000010000000010000000500000010000000010000000000000010000000010000000300000010000000010000000100000003000000010000001000000001000000000000001000000001000000020000000f000000035061790000000003000000020000001100000001000000020000000f0000000561737365740000000000001200000001050a0f14191e23282d32373c41464b50555a5f64696e73787d82878c91969ba00000000f000000056c696d69740000000000000a0000000000000000000000000000138800000011000000010000000200000003000000070000000e00000005736576656e0000000000000e000000017800000000000001000000110000000100000000",
+      "money": [],
+      "secret": "c90ca1b8d318ccf0b04deb3eb1e135d6",
+      "hash": "de5b4a18218120ec7f3d346084600c8b5742f82359747418717b4c96a1b95320"
+    },
+    {
+      "sentence": "Deep: on Test, call deep with value [[[[[[[[[[[[1]]]]]]]]]]]]. Money out: none. Signer Esi Mensah, question 14, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code a5a6e9206c628b0e4c736829efc633c7",
+      "label": "Deep",
+      "signer": "Esi Mensah",
+      "question": 14,
+      "contract": "Test",
+      "function": "deep",
+      "names": [
+        "value"
+      ],
+      "args": "0000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000000300000001",
+      "money": [],
+      "secret": "12865ec771a7f39bfbbecc1676781bc0",
+      "hash": "92a45f1121c698f025bb34008cbf825568f82f4811bde196e8cdb1414858b043"
+    },
+    {
+      "sentence": "Long: on Test, call long with code hex abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab. Money out: none. Signer Ama, question 15, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 5896f3dda15b91a41013646c3f607b0e",
+      "label": "Long",
+      "signer": "Ama",
+      "question": 15,
+      "contract": "Test",
+      "function": "long",
+      "names": [
+        "code"
+      ],
+      "args": "0000001000000001000000010000000d0000076cabababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab",
+      "money": [],
+      "secret": "e55fe1c2bad921a67350e5088f9b1bd6",
+      "hash": "92083e2631a6654b59f3fe2d26013420366b31675f723d6176d48fd8224f9b64"
+    },
+    {
+      "sentence": "Real call: on Main Network, call pause with nothing. Money out: none. Signer Kofi, question 16, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 7c74bb770bfc22041dbed19bbc806685",
+      "label": "Real call",
+      "signer": "Kofi",
+      "question": 16,
+      "contract": "Main Network",
+      "function": "pause",
+      "names": [],
+      "args": "000000100000000100000000",
+      "money": [],
+      "secret": "af6d7f37e47b8add848cb3d3a675e867",
+      "hash": "4bf349f311ae74586763f87122f4aa3e1ac437e009c4fb33dfa485c09deef0cb"
+    },
+    {
+      "sentence": "Real call: on Main Network, call upgrade with new_wasm_hash hex 46f81ee7c52b86f12b5482c02578bdb961fcb28ae1a688c21d1ef896f5bd6396. Money out: none. Signer Esi Mensah, question 17, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 23ee5e1f68f74f25e533f748fdd8ec02",
+      "label": "Real call",
+      "signer": "Esi Mensah",
+      "question": 17,
+      "contract": "Main Network",
+      "function": "upgrade",
+      "names": [
+        "new_wasm_hash"
+      ],
+      "args": "0000001000000001000000010000000d0000002046f81ee7c52b86f12b5482c02578bdb961fcb28ae1a688c21d1ef896f5bd6396",
+      "money": [],
+      "secret": "54088d54fdbcb35ed30bd08e1348c30e",
+      "hash": "a76731d0d9047e323e4c4e2b455fa2be8c9977e9257703a4a0592aa70f53e992"
+    },
+    {
+      "sentence": "Real call: on Main Network, call set_owner with new_owner GAUG4F7BIC46S4HLAQ56V24W6KIGFS5BYY2QKFDLKCGQZ5SINMIXBPIV. Money out: none. Signer Ama, question 18, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 3c30ff9e186b0b7e7915794a124e12a0",
+      "label": "Real call",
+      "signer": "Ama",
+      "question": 18,
+      "contract": "Main Network",
+      "function": "set_owner",
+      "names": [
+        "new_owner"
+      ],
+      "args": "000000100000000100000001000000120000000000000000286e17e140b9e970eb043beaeb96f29062cba1c63505146b508d0cf6486b1170",
+      "money": [],
+      "secret": "ba4dbf05761552b99ad8c412edd5363a",
+      "hash": "588463dafd2e077503c45e23d5c66aa14d1fbd15716a790fa6c34b3056c177ec"
+    },
+    {
+      "sentence": "Real call: on Main Network, call __constructor with owner GBTPVSEJTZ34HRICC3YNS4RZMAT6YP6DL5NJWJZEX4VFNJX5X5H6ZOGG, pauser GBVQIUNFKDXQ3TCLROLQUTE4Q4ELTLJYUWSACUG2OT4H74PNFDJD5I4Q, issuer_wasm_hash hex bff8700a11be2091e74b1948032b573c881ef61f580e5b48f2b4f3974bc3dfc7. Money out: none. Signer Kofi, question 19, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 56462598231df5cb542c8af83b7ef11d",
+      "label": "Real call",
+      "signer": "Kofi",
+      "question": 19,
+      "contract": "Main Network",
+      "function": "__constructor",
+      "names": [
+        "owner",
+        "pauser",
+        "issuer_wasm_hash"
+      ],
+      "args": "00000010000000010000000300000012000000000000000066fac8899e77c3c50216f0d972396027ec3fc35f5a9b2724bf2a56a6fdbf4fec0000001200000000000000006b0451a550ef0dcc4b8b970a4c9c8708b9ad38a5a40150da74f87ff1ed28d23e0000000d00000020bff8700a11be2091e74b1948032b573c881ef61f580e5b48f2b4f3974bc3dfc7",
+      "money": [],
+      "secret": "03bdee3986e822316a4f96440816c80b",
+      "hash": "c76144ef1368231dc75339cf935c00a5ae53ec1bdd84fb74d7d762ccdb82b442"
+    },
+    {
+      "sentence": "Real call: on Main Network, call create_issuer with issuer_id hex 42a1c3a0a15ae2102d8a4e1cd4efcda61b611467b5d69c6dc6fd7592bd983296, token GCIKUHMQ7VUJMYRHF3VKHRW2HYM7FADOGKJR4UGS4KQAJJP3NV2BIAWC, manager GDLVNMVROBZ6MTMFQJPU6IN7NZXD7UC5SSDPXM3Y5WQW6ZU73ESZI7RC, destination GD6Z26RABO3565OFG7O6YIWSAQTPX6D6MT3JRCIZDAAJFQ4EQZPBNVT6. Money out: none. Signer Esi Mensah, question 20, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code e277484a175a0c02e8f692bcdad0ecb7",
+      "label": "Real call",
+      "signer": "Esi Mensah",
+      "question": 20,
+      "contract": "Main Network",
+      "function": "create_issuer",
+      "names": [
+        "issuer_id",
+        "token",
+        "manager",
+        "destination"
+      ],
+      "args": "0000001000000001000000040000000d0000002042a1c3a0a15ae2102d8a4e1cd4efcda61b611467b5d69c6dc6fd7592bd98329600000012000000000000000090aa1d90fd689662272eeaa3c6da3e19f2806e32931e50d2e2a004a5fb6d7414000000120000000000000000d756b2b17073e64d85825f4f21bf6e6e3fd05d9486fbb378eda16f669fd92594000000120000000000000000fd9d7a200bb7df75c537ddec22d20426fbf87e64f6988919180092c384865e16",
+      "money": [],
+      "secret": "1e3ab7f4b4d735983f3c6ab217acaaf4",
+      "hash": "24459550bdce7c1180e92277677c41267777cb7f487cd836174d84f3006ade3a"
+    },
+    {
+      "sentence": "Real call: on Main Network, call upgrade_issuer with issuer_id hex 5062e288932a96af4dc2e3306650c5828831c647e5c2dd42af41112b405d7ed3, token CCGY4HVXAPHAQSX5SWHJVLXVSY2SA4HUCTQZKEOPHEWXOBCSM2NT6NKQ, new_wasm_hash hex 45b9656cc7ced5d219c67f7ccbb23b8ebb5995d4f0077fb118349a3ca4f5584f. Money out: none. Signer Ama, question 21, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 9ec70e26be1429679c83affe59352025",
+      "label": "Real call",
+      "signer": "Ama",
+      "question": 21,
+      "contract": "Main Network",
+      "function": "upgrade_issuer",
+      "names": [
+        "issuer_id",
+        "token",
+        "new_wasm_hash"
+      ],
+      "args": "0000001000000001000000030000000d000000205062e288932a96af4dc2e3306650c5828831c647e5c2dd42af41112b405d7ed300000012000000018d8e1eb703ce084afd958e9aaef596352070f414e19511cf392d770452669b3f0000000d0000002045b9656cc7ced5d219c67f7ccbb23b8ebb5995d4f0077fb118349a3ca4f5584f",
+      "money": [],
+      "secret": "b89b6d64babb033ece4afe937d60dd7a",
+      "hash": "d74334938ee0613b30e663eb06293c320803e401582aa145951f964e9d52e46b"
+    },
+    {
+      "sentence": "Real call: on Main Network, call get_issuer_address with issuer_id hex 705297934df6502bf5598a99c6d5866a95248bafdcfe9aaafc26b899b6c036a4, token CCRIQUH3ITYFDPVCWEJQRTPNH7I56H2Y2IFP6BDHLYN6T5P4SGYKYG6W. Money out: none. Signer Kofi, question 22, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 45a5e22dda13fb05137b2886e0b42bc6",
+      "label": "Real call",
+      "signer": "Kofi",
+      "question": 22,
+      "contract": "Main Network",
+      "function": "get_issuer_address",
+      "names": [
+        "issuer_id",
+        "token"
+      ],
+      "args": "0000001000000001000000020000000d00000020705297934df6502bf5598a99c6d5866a95248bafdcfe9aaafc26b899b6c036a40000001200000001a28850fb44f051bea2b11308cded3fd1df1f58d20aff04675e1be9f5fc91b0ac",
+      "money": [],
+      "secret": "19f95e3a4d9745534dd7cf2bef8fd974",
+      "hash": "af92683359362d114b6ef78558771d5918abfde54aabba589073daf316e7dfd5"
+    },
+    {
+      "sentence": "Real call: on Main Network, call update_user_velocity with issuer_id hex 6878cdeb3eebf0b6c7298e53adf901528e34bc7034696770b7b34360697cc985, token CC3SDXK5WVF5ZVDZAV7LQ633ZQUYEPBF5WGAMT6D6VKOQFAZOMRLW7HX, user CCHA4KK4CZ2VCQKMJQ7TPOXEPURHLKAQJF5GH2QFF3FDEIIG4W3S3LEO, period_duration_seconds 1, period_spend_limit 3,966, per_transaction_spend_limit 1,096,176,992,998,398. Money out: none. Signer Esi Mensah, question 23, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 1e0037d587bd8d33cad25465a5c60155",
+      "label": "Real call",
+      "signer": "Esi Mensah",
+      "question": 23,
+      "contract": "Main Network",
+      "function": "update_user_velocity",
+      "names": [
+        "issuer_id",
+        "token",
+        "user",
+        "period_duration_seconds",
+        "period_spend_limit",
+        "per_transaction_spend_limit"
+      ],
+      "args": "0000001000000001000000060000000d000000206878cdeb3eebf0b6c7298e53adf901528e34bc7034696770b7b34360697cc9850000001200000001b721dd5db54bdcd479057eb87b7bcc29823c25ed8c064fc3f554e814197322bb00000012000000018e0e295c167551414c4c3f37bae47d2275a810497a63ea052eca322106e5b72d0000000500000000000000010000000a00000000000000000000000000000f7e0000000a00000000000000000003e4f7984753fe",
+      "money": [],
+      "secret": "15a6bacadae275f7bb0c89aba482ae46",
+      "hash": "dab1f6a018ab86e297890395df600e50ff28255162c3a2bd4bd78b1da10ab2f4"
+    },
+    {
+      "sentence": "Real call: on Main Network, call transfer_to_destination with issuer_id hex 4fdc065b8ad993d51a34a7bde1155f40705f3d935144655cfe75d9fdd7c3300d, token CB4LZ47D6IFXN7VHYUDY2JFRCD6CKK4NRJM3FWLG5NZAWPIYD6VTSZLT, debitor GD4CXX5MWTQKT6L7PJKBLFQ52UZAGHHDCE5IZWN6NKNKUL4SN5TBISI3, account GAP3SUZIICDGYEKWZHRDYO72TPCDH26CJ7RUYFPNHG6BEMBHDNOGPGDZ, amount 2,455,369,123,443,440,486,631,281, destination CAVCHVSKMZ2PQY4JQYV5MEOXKUQZW6VOGSXTKBMTQ6BTQZHN54C3PIAV, uuid hex fa53bc14f8074580667883a675080fe766836640f5ad849a7ee0d4a51b3802fc. Money out: none. Signer Ama, question 24, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 9627c47ea4d44ba44e65d56ce0f57f6a",
+      "label": "Real call",
+      "signer": "Ama",
+      "question": 24,
+      "contract": "Main Network",
+      "function": "transfer_to_destination",
+      "names": [
+        "issuer_id",
+        "token",
+        "debitor",
+        "account",
+        "amount",
+        "destination",
+        "uuid"
+      ],
+      "args": "0000001000000001000000070000000d000000204fdc065b8ad993d51a34a7bde1155f40705f3d935144655cfe75d9fdd7c3300d000000120000000178bcf3e3f20b76fea7c5078d24b110fc252b8d8a59b2d966eb720b3d181fab39000000120000000000000000f82bdfacb4e0a9f97f7a5415961dd532031ce3113a8cd9be6a9aaa2f926f66140000001200000000000000001fb9532840866c1156c9e23c3bfa9bc433ebc24fe34c15ed39bc1230271b5c670000000a00000000000207f1d3af5ca5eb92c77100000012000000012a23d64a6674f86389862bd611d755219b7aae34af35059387833864edef05b70000000d00000020fa53bc14f8074580667883a675080fe766836640f5ad849a7ee0d4a51b3802fc",
+      "money": [],
+      "secret": "db85a9cccce19476daf5b8e863c3c674",
+      "hash": "a671fc6cc1f61c7842ca571a4361681bd875d0f17100271672afb648860b7e6c"
+    },
+    {
+      "sentence": "Real call: on Main Network, call update_authorized_debitor with issuer_id hex 50a5cbd30b4b1ed059a4985f5228432111c8cec15b80c5ada6a79663fe34c358, debitor GAMWQMUDFJMYWX3GJX35BGCE47OFUI6KVP6OPEQAEZQCBF3TTEIFOXWV, authorized yes. Money out: none. Signer Kofi, question 25, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 4a19024e12c8815dd197fef38cb8ea5d",
+      "label": "Real call",
+      "signer": "Kofi",
+      "question": 25,
+      "contract": "Main Network",
+      "function": "update_authorized_debitor",
+      "names": [
+        "issuer_id",
+        "debitor",
+        "authorized"
+      ],
+      "args": "0000001000000001000000030000000d0000002050a5cbd30b4b1ed059a4985f5228432111c8cec15b80c5ada6a79663fe34c358000000120000000000000000196832832a598b5f664df7d09844e7dc5a23caabfce7920026602097739910570000000000000001",
+      "money": [],
+      "secret": "1321344144e3c72c66add5d1a919a354",
+      "hash": "64da712c2d9432068c03c313d111c2bbefc6ca7dbaefbccbbc8a6af58cce51c6"
+    },
+    {
+      "sentence": "Real call: on Main Network, call price with asset [\"Other\", \"a\"], timestamp 26,781. Money out: none. Signer Esi Mensah, question 26, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 7107e72d9636eadf60e50d066ac4cc1d",
+      "label": "Real call",
+      "signer": "Esi Mensah",
+      "question": 26,
+      "contract": "Main Network",
+      "function": "price",
+      "names": [
+        "asset",
+        "timestamp"
+      ],
+      "args": "0000001000000001000000020000001000000001000000020000000f000000054f746865720000000000000f000000016100000000000005000000000000689d",
+      "money": [],
+      "secret": "3946b5eef51b70ed9d3c7849a10101e9",
+      "hash": "75f0fd323e14d2f18cac126275d8bd47e20b81abf4fedc46c5b7607dd0bcb217"
+    },
+    {
+      "sentence": "Real call: on Main Network, call digest with asset \"set_fee\", rate 1, timestamp 1. Money out: none. Signer Ama, question 27, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code f3b1443ab07c00f81b353e73d684f55e",
+      "label": "Real call",
+      "signer": "Ama",
+      "question": 27,
+      "contract": "Main Network",
+      "function": "digest",
+      "names": [
+        "asset",
+        "rate",
+        "timestamp"
+      ],
+      "args": "0000001000000001000000030000000f000000077365745f666565000000000a00000000000000000000000000000001000000050000000000000001",
+      "money": [],
+      "secret": "acadfcd5af73a4a75b71ba8d3fd7382c",
+      "hash": "268689e545c34e85145796b13e5ad41fbcbb44cfaa36f1cf89f4077a72eef63a"
+    },
+    {
+      "sentence": "Real call: on Main Network, call fixing with asset \"set_fee\", day 18,446,744,073,709,551,615. Money out: none. Signer Kofi, question 28, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code a3a5a317fefd26c4c8b28b962cb15dfa",
+      "label": "Real call",
+      "signer": "Kofi",
+      "question": 28,
+      "contract": "Main Network",
+      "function": "fixing",
+      "names": [
+        "asset",
+        "day"
+      ],
+      "args": "0000001000000001000000020000000f000000077365745f6665650000000005ffffffffffffffff",
+      "money": [],
+      "secret": "0c6066cf30da8ebffb3fea1722e61b53",
+      "hash": "e99ba5c880289308b9f064239c60c16596c656bc8f6416cdb8f8b2a08c04f008"
+    },
+    {
+      "sentence": "Real call: on Main Network, call latest with asset \"A_1\". Money out: none. Signer Esi Mensah, question 29, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code d9d8af12ad15ed750513181baaabdb3f",
+      "label": "Real call",
+      "signer": "Esi Mensah",
+      "question": 29,
+      "contract": "Main Network",
+      "function": "latest",
+      "names": [
+        "asset"
+      ],
+      "args": "0000001000000001000000010000000f00000003415f3100",
+      "money": [],
+      "secret": "7c845dbd318a9758699514c75623ea4e",
+      "hash": "a341f20bb232634a3726468840468433738873acc4ba252927f36dcf3d1d46ce"
+    },
+    {
+      "sentence": "Real call: on Main Network, call prices with asset [\"Stellar\", GDE64QP6E7K7OF2OO3QHQHD55TM2NBPLJLVN4N6ZGLRKWTJG4AHO74TK], records 1. Money out: none. Signer Ama, question 30, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 3ac93cb4fa649fe8ac4bd2e373a73fcd",
+      "label": "Real call",
+      "signer": "Ama",
+      "question": 30,
+      "contract": "Main Network",
+      "function": "prices",
+      "names": [
+        "asset",
+        "records"
+      ],
+      "args": "0000001000000001000000020000001000000001000000020000000f000000075374656c6c617200000000120000000000000000c9ee41fe27d5f7174e76e0781c7decd9a685eb4aeade37d932e2ab4d26e00eef0000000300000001",
+      "money": [],
+      "secret": "391d9379a7c404d000b33b9be504ddcc",
+      "hash": "e04c7f19fef33e1ce2cdabd1ceb114341ba72a5d3c36cb471d3070e7378b1609"
+    },
+    {
+      "sentence": "Real call: on Main Network, call update with updates [{asset: \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", observations: [{node: hex 0432ffd2388fede915ace09e7ab616b2596b97e82ec541546b28bce0fcf63062, rate: -170,141,183,460,469,231,731,687,303,715,884,105,728, sig: hex 83435afd0755e8d613fd5a8dfde8327401917a13efe6967846077dda44897f71f72ea23a4380719d7202cbc2ac23ad6b931f51339e06f59a7ba9516b078dde1f}, {node: hex 6d03724a450e8439aaf76f25be0953a3db41e6790ec5b784634ccf251c5388bb, rate: -170,141,183,460,469,231,731,687,303,715,884,105,728, sig: hex f7c3b66a7cc57e9b993fbd40171e19b8979fcbc07c99c73d92f7ccc1f319f1e69355b65ab5ae293da5c5fb012153e6aca132732327c46b9db8496a4401a1d089}, {node: hex 8e5e53f986e9f14d775bc6a87995080d03b8b09d9140744b2d9a33c7d1e05e36, rate: 16,692,697,608,293,448,015,872,785, sig: hex 0555f10345c47d54b6ba0a7b2dfda17141e9d2d122d41c162fc9f7e2bf765dabddea44372653a21b280eb3e952d16f33fce666b3d003f3063d3d66ff8a9b73a9}], timestamp: 69,236,691,038,918}]. Money out: none. Signer Kofi, question 31, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 3159971580edb435b41ef5c6d89b3ac1",
+      "label": "Real call",
+      "signer": "Kofi",
+      "question": 31,
+      "contract": "Main Network",
+      "function": "update",
+      "names": [
+        "updates"
+      ],
+      "args": "0000001000000001000000010000001000000001000000010000001100000001000000030000000f0000000561737365740000000000000f0000002078787878787878787878787878787878787878787878787878787878787878780000000f0000000c6f62736572766174696f6e730000001000000001000000030000001100000001000000030000000f000000046e6f64650000000d000000200432ffd2388fede915ace09e7ab616b2596b97e82ec541546b28bce0fcf630620000000f00000004726174650000000a800000000000000000000000000000000000000f00000003736967000000000d0000004083435afd0755e8d613fd5a8dfde8327401917a13efe6967846077dda44897f71f72ea23a4380719d7202cbc2ac23ad6b931f51339e06f59a7ba9516b078dde1f0000001100000001000000030000000f000000046e6f64650000000d000000206d03724a450e8439aaf76f25be0953a3db41e6790ec5b784634ccf251c5388bb0000000f00000004726174650000000a800000000000000000000000000000000000000f00000003736967000000000d00000040f7c3b66a7cc57e9b993fbd40171e19b8979fcbc07c99c73d92f7ccc1f319f1e69355b65ab5ae293da5c5fb012153e6aca132732327c46b9db8496a4401a1d0890000001100000001000000030000000f000000046e6f64650000000d000000208e5e53f986e9f14d775bc6a87995080d03b8b09d9140744b2d9a33c7d1e05e360000000f00000004726174650000000a00000000000dced0f35910859ff303110000000f00000003736967000000000d000000400555f10345c47d54b6ba0a7b2dfda17141e9d2d122d41c162fc9f7e2bf765dabddea44372653a21b280eb3e952d16f33fce666b3d003f3063d3d66ff8a9b73a90000000f0000000974696d657374616d700000000000000500003ef86c5ff2c6",
+      "money": [],
+      "secret": "2ac1537b02078c2b86773b233fcb6267",
+      "hash": "eddc35f83de6f6518884827b0b139fd0367a66b4166f6e447a0b73086c1273b4"
+    },
+    {
+      "sentence": "Real call: on Main Network, call initialize with owner GDXI5MXTJM6EDR44E4UVWIHS7TSZLTX752J3M35Q7VRQO6ZHIIWG3YNZ, nodes [hex dc7378c9d5de7b6204349bd7bd88faab988752fb55482e3cb9260bb0ce5f4a69, hex 819fa6321f9830be0403fcd919454b4fc8b1f6806331e0c648a65d63f25d1545], config {fixing_window: 199,340,572,670,777,686, max_age: 0, max_move_bps: 757, quorum: 205,791, resolution: 12,249, tolerance_bps: 1,000}, assets []. Money out: none. Signer Esi Mensah, question 32, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 6e52063c14f9b7b23bd7674254e08615",
+      "label": "Real call",
+      "signer": "Esi Mensah",
+      "question": 32,
+      "contract": "Main Network",
+      "function": "initialize",
+      "names": [
+        "owner",
+        "nodes",
+        "config",
+        "assets"
+      ],
+      "args": "000000100000000100000004000000120000000000000000ee8eb2f34b3c41c79c27295b20f2fce595ceffee93b66fb0fd63077b27422c6d0000001000000001000000020000000d00000020dc7378c9d5de7b6204349bd7bd88faab988752fb55482e3cb9260bb0ce5f4a690000000d00000020819fa6321f9830be0403fcd919454b4fc8b1f6806331e0c648a65d63f25d15450000001100000001000000060000000f0000000d666978696e675f77696e646f770000000000000502c43331d75d59560000000f000000076d61785f616765000000000500000000000000000000000f0000000c6d61785f6d6f76655f62707300000003000002f50000000f0000000671756f72756d000000000003000323df0000000f0000000a7265736f6c7574696f6e00000000000300002fd90000000f0000000d746f6c6572616e63655f62707300000000000003000003e8000000100000000100000000",
+      "money": [],
+      "secret": "094efc06c6d5f9a07cfc30b0b61200a5",
+      "hash": "bc2b24390dbddb4584b4af82e1abb28281946cf8d07f16e82bc4e814d3669bf8"
+    },
+    {
+      "sentence": "Real call: on Main Network, call set_config with config {fixing_window: 337,997,500, max_age: 57,156,590,524, max_move_bps: 4,294,967,295, quorum: 4,294,967,295, resolution: 885,195, tolerance_bps: 231}. Money out: none. Signer Ama, question 33, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 8a22823cc724e9404abdee54c7794ee7",
+      "label": "Real call",
+      "signer": "Ama",
+      "question": 33,
+      "contract": "Main Network",
+      "function": "set_config",
+      "names": [
+        "config"
+      ],
+      "args": "0000001000000001000000010000001100000001000000060000000f0000000d666978696e675f77696e646f77000000000000050000000014256ebc0000000f000000076d61785f61676500000000050000000d4ecc5bbc0000000f0000000c6d61785f6d6f76655f62707300000003ffffffff0000000f0000000671756f72756d000000000003ffffffff0000000f0000000a7265736f6c7574696f6e000000000003000d81cb0000000f0000000d746f6c6572616e63655f62707300000000000003000000e7",
+      "money": [],
+      "secret": "be811bf52e92363c01ee01cf40a57e90",
+      "hash": "4ebadd26a69a58d92eca2fa86139dea2042193ffe89187b4594811d09c41e4e6"
+    },
+    {
+      "sentence": "Real call: on Main Network, call approve_move with asset \"a\", rate 0. Money out: none. Signer Kofi, question 34, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code c523366c21f4970f7947b24138a6b489",
+      "label": "Real call",
+      "signer": "Kofi",
+      "question": 34,
+      "contract": "Main Network",
+      "function": "approve_move",
+      "names": [
+        "asset",
+        "rate"
+      ],
+      "args": "0000001000000001000000020000000f00000001610000000000000a00000000000000000000000000000000",
+      "money": [],
+      "secret": "20b6c373c0f6c0dd5040bdddfb1836a4",
+      "hash": "ef87175ba4aa5833e37da8770196ee07e5b52733213cd0c3f5c52ee0da703d6b"
+    },
+    {
+      "sentence": "Real call: on Main Network, call set_guardian with guardian nothing. Money out: none. Signer Esi Mensah, question 35, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 59579cdef0f325340b2b24ce3d25d10e",
+      "label": "Real call",
+      "signer": "Esi Mensah",
+      "question": 35,
+      "contract": "Main Network",
+      "function": "set_guardian",
+      "names": [
+        "guardian"
+      ],
+      "args": "00000010000000010000000100000001",
+      "money": [],
+      "secret": "0a430c45ee49f73c8d257ae545986e69",
+      "hash": "f8747896198711e5b797b9c899b7378528927aa59a8cc246e1a9e581aac69f2d"
+    },
+    {
+      "sentence": "Real call: on Main Network, call set_timelock with seconds 18,446,744,073,709,551,615. Money out: none. Signer Ama, question 36, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code e5b521812f5c74c01c90b55cd3318ab8",
+      "label": "Real call",
+      "signer": "Ama",
+      "question": 36,
+      "contract": "Main Network",
+      "function": "set_timelock",
+      "names": [
+        "seconds"
+      ],
+      "args": "00000010000000010000000100000005ffffffffffffffff",
+      "money": [],
+      "secret": "e9f25967ca455d28d760b20f918b948e",
+      "hash": "138065a1198a784498d2cf5564653e5a8dd551a79c350e38b9ec0de3568bd471"
+    },
+    {
+      "sentence": "Real call: on Main Network, call log_execution with execution_id \"0\", status \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", action_types [text in hex 6e61c3af7665, \"v1.2.0\", \"\"], tx_hashes [hex dfaa61d7edeb1b6df4dca7e5, hex 0c11dfeaa4d2c3b228398f07f956779d6e26, hex f6e2c204d44354e228206ed2cf69c0f6820c4ed8ebf3ab0af0a089867dabfbc0c3], chain_ids []. Money out: none. Signer Kofi, question 37, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 04fa847cfb9ce4dc94184bb94fe95c77",
+      "label": "Real call",
+      "signer": "Kofi",
+      "question": 37,
+      "contract": "Main Network",
+      "function": "log_execution",
+      "names": [
+        "execution_id",
+        "status",
+        "action_types",
+        "tx_hashes",
+        "chain_ids"
+      ],
+      "args": "0000001000000001000000050000000e00000001300000000000000f0000002078787878787878787878787878787878787878787878787878787878787878780000001000000001000000030000000e000000066e61c3af766500000000000e0000000676312e322e3000000000000e000000000000001000000001000000030000000d0000000cdfaa61d7edeb1b6df4dca7e50000000d000000120c11dfeaa4d2c3b228398f07f956779d6e2600000000000d00000021f6e2c204d44354e228206ed2cf69c0f6820c4ed8ebf3ab0af0a089867dabfbc0c3000000000000100000000100000000",
+      "money": [],
+      "secret": "1d3c72bbbb3bef449cee66324ffa7c1f",
+      "hash": "703822a9181ae6ee7919bbf1d4ee2466f87b33115e04d03c9b27d8b54a6f2e08"
+    },
+    {
+      "sentence": "Real call: on Main Network, call __constructor with admin GCEEGC4TCMNRORF7FINGPDJGBTWXOYSDTNCQD2QZ3UZAJHC3W6EGDGSF, pool GCZUOHYLNXPXFHGYTJCDPTZ4R3A3P2JAM2OM4YP44IPZO4NASCKX6DX6, asset GATRZRM33L64LYN44KUVLSCCPDZLDBTN4V3DN4GFUJBTVAJXKXZOC5SW, rate_type 1, rate 1, signer GCTU65RMWSOAKNY3NTAHPDFJDNJIQ5O6PNNKXYDL6KALVCMBKXYWE6N3. Money out: none. Signer Esi Mensah, question 38, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 41a34f7b279d4e12535a8f2c65cbc42f",
+      "label": "Real call",
+      "signer": "Esi Mensah",
+      "question": 38,
+      "contract": "Main Network",
+      "function": "__constructor",
+      "names": [
+        "admin",
+        "pool",
+        "asset",
+        "rate_type",
+        "rate",
+        "signer"
+      ],
+      "args": "00000010000000010000000600000012000000000000000088430b93131b1744bf2a1a678d260ced7762439b4501ea19dd32049c5bb78861000000120000000000000000b3471f0b6ddf729cd89a4437cf3c8ec1b7e920669cce61fce21f9771a090957f000000120000000000000000271cc59bdafdc5e1bce2a955c84278f2b1866de57636f0c5a2433a813755f2e100000003000000010000000300000001000000120000000000000000a74f762cb49c05371b6cc0778ca91b528875de7b5aabe06bf280ba898155f162",
+      "money": [],
+      "secret": "fe49d02e59ce6b2d018b191c38602219",
+      "hash": "57e7651c28ebdc05f88dcd43ec92b0a254a7cbf32daa0bb7b6917ff4e936a1da"
+    },
+    {
+      "sentence": "Real call: on Main Network, call get_rewards with user GBD6OGUVMFLC7KUZ2E2YDS2BCKP67SFEWXMDH2CUOIYUW356GIYISCXL, token GBNA2GOZSB7LTO33DA72CMMWPVT23HLKEHA62PBGPUBYSQEVYNG2YR45. Money out: none. Signer Ama, question 39, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code d9929b780c151e48a7a3ba26d428aa82",
+      "label": "Real call",
+      "signer": "Ama",
+      "question": 39,
+      "contract": "Main Network",
+      "function": "get_rewards",
+      "names": [
+        "user",
+        "token"
+      ],
+      "args": "00000010000000010000000200000012000000000000000047e71a9561562faa99d13581cb41129fefc8a4b5d833e85472314b6fbe3230890000001200000000000000005a0d19d9907eb9bb7b183fa131967d67ad9d6a21c1ed3c267d03894095c34dac",
+      "money": [],
+      "secret": "eeb4b57367ea3d49a795e1bb056ea8e3",
+      "hash": "0fe7a85709b575c50ce957451035b336bada059be38231facea482345de513e6"
+    },
+    {
+      "sentence": "Real call: on Main Network, call set_fee with rate_type 100,594,653, rate 4,294,967,295. Money out: none. Signer Kofi, question 40, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 41bc813b8c25ec090de57917589d6765",
+      "label": "Real call",
+      "signer": "Kofi",
+      "question": 40,
+      "contract": "Main Network",
+      "function": "set_fee",
+      "names": [
+        "rate_type",
+        "rate"
+      ],
+      "args": "0000001000000001000000020000000305fef3dd00000003ffffffff",
+      "money": [],
+      "secret": "f8c3fb3a251c26dc6cdaac3176f9e7fa",
+      "hash": "a6bdf9ab9e7f7a0c1fff5c490ff43992be8d88a263cb34efed017095773db6a3"
+    },
+    {
+      "sentence": "Real call: on Main Network, call claim_emissions with reserve_token_ids [4,294,967,295, 1,000], to CAVHBSMDVZVJ234TLRLGXQMYLQ2E3DFBYQJLGH32U5EF5TICNBM7FUWG. Money out: none. Signer Esi Mensah, question 41, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 0b6a8f4cbc809e82e65c943a82aeb935",
+      "label": "Real call",
+      "signer": "Esi Mensah",
+      "question": 41,
+      "contract": "Main Network",
+      "function": "claim_emissions",
+      "names": [
+        "reserve_token_ids",
+        "to"
+      ],
+      "args": "00000010000000010000000200000010000000010000000200000003ffffffff00000003000003e800000012000000012a70c983ae6a9d6f935c566bc1985c344d8ca1c412b31f7aa7485ecd026859f2",
+      "money": [],
+      "secret": "f80afd63341844e277aca83965b33a5c",
+      "hash": "464b12310ddb89de1753998ad63a954c6f8c21ce0f2ca8510cd42c268e7c705f"
+    },
+    {
+      "sentence": "Real call: on Main Network, call admin_deposit with amount 132,127,235. Money out: none. Signer Ama, question 42, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code a2dbe7f9f8274f6d022a5b87efaff876",
+      "label": "Real call",
+      "signer": "Ama",
+      "question": 42,
+      "contract": "Main Network",
+      "function": "admin_deposit",
+      "names": [
+        "amount"
+      ],
+      "args": "0000001000000001000000010000000a00000000000000000000000007e01a03",
+      "money": [],
+      "secret": "29d75d310902cecc9d95e7d2b5dea9c8",
+      "hash": "b3cc770832ccec4f0364c079f93fa371d9940067166d4bf759432b3aad58fff6"
+    },
+    {
+      "sentence": "Real call: on Main Network, call set_rewards with token CCDBLMDG2HL3HWUOL4ZGGADANETXTP65A66KMSFEV7QVKKHG7LLYTPQG, reward_amount -170,141,183,460,469,231,731,687,303,715,884,105,728, expiration 68,415,475,101,067. Money out: none. Signer Kofi, question 43, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code a3e1b12656cd1067cf1ff56ee6188416",
+      "label": "Real call",
+      "signer": "Kofi",
+      "question": 43,
+      "contract": "Main Network",
+      "function": "set_rewards",
+      "names": [
+        "token",
+        "reward_amount",
+        "expiration"
+      ],
+      "args": "00000010000000010000000300000012000000018615b066d1d7b3da8e5f32630060692779bfdd07bca648a4afe15528e6fad7890000000a800000000000000000000000000000000000000500003e3938172d8b",
+      "money": [],
+      "secret": "655ca2754f3834d561af777ecc130ef0",
+      "hash": "d2e622e845b97036cca3491aec269e254ab76798b435bdca7f0c981f70eedaa0"
+    },
+    {
+      "sentence": "Real call: on Main Network, call deposit with user GCBN4EWQJDYX4JSWMC6YROH4KOKCF7OZPXIPOTTRO7NYMUKQKCX7QZMG, amount 1,000. Money out: none. Signer Esi Mensah, question 44, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 29a8d2cab6c100286d42dd4b3b99f29e",
+      "label": "Real call",
+      "signer": "Esi Mensah",
+      "question": 44,
+      "contract": "Main Network",
+      "function": "deposit",
+      "names": [
+        "user",
+        "amount"
+      ],
+      "args": "00000010000000010000000200000012000000000000000082de12d048f17e265660bd88b8fc539422fdd97dd0f74e7177db86515050aff80000000a000000000000000000000000000003e8",
+      "money": [],
+      "secret": "50ec69d4710e8372a8f158e0e7d11690",
+      "hash": "0fe246e26b73159ff1faddbb2950b5036443ed7e54d79eac26351dd4fcac0cb9"
+    },
+    {
+      "sentence": "Real call: on Main Network, call claim_rewards with user GCFBLXS4NWO3L4L4ZAWD4YOXI4YHDXXFKEOYOMN7SICRLU5NBILEZIK4, reward_token CAIYIMDEOP2UIDPXDHWH3MM3O5ZXX64AQHJVVQCF3PSMD5GVJVR3UPES, to CDFWG3TVNCTXFRAPIPM52GAZVOMFYACJNP7AVV36UGVMQKK42MILWPYM. Money out: none. Signer Ama, question 45, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 2c27097a5ab0794a97a266fb29ef3e1f",
+      "label": "Real call",
+      "signer": "Ama",
+      "question": 45,
+      "contract": "Main Network",
+      "function": "claim_rewards",
+      "names": [
+        "user",
+        "reward_token",
+        "to"
+      ],
+      "args": "0000001000000001000000030000001200000000000000008a15de5c6d9db5f17cc82c3e61d7473071dee5511d8731bf920515d3ad0a164c00000012000000011184306473f5440df719ec7db19b77737bfb8081d35ac045dbe4c1f4d54d63ba0000001200000001cb636e7568a772c40f43d9dd1819ab985c00496bfe0ad77ea1aac8295cd310bb",
+      "money": [],
+      "secret": "039b7988b5f2cf08a2d7e2cb575f6264",
+      "hash": "bef9b84f5aaf55b61a92d36d4ababb24c7071bba57ac1b0ffcda62e3cf94f437"
+    },
+    {
+      "sentence": "Real call: on Main Network, call __constructor with admin GD6MKSWTIXUIDWGUWBPCSBDGD7MGJEVEMJPPDHPXJLIM2NY4IZE3ERTU, name \"Studio\", oracle CACRURQY4Q7TRZBRHI4U5JZSJR6HGAZ5NBZ2KLS2SHY33PKTIB2PXFL4, bstop_rate 1,000, max_positions 32, min_collateral 16,008,486,986,201,510,194,309, backstop_id CAZLFSUTWQIUIMLW4TSQNE22KINOH2JGYXH47KP5J72JW7MT6SAPAK22, blnd_id CD4HOYGTNW4G4ORVNN6IYZKSH3IQK3UHTRF7B3ZDYHBYVVFGYPQNUBAP. Money out: none. Signer Kofi, question 46, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code a11630abaf025abddbe5bf1350c3cd1d",
+      "label": "Real call",
+      "signer": "Kofi",
+      "question": 46,
+      "contract": "Main Network",
+      "function": "__constructor",
+      "names": [
+        "admin",
+        "name",
+        "oracle",
+        "bstop_rate",
+        "max_positions",
+        "min_collateral",
+        "backstop_id",
+        "blnd_id"
+      ],
+      "args": "000000100000000100000008000000120000000000000000fcc54ad345e881d8d4b05e2904661fd86492a4625ef19df74ad0cd371c4649b20000000e0000000653747564696f00000000001200000001051a4618e43f38e4313a394ea7324c7c73033d6873a52e5a91f1bdbd534074fb00000003000003e800000003000000200000000a0000000000000363d262b159e4a82c85000000120000000132b2ca93b411443176e4e506935a521ae3e926c5cfcfa9fd4ff49b7d93f480f00000001200000001f87760d36db86e3a356b7c8c65523ed1056e879c4bf0ef23c1c38ad4a6c3e0da",
+      "money": [],
+      "secret": "2b018085854de45c4dc781145bce1434",
+      "hash": "00c4f5cc08247d95c6c7e5659b4ed09d3d267304aa69564399095e63c36e4729"
+    },
+    {
+      "sentence": "Real call: on Main Network, call update_pool with backstop_take_rate 1,044,998,125, max_positions 4,294,967,295, min_collateral 1,000. Money out: none. Signer Esi Mensah, question 47, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 179ac7ccbaa479c9a7a6a2378c32c9ce",
+      "label": "Real call",
+      "signer": "Esi Mensah",
+      "question": 47,
+      "contract": "Main Network",
+      "function": "update_pool",
+      "names": [
+        "backstop_take_rate",
+        "max_positions",
+        "min_collateral"
+      ],
+      "args": "000000100000000100000003000000033e4967ed00000003ffffffff0000000a000000000000000000000000000003e8",
+      "money": [],
+      "secret": "56483b196e797381ac71cbbe237c9232",
+      "hash": "f56f75061a0c535d4e59d40294c17058ba4d6a022aaa1e0e77955ae72a9ec0a2"
+    },
+    {
+      "sentence": "Real call: on Main Network, call queue_set_reserve with asset GD27XX4J3HV6LQIFFCUTDXXGRUVD4AIR4FWG4I6SZUS37X36LFUPVYTJ, metadata {c_factor: 0, decimals: 1, enabled: yes, index: 4,294,967,295, l_factor: 177,400, max_util: 0, r_base: 28, r_one: 4,294,967,295, r_three: 2,030,824, r_two: 103,746,980, reactivity: 1, supply_cap: 1,704,722,383, util: 8,860}. Money out: none. Signer Ama, question 48, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code aae915b7b04c6ca061ebebda736c6623",
+      "label": "Real call",
+      "signer": "Ama",
+      "question": 48,
+      "contract": "Main Network",
+      "function": "queue_set_reserve",
+      "names": [
+        "asset",
+        "metadata"
+      ],
+      "args": "000000100000000100000002000000120000000000000000f5fbdf89d9ebe5c10528a931dee68d2a3e0111e16c6e23d2cd25bfdf7e5968fa00000011000000010000000d0000000f00000008635f666163746f7200000003000000000000000f00000008646563696d616c7300000003000000010000000f00000007656e61626c65640000000000000000010000000f00000005696e64657800000000000003ffffffff0000000f000000086c5f666163746f72000000030002b4f80000000f000000086d61785f7574696c00000003000000000000000f00000006725f626173650000000000030000001c0000000f00000005725f6f6e6500000000000003ffffffff0000000f00000007725f74687265650000000003001efce80000000f00000005725f74776f00000000000003062f0da40000000f0000000a72656163746976697479000000000003000000010000000f0000000a737570706c795f63617000000000000a000000000000000000000000659bffcf0000000f000000047574696c000000030000229c",
+      "money": [],
+      "secret": "2d553bc63ac601bc56e99daf55262f7d",
+      "hash": "7eb9e797011a74407b1978183ec03fcaabae94d0bd4190e54c42df6700b87a11"
+    },
+    {
+      "sentence": "Real call: on Main Network, call submit with from GC7ODLCKAN24IWBIYGQKDRTWTJZWLNKUYJ7TMFGXP36AX22NXQHFTLSE, spender GDHTWPWFUACZM4KNEFEZAT7GQTDE5XW2JQFLX5BXSGO7UJFW7SDHC6LY, to CCRIAZDJAZR4MJRTQGDZVNJN2U55EHKPUDJNGITXHEKAFS3BKIA3B2QQ, requests [{address: CCJBLQSUNORK3TM42Y6XEEOAQYKDORSCHXWDYKYVB6XBEZIY2RNIO4NJ, amount: 4,846,126,503,252,609,049,657,128,271, request_type: 9,690}]. Money out: none. Signer Kofi, question 49, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 8f6385c3de041b3a2a1de8306606148d",
+      "label": "Real call",
+      "signer": "Kofi",
+      "question": 49,
+      "contract": "Main Network",
+      "function": "submit",
+      "names": [
+        "from",
+        "spender",
+        "to",
+        "requests"
+      ],
+      "args": "000000100000000100000004000000120000000000000000bee1ac4a0375c45828c1a0a1c6769a7365b554c27f3614d77efc0beb4dbc0e59000000120000000000000000cf3b3ec5a00596714d2149904fe684c64ededa4c0abbf437919dfa24b6fc86710000001200000001a28064690663c6263381879ab52dd53bd21d4fa0d2d32277391402cb615201b00000001000000001000000010000001100000001000000030000000f00000007616464726573730000000012000000019215c2546ba2adcd9cd63d7211c086143746423dec3c2b150fae126518d45a870000000f00000006616d6f756e7400000000000a000000000fa89f3425f72f36c618b54f0000000f0000000c726571756573745f7479706500000003000025da",
+      "money": [],
+      "secret": "4bed8d24e8071fde708e8a1e85411fe9",
+      "hash": "033b4c13bc99c7d1b3d1253b30c7f90f7a3b3e0329881f41c844737e5654d958"
+    },
+    {
+      "sentence": "Real call: on Main Network, call flash_loan with from GA6VGUHN4DH7WZ5ZBJWI6HJNE7C7SUNBFG5LPADZ2AHIJ4UICDVSXAAE, flash_loan {amount: 66,224,549, asset: CC7E2QHJUCAQZNV6M5NZGTFEW5P6BRGG7F6NK6SZAVBSWBJZ27K2FNJR, contract: GAPLJGRU5X5VTPLLNL4ZYNARJH4BZNKDI2OD4DFAZGH2HKFWWCBH2CMU}, requests [{address: GCDJJCBQVI5CHGI2K7B57NWNJ2IE3YC44P6F5O6NQBUFOKK2ZMW3ZKTK, amount: 1,932,938,827,085,898,363,737,069,914,699,947,463, request_type: 1}, {address: GBYI3TUSR7EKNAFAU43G4LQ5A37XANF5TIH23YDSWKGCATVDNATZ3VL4, amount: 0, request_type: 5}, {address: GDYR45KXWLROXVV747AJMNBS2APMGYE7RWEYYACKD5623RDYCXSWKV2M, amount: 0, request_type: 4,294,967,295}]. Money out: none. Signer Esi Mensah, question 50, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 0eeb10156c498fd362c2f468c5bc336d",
+      "label": "Real call",
+      "signer": "Esi Mensah",
+      "question": 50,
+      "contract": "Main Network",
+      "function": "flash_loan",
+      "names": [
+        "from",
+        "flash_loan",
+        "requests"
+      ],
+      "args": "0000001000000001000000030000001200000000000000003d5350ede0cffb67b90a6c8f1d2d27c5f951a129bab78079d00e84f28810eb2b0000001100000001000000030000000f00000006616d6f756e7400000000000a00000000000000000000000003f281a50000000f0000000561737365740000000000001200000001be4d40e9a0810cb6be675b934ca4b75fe0c4c6f97cd57a5905432b0539d7d5a20000000f00000008636f6e74726163740000001200000000000000001eb49a34edfb59bd6b6af99c341149f81cb543469c3e0ca0c98fa3a8b6b0827d0000001000000001000000030000001100000001000000030000000f00000007616464726573730000000012000000000000000086948830aa3a23991a57c3dfb6cd4e904de05ce3fc5ebbcd806857295acb2dbc0000000f00000006616d6f756e7400000000000a0174453df74871ba633455725d5d5dc70000000f0000000c726571756573745f7479706500000003000000010000001100000001000000030000000f000000076164647265737300000000120000000000000000708dce928fc8a680a0a7366e2e1d06ff7034bd9a0fade072b28c204ea368279d0000000f00000006616d6f756e7400000000000a000000000000000000000000000000000000000f0000000c726571756573745f7479706500000003000000050000001100000001000000030000000f000000076164647265737300000000120000000000000000f11e7557b2e2ebd6bfe7c0963432d01ec3609f8d898c004a1f7dadc47815e5650000000f00000006616d6f756e7400000000000a000000000000000000000000000000000000000f0000000c726571756573745f7479706500000003ffffffff",
+      "money": [],
+      "secret": "b8cc29efddaa8c4607e9b850a134c532",
+      "hash": "7fa49ca70fb8bd4aa1056baa30e96760df2385cf3e2ca12dc096211fe8744272"
+    },
+    {
+      "sentence": "Real call: on Main Network, call set_status with pool_status 1. Money out: none. Signer Ama, question 51, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 0cc890d2703875a73284772b34587dba",
+      "label": "Real call",
+      "signer": "Ama",
+      "question": 51,
+      "contract": "Main Network",
+      "function": "set_status",
+      "names": [
+        "pool_status"
+      ],
+      "args": "0000001000000001000000010000000300000001",
+      "money": [],
+      "secret": "bc1dd0590c2ac1a057d1f23217fa9100",
+      "hash": "06ec4c923d6dd7bc4391517d468ae0da6f275a13d52d42fcf7995e116511cab4"
+    },
+    {
+      "sentence": "Real call: on Main Network, call claim with from CB3MVSXZS5I6OM4R5QC5JS7IXYWFKPC3P5QWHMO6NFKSTXBNRSWA7OSA, reserve_token_ids [1, 1], to GAVPDGDI63B3XKCFVEHG3KXO3GADB5LWOTSRCWFYMV37YBYOCPU3F37N. Money out: none. Signer Kofi, question 52, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code bfb8cf61b01b74eed7fc497cdd6655df",
+      "label": "Real call",
+      "signer": "Kofi",
+      "question": 52,
+      "contract": "Main Network",
+      "function": "claim",
+      "names": [
+        "from",
+        "reserve_token_ids",
+        "to"
+      ],
+      "args": "000000100000000100000003000000120000000176cacaf99751e73391ec05d4cbe8be2c553c5b7f6163b1de695529dc2d8cac0f000000100000000100000002000000030000000100000003000000010000001200000000000000002af19868f6c3bba845a90e6daaeed98030f57674e51158b86577fc070e13e9b2",
+      "money": [],
+      "secret": "584e413547518e490cd82521a2b8a68f",
+      "hash": "c735072449f57c2ef777087f77fbd636059299508314f0ac879047deafb07ddc"
+    },
+    {
+      "sentence": "Real call: on Main Network, call get_user_emissions with user CDFNR7BJSWWBZNLGFYRVAHW5JMXIKD36GMFHZRWKGZIYHXU2ZA33MEUV, reserve_token_index 27. Money out: none. Signer Esi Mensah, question 53, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 500778010aaaf9f419d4511f68dc8f8b",
+      "label": "Real call",
+      "signer": "Esi Mensah",
+      "question": 53,
+      "contract": "Main Network",
+      "function": "get_user_emissions",
+      "names": [
+        "user",
+        "reserve_token_index"
+      ],
+      "args": "0000001000000001000000020000001200000001cad8fc2995ac1cb5662e23501edd4b2e850f7e330a7cc6ca365183de9ac837b6000000030000001b",
+      "money": [],
+      "secret": "cb34d9c3c60b5bc231eb88e8fc269f40",
+      "hash": "a150f8e20f9123deb22338fb88a56610ad169878f0f93d29f9a818e0c97c3a67"
+    },
+    {
+      "sentence": "Real call: on Main Network, call new_auction with auction_type 1,000, user CBV3XQ4RINCQJNJHQE4GH6JSQVBDNMGYFG2YDPTBZKFLOIX4MPA5HBSQ, bid [GCVZGXQP7FBNY3IG5JGQXAKCRWW2FT22KP5FWYRIFROB3ZUEPX3XMKZT], lot [GBCFQB2FQUTI3RPWDOJ2GC57ZY35LALY2K2IK4EIMTKLPDKWN6HUAU7M, GA3Z4DGNUNT5YUOKOAIL4JKNFHJTL7E6COBO3WROIROAYIT6LERXNQBO], percent 670,224. Money out: none. Signer Ama, question 54, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 4e485c39c05cc627b366b9380ef2ce1d",
+      "label": "Real call",
+      "signer": "Ama",
+      "question": 54,
+      "contract": "Main Network",
+      "function": "new_auction",
+      "names": [
+        "auction_type",
+        "user",
+        "bid",
+        "lot",
+        "percent"
+      ],
+      "args": "00000010000000010000000500000003000003e800000012000000016bbbc391434504b527813863f932854236b0d829b581be61ca8ab722fc63c1d3000000100000000100000001000000120000000000000000ab935e0ff942dc6d06ea4d0b81428dada2cf5a53fa5b62282c5c1de6847df7760000001000000001000000020000001200000000000000004458074585268dc5f61b93a30bbfce37d58178d2b485708864d4b78d566f8f40000000120000000000000000379e0ccda367dc51ca7010be254d29d335fc9e1382edda2e445c0c227e59237600000003000a3a10",
+      "money": [],
+      "secret": "056e4929eb132bb79a02976d3781eac3",
+      "hash": "b91899497178b887805991798fbcc76a55a51bbe32d7dc84dce69ca7082fbf3c"
+    },
+    {
+      "sentence": "Real call: on Main Network, call get_prices with feed_ids [\" \", text in hex 7361792022686922], payload hex 67ca. Money out: none. Signer Kofi, question 55, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 9637bc25194e21e139239982bb417a1c",
+      "label": "Real call",
+      "signer": "Kofi",
+      "question": 55,
+      "contract": "Main Network",
+      "function": "get_prices",
+      "names": [
+        "feed_ids",
+        "payload"
+      ],
+      "args": "0000001000000001000000020000001000000001000000020000000e00000001200000000000000e0000000873617920226869220000000d0000000267ca0000",
+      "money": [],
+      "secret": "696f0dc42205768c74d98982f9e639c5",
+      "hash": "bdfd8b3dc21f323493ebf363f8b13a1c7086af4459db065501c2258cbc0e0d3a"
+    },
+    {
+      "sentence": "Real call: on Main Network, call write_prices with updater CBMMAWV5VSZ2HAETWTMM5Z4COCUSXFYPPFBTRR7AARAF2WTJ2SJXMFJS, feed_ids [], payload hex 13ad5b8577e09bb8. Money out: none. Signer Esi Mensah, question 56, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 898e299e73c0304ae11f977e25358434",
+      "label": "Real call",
+      "signer": "Esi Mensah",
+      "question": 56,
+      "contract": "Main Network",
+      "function": "write_prices",
+      "names": [
+        "updater",
+        "feed_ids",
+        "payload"
+      ],
+      "args": "000000100000000100000003000000120000000158c05abdacb3a38093b4d8cee78270a92b970f794338c7e004405d5a69d493760000001000000001000000000000000d0000000813ad5b8577e09bb8",
+      "money": [],
+      "secret": "98c9a4c4774eb2753e0133300e4ac119",
+      "hash": "d80989df0600ac9b42abd963ece28953e5830826258eb56c4d8cfeff437abf68"
+    },
+    {
+      "sentence": "Real call: on Main Network, call read_timestamp with feed_id text in hex 610a62. Money out: none. Signer Ama, question 57, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 4fe7147b00995f76c08a5acdcd3f2802",
+      "label": "Real call",
+      "signer": "Ama",
+      "question": 57,
+      "contract": "Main Network",
+      "function": "read_timestamp",
+      "names": [
+        "feed_id"
+      ],
+      "args": "0000001000000001000000010000000e00000003610a6200",
+      "money": [],
+      "secret": "1bdb9683f91cce1bfb3392b0cb8f2da0",
+      "hash": "0020ef6cbe34bbf74553ccca2e5bbe5846cc29802c95ff6766b62dac7f1ca3d1"
+    },
+    {
+      "sentence": "Real call: on Main Network, call read_price_history with feed_id \"v1.2.0\", limit 6,434. Money out: none. Signer Kofi, question 58, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code 1da2855c04ac3c95dace30097c73d574",
+      "label": "Real call",
+      "signer": "Kofi",
+      "question": 58,
+      "contract": "Main Network",
+      "function": "read_price_history",
+      "names": [
+        "feed_id",
+        "limit"
+      ],
+      "args": "0000001000000001000000020000000e0000000676312e322e3000000000000300001922",
+      "money": [],
+      "secret": "e781f105a3f0481b399e62c9df6f6968",
+      "hash": "da02c854853db0dfcac7a48c4dfb65c43cf01cdefd4732d540705d63b5514481"
+    },
+    {
+      "sentence": "Real call: on Main Network, call mint with to GCHT4NLFU5DTJ7X32VCOQOEIGQPZVLMP4XF26SXJ3W7LFW6FSU77QICL, uri \" \". Money out: none. Signer Esi Mensah, question 59, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code d33f6875b94a9ca706afe04f165652c4",
+      "label": "Real call",
+      "signer": "Esi Mensah",
+      "question": 59,
+      "contract": "Main Network",
+      "function": "mint",
+      "names": [
+        "to",
+        "uri"
+      ],
+      "args": "0000001000000001000000020000001200000000000000008f3e3565a74734fefbd544e83888341f9aad8fe5cbaf4ae9ddbeb2dbc5953ff80000000e0000000120000000",
+      "money": [],
+      "secret": "b1c9ee2ecc2c5e94ce4d995c1893d3c3",
+      "hash": "6afcc1454b3679dc0f37d79a199aeb8a96a4b1b4619bd465a4565111aec86a18"
+    },
+    {
+      "sentence": "Real call: on Main Network, call approve with approver CBNDP3MSMYTT6NG2PFLLSVYBNNPDRF23TAGCRSTVNIJSR74IXGHNEQ5O, approved CCTODSXGLJR332ZKKKCF2NNAWA7LXDA2IGNBLAN4T5K26F3UIEW76F4D, token_id 30,284, live_until_ledger 743,963. Money out: none. Signer Ama, question 60, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, code a7d60008fa81f374d1934d90b1b10a10",
+      "label": "Real call",
+      "signer": "Ama",
+      "question": 60,
+      "contract": "Main Network",
+      "function": "approve",
+      "names": [
+        "approver",
+        "approved",
+        "token_id",
+        "live_until_ledger"
+      ],
+      "args": "00000010000000010000000400000012000000015a37ed9266273f34da7956b957016b5e38975b980c28ca756a1328ff88b98ed20000001200000001a6e1cae65a63bdeb2a52845d35a0b03ebb8c1a419a1581bc9f55af1774412dff000000030000764c00000003000b5a1b",
+      "money": [],
+      "secret": "be0fa13bbf1c3cb555c3d7f03cb3a4e4",
+      "hash": "04aa96a3720ccbf2c793e16d98d70a23cb5621dc590d443f9792864e1a9b1b34"
+    }
+  ],
+  "refused": [
+    {
+      "why": "lists nested too deep",
+      "names": [
+        "value"
+      ],
+      "args": "0000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000001000000001000000010000000300000001"
+    },
+    {
+      "why": "too long to say",
+      "names": [
+        "value"
+      ],
+      "args": "0000001000000001000000010000001000000001000001f40000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001"
+    },
+    {
+      "why": "more bytes than a call can have",
+      "names": [
+        "value"
+      ],
+      "args": "0000001000000001000000010000000d000008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "why": "a name for a value that isn't there",
+      "names": [
+        "a",
+        "b"
+      ],
+      "args": "0000001000000001000000010000000300000001"
+    },
+    {
+      "why": "a value without a name",
+      "names": [],
+      "args": "0000001000000001000000010000000300000001"
+    },
+    {
+      "why": "something after the end",
+      "names": [
+        "value"
+      ],
+      "args": "000000100000000100000001000000030000000100000000"
+    },
+    {
+      "why": "cut short",
+      "names": [
+        "value"
+      ],
+      "args": "0000001000000001000000010000000500000000"
+    },
+    {
+      "why": "filled up with something else than zeros",
+      "names": [
+        "value"
+      ],
+      "args": "0000001000000001000000010000000e0000000361626301"
+    },
+    {
+      "why": "neither yes nor no",
+      "names": [
+        "value"
+      ],
+      "args": "0000001000000001000000010000000000000002"
+    },
+    {
+      "why": "a symbol with a space",
+      "names": [
+        "value"
+      ],
+      "args": "0000001000000001000000010000001100000001000000010000000f00000004612063640000000300000001"
+    },
+    {
+      "why": "an error",
+      "names": [
+        "value"
+      ],
+      "args": "000000100000000100000001000000020000000000000005"
+    },
+    {
+      "why": "a kind of value only the network uses",
+      "names": [
+        "value"
+      ],
+      "args": "00000010000000010000000100000014"
+    },
+    {
+      "why": "nothing at all",
+      "names": [],
+      "args": ""
+    }
+  ],
+  "quantum": {
+    "publicKey": "119e76396e0f3acbc56b71af08c4bbb1e34548c735526a354e683741e0eccfb82a8f81bf7df9853910683f0fdf37bbe901b060482e1252bd7bbf50df85185dc4125675325c1e5b970f5944aa4f7c2f65a877e4cc5c9c3a08e058938e08939efefe827003a1dda5e43d0f43301ee2a55071ee24c87ff4c2d7f02d35a7a3f6b9c8566053f0635ddffe89650b9e578e4fba2cb1ecc193049612d7f2dd64ca9fd5eaa15229d140164b4a2105377fede7939691a4c71a7812078b6ddba322667fe9635f9e908c188d0cff98e9eb1d8563feaaca33fb84bb7af4c9b5276c4ff66b50e9454f87bdeb92d378d6e7cb49220158b7646b0a5a7d7d97b9dd2e0191df596f5eaee97d333c6449c7f4b4fed1781ea197c9be9cee6fcb295348b924fb0084a2423453bc1b8a8a548797e911e54da8c8916df5c7e247c0860be2a3e1c4b158ced5091ff00dbd5aab6c34e8a153fae616565423b999b5fabd6168f635735bf91de72e88e3013ba18e58847789af894e7912117828e9b43c3c3f0d078fe68950c2927766c87923f572b4de1b31ee65cb24559492d296e78376b57afe206f649e5535456c9a10ec0c014edfa6cdc5f338d64f990044a5d6847c056d929b00ce87bb49a6628692bb49b1cfffd8e1341d9ebc145c85556c9f822411e50266994dfb55443dc344bc1a901f63da18d6d49035dbcf0013f10cadcce3da93f95c62839e4ddf3a3d02f963c0c5bcc722cdbedbc0aa06ddf3fed64f04548d2159f228e156caaf38b801027564212511b3ae58796e077eeaaa16fd85d3a56ab5df4622f687b3b3a0294675f0fdc563f1f62445558c96185d9b11b763755adad65edc63a636166608aca00b499ef8f0d73b27d0a04fc71dc00847476e5254d32f7f259703507fefaaaab211d0a96b03295c1b28100cbb45d8b8fd0bc6df387f18d009ee303693d10675558b9b0da2c9a2f35ca6a5f2b3ae1a4f836196ea72e4614863131b35be1339373115851eaffeb764dadfafe5631f47d98818b8cc77a79c5a60f8b3dc0242c68ff439cbacce52d62a76d408003fbb0c521a64e63a83aa385c8df909782bb0c2a81e6c77efebd7a67b264c6841733e4f6d45315029e606360c257f7daed3af53bcd75ead0a73bb4724ce1adacc27aef6e619d6527a38fccc7e5c22e71d11b13593395bfc8515bdef899606e09d0e463390bcf5c62668d41286cd3d6564fafbf71223e91308cb84e8541ea53de548ae38f92b3e2a4819f3258342d550d0bee31d898e9e34c24ee9e86ffb451bb90239abd44fb3fa2bdf40a49b506661244e9a8b1fb4568a8d932685eb18873b3aa4c5582d3b15e5aecfe74e65f5d8402645f03891d2d75b839f65971bab6bc9a2dc133ebb3710e2b6fa9660e9a74c1242b73736bd62c1cda04a6df3d777d093adb5f21ba4bc482bc202c7f3364bcf62996267cee9d84cdae251277eaf2efb53af30e3e0be725ace6cd04f5331de917bda60443803137c72fdb395857c0bb7ca0a80604a71d42e6614c75d1b36544dacdea00818f18927ed883630b006a4bac538ec334b2844e44a5b96ba704bd4a3b9b91d815097a91b64f96531f33b9dc57990f620e085da14fbd5d6c5f49adf268728cfd744b50ae07097a75d4e643a6cbfd9501ac4d7ed53a0529274a1d47d6b2d3a197866a734ec9ed0c5a2d76c8abbf021d66d740d3251494bb4aa81ee1904e99fea051fa13a38a4d285c946b61dbb031c2c9b62876e5be5d98a6a62e3778fbdca2d4c46b76d9bb5006bf389c5a1ce0026faa958f2bbc3d9e0ce4118efc8e403ebefd38a2c90174b250b4fdc0fe4290dafa3958857fa0629e82e70774c71c858d1592c28098dd8ab12391782066c96dfc5e081e26b10985c5f44031bc6f126517c338fb5d4df9cf7cee0e2e1fad01775be988a8c140bc4faf4741a11bb13662588829ae6392234c679e84b5718179d6d55ad1378ad7ffde9846a799f0da72e6000f7c5d51d6a94b300f7016f364d4c62cde0d5a06d344f9470cb215be3e7341a15a598d52363d926690a8be5994127e599b9cc80e0061f834056b06faf896172288fb38ea1df2506109d7d4081d117e39816c8735867bd344f787d1566d98e978ff53f22615f7dd6210f70ef178aa35f1f9fcddfd62bfd03ebfb6f56daa6105524c78ef3258601a3e41e8a98d7409254c1475de1e98b6a616577bd457fef5388d37871cc42ab958e35c33914f5d58e81587eab5c9442d886b141e2db0bc8fb37ac60784fa19c762f99ca2f7e8dab68765283b5a372e75459efa554f5a4d249e9d2525e5f8e4ad45f84453ded25b30a3622a3c09c36ccd422e256ddecc25c0d24aa5f355efcc45fc59ffc337373e6c97fb077a9104c53dd894a06be37dff06e9fbefe9c64e476bc04fb626b33129a7d6c01962b8190675e10e124aeb735927f1e154304611501c0275869133b54688a70d496ee8c2417f5d6b5b7adf3f35685b013bbd4ddcb2ed0af3ffae89ea3969f65337e8f7264d6b48607a0c390589c9aa620676622a22b732aa0aa3fe3fd190aeb0eb0e0b60d53525f316b28d1630e98ef6c7e4fb34a8b286974ab16b4f9049433281599a2cb22900345eab8ee8651e005ae0bb891a1cf938f6d7dcb342e0ef6e01d4ae9da263d448740107fe22d743e635ce23a592eecd9d71b39aa560319c60a19e80e04328796efc1362a71ff5d4d0ca65dd9afd98f18efed1d10c6db0621f99a5483dd80a253db859a46cc27f59089369786",
+    "fingerprint": "a03b7aa21eda845c7c60b8d0749a7b17290adb43595dcadb457d580b9f06bd53",
+    "signature": "08addabaff5902c85c275bef52a90ca298a8322d8babb3f3f2bdf4582980152d6f4ae66caf1ae5e5bf0d46372fbfff099b5bb34fae2add3b91665d4f0d038ffd8a9adb5cf3019f3559a216c863ced9635578087f086b15fd06999a128593a7734020c99a0148d8663153ed6a6cae76f68bb6520dda97b710ec62b5447a1e9f77bebb1386f9f563033906a6ac8db54ecaaec21e31f3be582e047ddfa1fafd4487bf7884c380b31913233a877d9d55425ea0e775593f0c8ddc834eed1d358f2027e59a8117b84f8e137fa7220e016def164cd85d93841e9e48890327f7d3e45e108735d28f2b90ef60cc59ba598ddff52c43bc6b4a08d22a03f49ddc22e1fe80de35a32758b23babf8074463255cc782ee12a08eec8b7717bca99cc9769b65a0239d5885daac82a6bbb333e85258a7adc78ff41afd26b1f8e98ac41a97b89eab6257e3022156108b805b4a5d22dae7d7f4a1239e6e598987d82dbaa8106875d137dad83cc3f699c19c0d127875fc8799284ec85bcd769e06f2da5cf1db51eac78537f004495df9d639cc016721788067aac44b15b9efe3ec84a6702cbd9ea7a00ed9689306b5a8f1a7f96950dad0cc28806b035819015747e508c306d42fc5918def12df42c3c6f6774409c24413455ec9b8404db78cd6a0b7e9f77c16f7237ffdd236ec760951db8cb9088f8213012be86d57b860b0fa542f31c985d2e744e4af27863c619306045b9aa79d896396c5fee74b708ab930cd838e5ea11f5b360fc49244451825c4218cac1b2db14b746ce7b34b7a7464c44b3d1b2bdc34883b9da06d33bb9fe69fad1c885ac17f58ce49f5e80fad10167c9a9a4485fe12ae2b3c2176b714d7b6a140be3bad6825cb7ded7c2bda0dbbd0f89987229ec550d86f97995711f8b8c829c3d7f1a24ca1b37f8e9e1ef4d06364f258975d3d3d7416c12ab23cd671ab2af205446ba74ac48789a0e3bc4ea47b3b4b0859d08c4caab0f75466879de5b496b4197c81b23d8bda2b754ab82d2f4372de7e650b69793b035544b4e61f6e0e64df3316ef12cc3c966a36864482958d757d0453fd007b8c8b57f23f338cee9649434bae0db706942bd337107aac0193f06d6104262f2d2b4ca1c098c8601647ff04f4cb9e32d96c5851dd0f5ab9226e36f52dda8e08d00630b82e7cb38ceca4014c5186495868cf03f128f594e8c7b335f99dfade5635a7552977dbb47d254ec215d3def8bf62df73dfe7431cc7d2f4523ac5db13edf34e2fbbd92b8654e5ae562f81acb82f9a9030983dc1b9997f797e3ff356b83db0323d767a0febf30b2a025e3ecea31de53630f82cd5ec8a368708593d0015d30490c0bd947f815179f9df8c29074dd4f26a1462f4abe9c19bec52616f16d6d5537332ba08615c6bd4400a1e8222d1db6ec232963d83f516a539a74522e3627187ccaeae535b7db82742cc9ae59caf3b2ef487f9fca9073af9da3f60ac61006a1d3da5977def8c2adf5a3ad5100b9b60bf548700c796e367da9b443968693de34afdcc6a12f9eb2a979ae71e18d9f893ffdf1e5c0d6d1ada203ab5e0a5aca35ba44952b4cbff16d542ea90a6864d9f319996b14e1e43b383c791c8276ec7a9b13f54240b6600d4553cb54aae39522f340bdedb38fcfedce33fe3ae1dc2e776a0fc395ea7c96e6dbd7759147332fd48ecca3fab34f057e02545d214ca2182c5b7072e0a255784b06224e6fe1fa4744434cabc1aa6ecc3a26f91eca062e0232a127e4f8512729cb7bfbae185c258070da8f31bb32d48008a16fe7180269cf19b1784864c7df04d7ffe908a4b9c839c15739ca2fb6e864afa01afd9ad048ab322c5416e0435fc5a3bb5a9689dc1ca14356113562975dc1efb301a8d1f0a39121f2e54cefb7783b84590fde959b8ea2cf76261bf6e0f65f8aebf4a7170f591120874676593ce2e2e1c5a31326b2b68ca022e33d07f42fea38e2cf21aeee316cf3b50d912de4bbe37e8fc29ca18616e1b1f2a1230e930c298bfd8757d9bccae26fa466082bc90ce24c65c9a81bc0377926d336d6053272f7caf01d1535b6ee810fa89a775d28ff1698f5163adb4c09b3b4d3470568324fa50091b8fac9e0440b3697297fc950c5d01c79c8a835c3cbcd507bec4c9c3c95cdc7390661e93ad02607c9d5c386d530d9d36575ace4f0a9cc58c801473d0b3148b97fee7c255b73f1a8fb9c97c8f4e496d685c4121ce153962c4bf55f6f675d35c1c4d85446512fd1859be04cd2357c67b6ba9ada183c99103c19d92676455781ca813e427ea11f7f3e63cebc4d52281cde2764ff74d89b505daa8995349dfb85dbd7e596106b0479d5fffa7460c837e91d1a3f6b14540b71ffb5fe8ab9209915b3febd47d93a3f6b6e1956473cc00e975d5cd8a6812120b4a54935bf1501164d141882856ad8bb6c02a7a177e97a422259af63699c6ff0bafec56fa44c0c53b5e7499a341ba149f40789561902a338a5e9f21abb7eec82587c0323d8163be215f78aa289e57ea28d3b86f2cd304677223dc6f69de756222c89db044861d9d49a688dd940e162fde0576920d8527ed7f5dc2265f8c0377fbc56da8453c67319481ef4324d9ed6d36e5f456b20d067be8d538013dff84253dcefb70b601ae8dfe1a3f5844d1bd76b6b65aa100cebfab7339d63d369bacdeccce1c2519a3f830873004f0afaae4f8c5c277e53013bd76474618a34ff9da2b58b1e2626c703a37c6318101458526ebe03f0a39c7b33208498a25465d8b5a412aa90f382f30eefcd8322b94ed791fbcbe50c4f2a72ebc754593069e30f9c19df0d08f29e3188c3cf5b443fcf6ed349ea6dd17ccdc4273e03621f3701cccddece69107ecf9fec29809137aae27e61e8bee26ca5f0c6d9b0154216e31de3290c97c90f07d559fa55661b82a2e688ddab21392bac587339c437ada9c12f5ebc233842b483bcbb792ed3070920286cec65aa650e3c21dd1a8644326658703a9d44ce004efba7dbd6ab1924dd256d04dea9debb87168c0300efc4caba24440061586fd1826db15ab5e358079a9267dc8c25912c67e0fcc2932497b534db6a4ea133a74d40221e42a292578526ebb5c79b90ce49459c505eecc518e628d781a72e6aa9e8ab982f1db77a0857df27ca2a51c89664c20475193d4cee08e409cf488061dc84390d7ad73d104aa7a5244f5a8e2ecaeed2f3b6a9dfc0fbde49c6e2811f323979638527a727c58545063a780ef768f09398c7477086fae100a9acda1197e6eb6db50b6c6fe03c964f3b019b7a30e0e16caf4b3b484d3961b8e347132cd2376258efbdefd1464b29d26eaf95477d19a87c7c5bc6bce0ecc239d4cf26138cd2ad948cf411bef1ff55ad526251dd9b1cfe1d29b0154ab467cde4efda31ff2b13b2057b9d708129d162290536b6ad6faae6db94e914dcd09bc7fb6d78bded85639f724d08caa87ab800cc28100e946b120ad5a6820d9ea3eeec1e6cbcf6d44a74af2a1814bbe9a4755c60329355e733cc2ab3c45bf778d1c0b4ec027d508044383cdf4ca81d925976e4dca4c77ba5d31d3486be19945002dc464fdace6debe736354473a6708e5037a71dc018d5ddc6f40c229751dc32f80cb517b4f8ef4c414a56bfcd9bebe0feb85457e90a32a23e1cdc95a9938b73cdab4d23aceb4ed3f262f59c1e5997852cd4e8bef45156a2aba53b73226d23713ffcfd8808403169a9a3d5fa28231461fa3cd77d798004b4f3a5209c05bc0c645a9d401fc0e6e9dac1e111f2a6812fa8cb57e24f79fa46111937da87d8e6017da9132e0de52968f029661eb807eb5999198e9f8029ea51904099791361695e67a6ff75b97be39c6cdcb3e337760e5ad3e44b0d6545ca3e8fe6c058ccc25a074ba3e67af37ef6d734612d6a38a3c73fd499f1e44477abfaee865994d2fd55b849efff9a26e52a15f315b6754a189c3d9a5377aae7d6142b96cce6b44b91d81da9866d8bd97e8e33a02dfb8574f7505f14405566292be0eb1ceb2f9283de05df1233fe2fa937e88c69575408ee3e1b176b63f0983f78a485561b4e371b0b6e1ac76d2e47551546af1bca7ee40f668b54a108b354aaabc02634472f5c34dfbc739626b0c115cea9671a6aca88fe2daa32dd6687bca99b2d483a05b8e93ccaf486295c8502abe515255e703ed15573778c181929dad40f3e8c7824a4af163a86ca7b857680cd7588826ec0bb26939981cf1f4dd14671101bd6eaa8b7a73a54192d217e81c824d245a4ccdad9f50ce4ec4cc2c9bca9fc179e0698378c3e89020efceeab92f36ae087f7c0f5db749a193aaa39e5daae7a768e82540a91e2e8eeaa6955815011764c7ae6426437e60f81c804365a94645a1f942cfe751779dd52d02963940a24370e7bc261c6f41769152a105640f75c9a9555d73fbeacdfc7d0f52d8dc3732698ea9c83a0dec03b2bd4559efe1eec6d4e387565c3f766968be75c5b9b8a4d8022747bd5055a1ab935094b271ebde874afd592d34f7d3705e7f7a2da990e2c73b6d4b4cfac2de756ab65d5fc0ffd2fe1ccfcb42d55c2a0ff7ac5cf3f4da6aa17abc10b2ef1d9533a1065962fcc75c9f080c022e4595b1c1cae9fe3238728cf4040549aaccd50103354296effa00054594b4bcbdbf3f465a7acae7ee00000000000000000000000000090e141b232a"
+  }
+}

@@ -1,29 +1,74 @@
-//! Shared setup: a vault with three signers, a payee, and money in it.
+//! Shared setup: a vault with three signers, a payee, a contract to call, and money in it.
 use ed25519_dalek::{Signer as _, SigningKey};
+use ml_dsa::{MlDsa65, Seed};
 use soroban_sdk::testutils::{Address as _, EnvTestConfig, Ledger};
 use soroban_sdk::token::{StellarAssetClient, TokenClient};
 use soroban_sdk::{vec, Address, Bytes, BytesN, Env, String, Vec};
 
+use self::pool::{Pool, PoolClient};
 use crate::sentence::{self, Context};
-use crate::{Action, Answer, NewAsset, Payee, Payment, Rules, Signer, Vault, VaultClient};
+use crate::{
+    Action, Answer, Contract, Key, NewAsset, Payee, Payment, Rules, Signature, Signer, Vault,
+    VaultClient,
+};
 
 mod asking;
+mod calls;
+mod hostile;
 mod opening;
+mod pool;
+mod quantum;
 mod random;
 mod sealing;
 mod sentences;
 mod setup;
 mod tally;
+mod waiting;
 
 const START: u64 = 1_800_000_000;
-const WAIT: u64 = 86_400;
+const DAY: u64 = 86_400;
+/// Not the same as any other length of time in the vault, so a test can tell them apart.
+const WAIT: u64 = 3 * DAY;
 const USDC: i128 = 10_000_000;
 const FUNDS: i128 = 100_000 * USDC;
 
 struct Person {
     name: &'static str,
     wallet: Address,
-    key: SigningKey,
+    key: PrivateKey,
+}
+
+enum PrivateKey {
+    Ed25519(std::boxed::Box<SigningKey>),
+    MlDsa65(std::boxed::Box<ml_dsa::SigningKey<MlDsa65>>),
+}
+
+impl PrivateKey {
+    /// The key as the vault keeps it.
+    fn public(&self, env: &Env) -> Key {
+        match self {
+            PrivateKey::Ed25519(key) => {
+                Key::Ed25519(BytesN::from_array(env, &key.verifying_key().to_bytes()))
+            }
+            PrivateKey::MlDsa65(key) => {
+                Key::MlDsa65(env.crypto().sha256(&quantum::shown(env, key).into()).into())
+            }
+        }
+    }
+
+    fn sign(&self, env: &Env, hash: &BytesN<32>) -> Signature {
+        match self {
+            PrivateKey::Ed25519(key) => {
+                let signature = key.sign(&hash.to_array());
+                Signature::Ed25519(BytesN::from_array(env, &signature.to_bytes()))
+            }
+            PrivateKey::MlDsa65(key) => {
+                let signature = ml_dsa::Signer::sign(&**key, &hash.to_array()).encode();
+                let signature = BytesN::from_array(env, signature.as_slice().try_into().unwrap());
+                Signature::MlDsa65(quantum::shown(env, key), signature)
+            }
+        }
+    }
 }
 
 struct World {
@@ -32,6 +77,7 @@ struct World {
     people: std::vec::Vec<Person>,
     token: TokenClient<'static>,
     acme: Address,
+    pool: PoolClient<'static>,
 }
 
 fn quiet_env() -> Env {
@@ -48,7 +94,17 @@ fn person(env: &Env, name: &'static str, seed: u8) -> Person {
     Person {
         name,
         wallet: Address::generate(env),
-        key: SigningKey::from_bytes(&[seed; 32]),
+        key: PrivateKey::Ed25519(std::boxed::Box::new(SigningKey::from_bytes(&[seed; 32]))),
+    }
+}
+
+/// Someone whose sentences are signed with a quantum-safe key.
+fn quantum_person(env: &Env, name: &'static str, seed: u8) -> Person {
+    let key = ml_dsa::SigningKey::from_seed(&Seed::from([seed; 32]));
+    Person {
+        name,
+        wallet: Address::generate(env),
+        key: PrivateKey::MlDsa65(std::boxed::Box::new(key)),
     }
 }
 
@@ -58,7 +114,7 @@ fn signers(env: &Env, people: &[Person]) -> Vec<Signer> {
         signers.push_back(Signer {
             name: String::from_str(env, person.name),
             wallet: person.wallet.clone(),
-            key: BytesN::from_array(env, &person.key.verifying_key().to_bytes()),
+            key: person.key.public(env),
         });
     }
     signers
@@ -72,16 +128,22 @@ impl World {
 
     fn with(names: &[&'static str], needed: u32) -> Self {
         let env = quiet_env();
-        let issuer = Address::generate(&env);
-        let token = env.register_stellar_asset_contract_v2(issuer).address();
-        let people: std::vec::Vec<Person> = (1..)
+        let people = (1..)
             .zip(names)
             .map(|(seed, name)| person(&env, name, seed))
             .collect();
+        Self::of(env, people, needed)
+    }
+
+    fn of(env: Env, people: std::vec::Vec<Person>, needed: u32) -> Self {
+        let issuer = Address::generate(&env);
+        let token = env.register_stellar_asset_contract_v2(issuer).address();
+        let pool = PoolClient::new(&env, &env.register(Pool, (&token,)));
         let acme = Address::generate(&env);
         let vault = env.register(
             Vault,
             (
+                String::from_str(&env, "Studio money"),
                 signers(&env, &people),
                 Rules { needed, wait: WAIT },
                 vec![
@@ -102,14 +164,28 @@ impl World {
                         wallet: Address::generate(&env),
                     },
                 ],
+                vec![
+                    &env,
+                    Contract {
+                        name: String::from_str(&env, "Pool"),
+                        address: pool.address.clone(),
+                    },
+                    // The vault runs this token as well as holding it, as a team that issues one does.
+                    Contract {
+                        name: String::from_str(&env, "USDC Token"),
+                        address: token.clone(),
+                    },
+                ],
             ),
         );
         StellarAssetClient::new(&env, &token).mint(&vault, &FUNDS);
+        pool.appoint(&vault);
         World {
             vault: VaultClient::new(&env, &vault),
             token: TokenClient::new(&env, &token),
             people,
             acme,
+            pool,
             env,
         }
     }
@@ -136,6 +212,12 @@ impl World {
         self.env.ledger().set_timestamp(opens_at);
     }
 
+    /// The first moment a question may be settled with a sealed answer left out, or given up on.
+    fn time_for_some(&self, question: u32) {
+        let opens_at = self.vault.question(&question).opens_at;
+        self.env.ledger().set_timestamp(opens_at + 600);
+    }
+
     fn pay(&self, payee: &str, amount: i128) -> Action {
         Action::Pay(Payment {
             payee: self.text(payee),
@@ -159,13 +241,13 @@ impl World {
             signer: &self.text(self.people[who].name),
             question,
             vault: &self.vault.address,
+            assets: &self.vault.settings().assets,
         };
-        sentence::hash(&self.env, &context, &answer.action, 7, &answer.secret)
+        sentence::hash(&self.env, &context, &answer.action, &answer.secret).unwrap()
     }
 
-    fn sign(&self, who: usize, hash: &BytesN<32>) -> BytesN<64> {
-        let signature = self.people[who].key.sign(&hash.to_array());
-        BytesN::from_array(&self.env, &signature.to_bytes())
+    fn sign(&self, who: usize, hash: &BytesN<32>) -> Signature {
+        self.people[who].key.sign(&self.env, hash)
     }
 
     fn locked(&self) -> Bytes {

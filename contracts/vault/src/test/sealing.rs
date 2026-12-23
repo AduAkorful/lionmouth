@@ -1,7 +1,9 @@
-use soroban_sdk::testutils::{Address as _, Events as _, Ledger};
-use soroban_sdk::{Address, Bytes, Event};
+use soroban_sdk::testutils::{
+    Address as _, AuthorizedFunction, AuthorizedInvocation, Events as _, Ledger,
+};
+use soroban_sdk::{Address, Bytes, BytesN, Event, IntoVal, Symbol};
 
-use super::{World, USDC, WAIT};
+use super::{World, DAY, USDC, WAIT};
 use crate::{events, Error, Status};
 
 #[test]
@@ -40,12 +42,60 @@ fn sealing_announces_the_hash_only() {
 }
 
 #[test]
-fn anyone_can_hand_in_a_signed_answer() {
+fn sealing_needs_the_signers_own_authorisation() {
     let world = World::new();
     let id = world.ask();
+    let answer = world.seal(id, 0, &world.pay("Acme", 5_000 * USDC));
+    let auths = world.env.auths();
+    let hash = world.hash(id, 0, &answer);
+    let expected = AuthorizedInvocation {
+        function: AuthorizedFunction::Contract((
+            world.vault.address.clone(),
+            Symbol::new(&world.env, "seal"),
+            (
+                id,
+                &answer.signer,
+                &hash,
+                world.sign(0, &hash),
+                world.locked(),
+            )
+                .into_val(&world.env),
+        )),
+        sub_invocations: std::vec![],
+    };
+    assert_eq!(auths, [(answer.signer, expected)]);
+}
+
+/// A signature says nothing about what its hash was made from. Everything a signer signed before is
+/// public, and each of those signatures is genuine.
+#[test]
+fn nobody_can_use_up_an_answer_with_an_old_signature() {
+    let world = World::new();
+    let action = world.pay("Acme", 5_000 * USDC);
+    let first = world.ask();
+    let old = world.hash(first, 0, &world.seal(first, 0, &action));
+
+    let id = world.ask();
+    let ama = &world.people[0].wallet;
     world.env.set_auths(&[]);
-    world.seal(id, 0, &world.pay("Acme", 5_000 * USDC));
-    assert!(world.vault.sealed(&id, &world.people[0].wallet).is_some());
+    for hash in [
+        old,
+        // A transaction that Ama's wallet signed is no different.
+        BytesN::from_array(&world.env, &[7; 32]),
+        // Nor is this very answer, before Ama hands it in.
+        world.hash(id, 0, &world.answer(0, &action)),
+    ] {
+        let genuine = world.sign(0, &hash);
+        let replayed = world
+            .vault
+            .try_seal(&id, ama, &hash, &genuine, &world.locked());
+        assert!(replayed.is_err());
+    }
+    assert_eq!(world.vault.sealed(&id, ama), None);
+
+    world.env.mock_all_auths();
+    world.seal(id, 0, &action);
+    assert!(world.vault.sealed(&id, ama).is_some());
 }
 
 #[test]
@@ -170,8 +220,8 @@ fn the_locked_copy_has_a_size_limit() {
             .map(|done| done.is_ok())
     };
     assert_eq!(seal(0), Err(Ok(Error::WrongLockedSize)));
-    assert_eq!(seal(2_049), Err(Ok(Error::WrongLockedSize)));
-    assert_eq!(seal(2_048), Ok(true));
+    assert_eq!(seal(8_193), Err(Ok(Error::WrongLockedSize)));
+    assert_eq!(seal(8_192), Ok(true));
 }
 
 #[test]
@@ -180,7 +230,7 @@ fn sealed_answers_outlive_the_time_for_opening_them() {
     let id = world.ask();
     let first_ledger = world.env.ledger().sequence();
     let answer = world.seal(id, 0, &world.pay("Acme", USDC));
-    let last_moment = world.vault.question(&id).opens_at + WAIT + 86_400;
+    let last_moment = world.vault.question(&id).opens_at + WAIT + DAY;
 
     // Even if ledgers closed every two seconds instead of every five.
     let ledgers = u32::try_from((last_moment - world.now()) / 2).unwrap();

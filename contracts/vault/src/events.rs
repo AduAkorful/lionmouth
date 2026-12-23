@@ -1,4 +1,6 @@
-use soroban_sdk::{contractevent, Address, BytesN, String};
+use soroban_sdk::{contractevent, Address, BytesN, Env, String, Symbol};
+
+use crate::types::{Action, Status};
 
 #[contractevent]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -32,6 +34,15 @@ pub struct Paid {
 
 #[contractevent]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Called {
+    #[topic]
+    pub question: u32,
+    pub contract: String,
+    pub function: Symbol,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Waiting {
     #[topic]
     pub question: u32,
@@ -43,4 +54,45 @@ pub struct Waiting {
 pub struct NoMatch {
     #[topic]
     pub question: u32,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Stopped {
+    #[topic]
+    pub question: u32,
+    #[topic]
+    pub signer: Address,
+}
+
+/// Announces how a question now stands. Each change of status has its own event.
+pub fn announce(env: &Env, question: u32, status: &Status) {
+    match status {
+        // Asking announces itself, with the label and the opening time.
+        Status::Asked => {}
+        Status::Done(Action::Pay(payment)) => Paid {
+            question,
+            payee: payment.payee.clone(),
+            asset: payment.asset.clone(),
+            amount: payment.amount,
+        }
+        .publish(env),
+        Status::Done(Action::Call(call)) => Called {
+            question,
+            contract: call.contract.clone(),
+            function: call.function.clone(),
+        }
+        .publish(env),
+        Status::Waiting(_, until) => Waiting {
+            question,
+            until: *until,
+        }
+        .publish(env),
+        Status::NoMatch => NoMatch { question }.publish(env),
+        Status::Stopped(_, signer) | Status::Abandoned(signer) => Stopped {
+            question,
+            signer: signer.clone(),
+        }
+        .publish(env),
+    }
 }

@@ -3,14 +3,20 @@
 //!
 //! ```text
 //! Invoice 1042: pay Acme 5,000 USDC. Signer Ama, question 17, vault CA3W..., secret ace0...
+//! Lower fees: on Pool, call set_fee with bps 200. Money out: none. Signer Ama, question 18,
+//! vault CA3W..., code 91bc...
 //! ```
 //!
 //! INVARIANT: two different answers never read as the same sentence. That is why names and labels
-//! can't contain a colon, comma or full stop, and why each amount can be written in only one way.
+//! can't contain a colon, comma or full stop, and why each amount can be written in only one way. The
+//! values of a call can read the same and still differ in kind, so a call ends in a code instead of
+//! the secret: the start of the SHA-256 of the secret and the exact values.
 
-use soroban_sdk::{Address, Bytes, BytesN, Env, String};
+use soroban_sdk::xdr::ToXdr;
+use soroban_sdk::{Address, Bytes, BytesN, Env, String, Vec};
 
-use crate::types::{Action, Payment};
+use crate::types::{Action, Asset, Call, Payment};
+use crate::{treasury, words};
 
 /// What SEP-53 wallets put in front of a message before hashing and signing it.
 const SEP53_PREFIX: &[u8] = b"Stellar Signed Message:\n";
@@ -20,6 +26,12 @@ const MAX_CODE: usize = 12;
 const ADDRESS: usize = 56;
 /// The longest amount: 39 digits, 12 commas and a point.
 const MAX_AMOUNT: usize = 52;
+/// The most the values of a call can take, in Stellar's own format. It has to fit in a locked answer.
+const MAX_ARGS: usize = 2_048;
+/// The same for the names of a function and its arguments.
+const MAX_HEAD: usize = 1_024;
+/// How much of a SHA-256 goes into the sentence of a call.
+const CODE: usize = 16;
 
 /// Everything in the sentence besides the answer itself.
 pub struct Context<'a> {
@@ -27,45 +39,34 @@ pub struct Context<'a> {
     pub signer: &'a String,
     pub question: u32,
     pub vault: &'a Address,
+    pub assets: &'a Vec<Asset>,
 }
 
-/// The hash a SEP-53 wallet signs for this answer.
+/// The hash a SEP-53 wallet signs for this answer, or nothing if the answer can't be put into words.
 pub fn hash(
     env: &Env,
     context: &Context,
     action: &Action,
-    decimals: u32,
     secret: &BytesN<16>,
-) -> BytesN<32> {
+) -> Option<BytesN<32>> {
     let mut message = Bytes::from_slice(env, SEP53_PREFIX);
-    message.append(&write(env, context, action, decimals, secret));
-    env.crypto().sha256(&message).into()
+    message.append(&write(env, context, action, secret)?);
+    Some(env.crypto().sha256(&message).into())
 }
 
-/// The sentence itself. Its texts must have passed `is_name` and `is_code`, and its amount must be
+/// The sentence itself. Its texts must have passed `is_name` and `is_code`, and its amounts must be
 /// more than zero.
-pub fn write(
-    env: &Env,
-    context: &Context,
-    action: &Action,
-    decimals: u32,
-    secret: &BytesN<16>,
-) -> Bytes {
+pub fn write(env: &Env, context: &Context, action: &Action, secret: &BytesN<16>) -> Option<Bytes> {
     let mut out = Bytes::new(env);
     push_text::<MAX_NAME>(&mut out, context.label);
     match action {
-        Action::Pay(Payment {
-            payee,
-            asset,
-            amount,
-        }) => {
+        Action::Pay(payment) => {
             out.extend_from_slice(b": pay ");
-            push_text::<MAX_NAME>(&mut out, payee);
+            push_text::<MAX_NAME>(&mut out, &payment.payee);
             out.extend_from_slice(b" ");
-            push_number(&mut out, amount.unsigned_abs(), decimals, true);
-            out.extend_from_slice(b" ");
-            push_text::<MAX_CODE>(&mut out, asset);
+            push_money(&mut out, context.assets, payment)?;
         }
+        Action::Call(call) => push_call(env, &mut out, context.assets, call)?,
     }
     out.extend_from_slice(b". Signer ");
     push_text::<MAX_NAME>(&mut out, context.signer);
@@ -73,9 +74,51 @@ pub fn write(
     push_number(&mut out, context.question.into(), 0, false);
     out.extend_from_slice(b", vault ");
     push_text::<ADDRESS>(&mut out, &context.vault.to_string());
-    out.extend_from_slice(b", secret ");
-    push_hex(&mut out, secret);
-    out
+    match action {
+        Action::Pay(_) => {
+            out.extend_from_slice(b", secret ");
+            push_hex(&mut out, &secret.to_array());
+        }
+        Action::Call(call) => {
+            let mut exact: Bytes = secret.clone().into();
+            exact.append(&call.args);
+            out.extend_from_slice(b", code ");
+            push_hex(&mut out, &env.crypto().sha256(&exact).to_array()[..CODE]);
+        }
+    }
+    Some(out)
+}
+
+fn push_call(env: &Env, out: &mut Bytes, assets: &Vec<Asset>, call: &Call) -> Option<()> {
+    let (mut head, mut args) = ([0; MAX_HEAD], [0; MAX_ARGS]);
+    let named = (call.function.clone(), call.names.clone()).to_xdr(env);
+    let described = words::describe(copy(&named, &mut head)?, copy(&call.args, &mut args)?)?;
+    out.extend_from_slice(b": on ");
+    push_text::<MAX_NAME>(out, &call.contract);
+    out.extend_from_slice(b", ");
+    out.extend_from_slice(described.as_slice());
+    out.extend_from_slice(b". Money out: ");
+    if call.money.is_empty() {
+        out.extend_from_slice(b"none");
+    }
+    for (i, payment) in call.money.iter().enumerate() {
+        if i > 0 {
+            out.extend_from_slice(b", ");
+        }
+        push_money(out, assets, &payment)?;
+        out.extend_from_slice(b" to ");
+        push_text::<MAX_NAME>(out, &payment.payee);
+    }
+    Some(())
+}
+
+/// An amount and its asset, such as "5,000 USDC".
+fn push_money(out: &mut Bytes, assets: &Vec<Asset>, payment: &Payment) -> Option<()> {
+    let decimals = treasury::asset(assets, &payment.asset).ok()?.decimals;
+    push_number(out, payment.amount.unsigned_abs(), decimals, true);
+    out.extend_from_slice(b" ");
+    push_text::<MAX_CODE>(out, &payment.asset);
+    Some(())
 }
 
 /// A name or label: up to 32 plain characters, with single spaces and only between words.
@@ -125,6 +168,13 @@ fn read<'a>(text: &String, buffer: &'a mut [u8]) -> Option<&'a [u8]> {
     Some(bytes)
 }
 
+/// The same for bytes.
+fn copy<'a>(bytes: &Bytes, buffer: &'a mut [u8]) -> Option<&'a [u8]> {
+    let copied = buffer.get_mut(..bytes.len() as usize)?;
+    bytes.copy_into_slice(copied);
+    Some(copied)
+}
+
 fn push_text<const MAX: usize>(out: &mut Bytes, text: &String) {
     let mut buffer = [0; MAX];
     if let Some(bytes) = read(text, &mut buffer) {
@@ -132,9 +182,9 @@ fn push_text<const MAX: usize>(out: &mut Bytes, text: &String) {
     }
 }
 
-fn push_hex(out: &mut Bytes, bytes: &BytesN<16>) {
+fn push_hex(out: &mut Bytes, bytes: &[u8]) {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
-    for byte in bytes.to_array() {
+    for byte in bytes {
         out.push_back(DIGITS[usize::from(byte >> 4)]);
         out.push_back(DIGITS[usize::from(byte & 0xf)]);
     }

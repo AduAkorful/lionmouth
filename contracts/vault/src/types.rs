@@ -1,21 +1,40 @@
-use soroban_sdk::{contracttype, Address, Bytes, BytesN, String, Vec};
+use soroban_sdk::{contracttype, Address, Bytes, BytesN, String, Symbol, Vec};
+
+/// What a signer's sentences are checked with. It is given separately from their wallet, because an
+/// account's own key can be switched off, so it can't be assumed from the address.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Key {
+    /// The kind of key Stellar's accounts have.
+    Ed25519(BytesN<32>),
+    /// A quantum-safe key. It is long, so the vault keeps its SHA-256, and the signer shows the key
+    /// itself each time they sign.
+    MlDsa65(BytesN<32>),
+}
+
+/// A signature of the same kind as the signer's key.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Signature {
+    Ed25519(BytesN<64>),
+    /// The key itself, and what it signed.
+    MlDsa65(BytesN<1952>, BytesN<3309>),
+}
 
 /// One of the people who control the vault.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Signer {
     pub name: String,
-    /// Asks questions with this wallet's authorisation.
+    /// Asks questions and stops decisions with this wallet's authorisation.
     pub wallet: Address,
-    /// Checks the sentences they sign. Given separately because an account's own key can be
-    /// switched off, so it can't be assumed from the address.
-    pub key: BytesN<32>,
+    pub key: Key,
 }
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Rules {
-    /// How many answers must match before money moves.
+    /// How many answers must match before the vault does anything.
     pub needed: u32,
     /// How long, in seconds, a decision waits when something about it is unusual.
     pub wait: u64,
@@ -41,9 +60,21 @@ pub struct Asset {
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Settings {
+    /// What the signers call this vault, such as "Studio money".
+    pub name: String,
     pub signers: Vec<Signer>,
     pub rules: Rules,
     pub assets: Vec<Asset>,
+    /// The only contracts the vault can call.
+    pub contracts: Vec<Contract>,
+}
+
+/// A contract the vault can call.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Contract {
+    pub name: String,
+    pub address: Address,
 }
 
 /// Someone the vault can pay.
@@ -63,11 +94,30 @@ pub struct Payment {
     pub amount: i128,
 }
 
+/// A call to a contract on the vault's list.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Call {
+    /// The contract's name in the vault's list.
+    pub contract: String,
+    pub function: Symbol,
+    /// What the contract calls its arguments, for the sentence. The vault can't check them.
+    pub names: Vec<Symbol>,
+    /// The list of arguments in Stellar's own format, so what is signed is exactly what is sent.
+    pub args: Bytes,
+    /// The only money that may leave the vault during the call. Each goes to a contract on the list
+    /// or to a payee in the book.
+    pub money: Vec<Payment>,
+}
+
 /// What a signer wants the vault to do.
+// A type that crosses into Stellar can't put its larger parts elsewhere.
+#[allow(clippy::large_enum_variant)]
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Action {
     Pay(Payment),
+    Call(Call),
 }
 
 /// A signer's answer once it is opened.
@@ -95,11 +145,17 @@ pub struct Seal {
 pub enum Status {
     /// Taking answers, or waiting for them to be opened.
     Asked,
-    /// Enough answers matched, but something was unusual. Holds the time the wait ends.
+    /// Enough answers matched, but something was unusual. Holds the time the wait ends. From then
+    /// on anyone can run it, and until someone does, any signer can still stop it.
     Waiting(Action, u64),
-    Paid(Payment),
+    /// It was paid, or the call was made.
+    Done(Action),
     /// Too few answers matched. Nothing moved.
     NoMatch,
+    /// A signer stopped it while it waited. Holds what was stopped, and who did. Nothing moved.
+    Stopped(Action, Address),
+    /// A signer gave up on it before anything was decided. Holds who did. Nothing moved.
+    Abandoned(Address),
 }
 
 #[contracttype]

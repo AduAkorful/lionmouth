@@ -1,4 +1,4 @@
-import type { ChangeKind } from "@lionmouth/shared";
+import type { ChangeKind, VaultClient } from "@lionmouth/shared";
 import type { rpc } from "@stellar/stellar-sdk";
 
 import type { Network } from "./network.ts";
@@ -11,6 +11,7 @@ export interface Change {
   kind: ChangeKind;
   signer: string | null;
   transaction: string;
+  ledger: number;
   at: number;
 }
 
@@ -36,13 +37,20 @@ const PAGE = 100;
 /** Stellar forgets old ledgers all the time, so the very oldest may be gone when we ask for it. */
 const MARGIN = 100;
 const OUT_OF_RANGE = -32_600;
+/** A server can be a little behind the one we asked last. This many ledgers take over an hour. */
+const FAR_AHEAD = 1_000;
 
-const KINDS: Record<string, ChangeKind> = {
+type VaultEvent = NonNullable<ReturnType<VaultClient["parseEvent"]>>;
+
+/** Every event the vault has, so a new one can't be forgotten here. */
+const KINDS: Record<VaultEvent["name"], ChangeKind> = {
   Asked: "asked",
   Sealed: "sealed",
   Waiting: "waiting",
   Paid: "paid",
+  Called: "called",
   NoMatch: "no-match",
+  Stopped: "stopped",
 };
 
 export class StellarChanges implements Changes {
@@ -78,6 +86,7 @@ export class StellarChanges implements Changes {
     let bookmark = from;
     for (;;) {
       const page = await this.#page(filters, bookmark);
+      if (!page) break;
       for (const event of page.events) {
         const change = this.#read(event);
         if (change) changes.push(change);
@@ -89,14 +98,20 @@ export class StellarChanges implements Changes {
     return { changes, bookmark };
   }
 
+  /** Null if this server hasn't got as far as the bookmark yet, so it has nothing new for us. */
   async #page(filters: rpc.Api.EventFilter[], cursor: string) {
     const { server } = this.#network;
     try {
       return await server.getEvents({ filters, cursor, limit: PAGE });
     } catch (error) {
       if ((error as { code?: number }).code !== OUT_OF_RANGE) throw error;
-      // We were away for longer than Stellar remembers. The vaults themselves are read again anyway.
-      return server.getEvents({ filters, cursor: await this.#oldest(), limit: PAGE });
+      const { oldestLedger, latestLedger } = await server.getHealth();
+      const oldest = oldestLedger + MARGIN;
+      const ledger = ledgerOf(cursor);
+      if (ledger >= oldest && ledger <= latestLedger + FAR_AHEAD) return null;
+      // We were away for longer than Stellar remembers, or the test network has started over. The
+      // vaults themselves are read again anyway.
+      return server.getEvents({ filters, cursor: bookmarkAt(oldest), limit: PAGE });
     }
   }
 
@@ -117,6 +132,7 @@ export class StellarChanges implements Changes {
       kind,
       signer: "signer" in parsed.data ? (parsed.data.signer ?? null) : null,
       transaction: event.txHash,
+      ledger: event.ledger,
       at: Math.floor(Date.parse(event.ledgerClosedAt) / 1000),
     };
   }

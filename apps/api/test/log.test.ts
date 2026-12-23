@@ -21,3 +21,12 @@ it.each([
   expect(print.mock.calls[0]![0].replace(/^\S+ /, "")).toBe(line);
   print.mockRestore();
 });
+
+it("shows only the start of an invite's id, and all of a transaction's hash", () => {
+  const print = vi.spyOn(console, "log").mockImplementation(() => {});
+  log(`GET /api/setups/${"0a1b2c3d".repeat(4)} and ${"0a1b2c3d".repeat(8)}`);
+  expect(print.mock.calls[0]![0]).toContain(
+    `GET /api/setups/0a1b2c3d... and ${"0a1b2c3d".repeat(8)}`,
+  );
+  print.mockRestore();
+});

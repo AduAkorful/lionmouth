@@ -5,7 +5,9 @@ import { DatabaseSync } from "node:sqlite";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { Store } from "../src/vaults/store.ts";
+import { SetupStore } from "../src/setups/setup-store.ts";
+import { openDatabase, together } from "../src/vaults/database.ts";
+import { savedTerms, Store } from "../src/vaults/store.ts";
 import { FakeStellar, VAULT } from "./stellar.ts";
 
 let folder: string;
@@ -16,26 +18,85 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(folder, { recursive: true }));
 
-describe("Store", () => {
+const TERMS = {
+  name: "Studio money",
+  signers: ["Ama", "Kofi", "Esi"].map((name) => ({ name, wallet: null })),
+  needed: 2,
+  wait: 60,
+  assets: ["XLM"],
+  payees: [{ name: "Acme", wallet: VAULT }],
+  contracts: [],
+};
+const SETUP = "0f".repeat(16);
+
+async function aVault() {
+  const stellar = new FakeStellar();
+  return [savedTerms(await stellar.terms()), await stellar.standing(VAULT, [])] as const;
+}
+
+/** Opens the database, does something with it, and closes it again. */
+async function using<T>(work: (store: Store, setups: SetupStore) => T): Promise<Awaited<T>> {
+  const database = openDatabase(path);
+  try {
+    return await work(new Store(database), new SetupStore(database));
+  } finally {
+    database.close();
+  }
+}
+
+describe("the database", () => {
   it("keeps its copy between starts", async () => {
-    const first = new Store(path);
-    first.save(VAULT, await new FakeStellar().vault(), [], 10);
-    first.close();
-    const second = new Store(path);
-    expect(second.readAt(VAULT)).toBe(10);
-    second.close();
+    const [terms, standing] = await aVault();
+    await using((store) => store.save(VAULT, terms, standing, [], 10));
+    expect(await using((store) => store.readAt(VAULT))).toBe(10);
   });
 
-  it("starts over when the tables have changed", async () => {
-    const first = new Store(path);
-    first.save(VAULT, await new FakeStellar().vault(), [], 10);
-    first.close();
+  it("starts its copy over when the tables have changed, but never loses a setup", async () => {
+    const [terms, standing] = await aVault();
+    await using((store, setups) => {
+      store.save(VAULT, terms, standing, [], 10);
+      setups.add(SETUP, TERMS, new Uint8Array(32), 10, 100);
+      setups.takeSeat(SETUP, 1, "G", "00", "ab");
+      setups.addAttempt(SETUP, { vault: "C", until: 40 });
+    });
     const file = new DatabaseSync(path);
-    file.exec("PRAGMA user_version = 999");
+    file.exec("PRAGMA user_version = 99");
     file.close();
-    const second = new Store(path);
-    expect(second.readAt(VAULT)).toBeNull();
-    second.close();
+    await using((store, setups) => {
+      expect(store.readAt(VAULT)).toBeNull();
+      expect(setups.find(SETUP, 20)?.terms).toEqual(TERMS);
+      expect(setups.find(SETUP, 20)?.seats[1]).toMatchObject({
+        name: "Kofi",
+        wallet: "G",
+        quantumSafe: "ab",
+      });
+      expect(setups.attempts(SETUP)).toEqual([{ vault: "C", until: 40 }]);
+    });
+  });
+
+  it("leaves a file from older vaults alone, because its setups exist nowhere else", async () => {
+    await using((_, setups) => setups.add(SETUP, TERMS, new Uint8Array(32), 10, 100));
+    const file = new DatabaseSync(path);
+    file.exec("PRAGMA user_version = 5");
+    expect(() => openDatabase(path)).toThrow("made for an older vault");
+    expect(file.prepare("SELECT id FROM setups").all()).toHaveLength(1);
+    file.close();
+  });
+
+  it("says so when the disk is full, and saves nothing", () => {
+    const database = openDatabase(path);
+    const setups = new SetupStore(database);
+    setups.add(SETUP, TERMS, new Uint8Array(32), 10, 100);
+    const { page_count: pages } = database.prepare("PRAGMA page_count").get()!;
+    database.exec(`PRAGMA max_page_count = ${String(pages)}`);
+    const fill = () =>
+      together(database, () => {
+        setups.remove(SETUP);
+        database.prepare("INSERT INTO bookmark VALUES (1, ?)").run("x".repeat(100_000));
+      });
+    expect(fill).toThrow("full");
+    expect(setups.find(SETUP, 20)?.terms).toEqual(TERMS);
+    database.close();
   });
 
   it("never touches a database that belongs to something else", () => {
@@ -43,7 +104,7 @@ describe("Store", () => {
     const other = new DatabaseSync(path);
     other.exec("CREATE TABLE photos (name TEXT); INSERT INTO photos VALUES ('cat')");
     other.close();
-    expect(() => new Store(path)).toThrow("another program");
+    expect(() => openDatabase(path)).toThrow("another program");
     const after = new DatabaseSync(path);
     expect(after.prepare("SELECT name FROM photos").all()).toHaveLength(1);
     after.close();

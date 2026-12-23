@@ -1,17 +1,47 @@
-import type { CallReply, CallRequest, VaultView } from "@lionmouth/shared";
+import { setTimeout as sleep } from "node:timers/promises";
 
-import { NotAVault, Refused } from "../errors.ts";
+import {
+  type Asset,
+  ASSETS,
+  type CallReply,
+  type CallRequest,
+  type VaultView,
+  type WalletView,
+} from "@lionmouth/shared";
+
+import { NotAVault, Unavailable } from "../errors.ts";
 import { log } from "../log.ts";
 import type { QuestionState, Reader } from "../stellar/reader.ts";
 import type { Sender } from "../stellar/sender.ts";
 import { Latest } from "./latest.ts";
 import type { Live } from "./live.ts";
-import { SHOWN, type Store } from "./store.ts";
+import { type SavedTerms, savedTerms, SHOWN, type Store } from "./store.ts";
 
 /** A copy older than this is read again before it is shown. Vaults don't announce deposits. */
 const FRESH = 15;
 /** How many questions to read from Stellar at the same time. */
 const AT_ONCE = 5;
+/** How many vaults one look at someone's list may read again. The next look takes the next ones. */
+const CATCH_UP = 10;
+/** If the last look at what the vaults announced is older than this, we may have missed something. */
+const HEARD_LATELY = 30;
+/** A question can still change for this long after it opens, not counting its wait. */
+const LONGEST_LIFE = 2 * 86_400;
+/** The longest time between asking a question and its opening. */
+const LONGEST_NOTICE = 14 * 86_400;
+/** The most questions to read when we meet a vault. */
+const MOST = 500;
+/** How often to look for something that Stellar already told us happened. */
+const LOOKS = 15;
+
+/** In milliseconds. */
+export interface Waits {
+  /** How long someone waits for a fresh copy, if there is an older one to show. */
+  patience: number;
+  /** Between two looks at something that Stellar's servers don't have yet. */
+  pause: number;
+}
+const WAITS: Waits = { patience: 2_000, pause: 1_000 };
 
 export type Clock = () => number;
 export const clock: Clock = () => Math.floor(Date.now() / 1000);
@@ -23,28 +53,48 @@ export class Vaults {
   readonly #sender: Sender;
   readonly #live: Live;
   readonly #now: Clock;
+  readonly #waits: Waits;
   readonly #reads: Latest;
+  /** When we last heard everything the followed vaults had announced. */
+  #heardAt = 0;
 
-  constructor(store: Store, reader: Reader, sender: Sender, live: Live, now: Clock = clock) {
+  constructor(
+    store: Store,
+    reader: Reader,
+    sender: Sender,
+    live: Live,
+    now: Clock = clock,
+    waits = WAITS,
+  ) {
     this.#store = store;
     this.#reader = reader;
     this.#sender = sender;
     this.#live = live;
     this.#now = now;
+    this.#waits = waits;
     this.#reads = new Latest((vault) => this.#read(vault));
   }
 
-  /** A vault as of a few seconds ago. If Stellar can't be reached, an older copy is better than none. */
+  /** A vault as of a few seconds ago. If Stellar is slow or silent, an older copy is better than none. */
   async view(vault: string): Promise<VaultView> {
     const readAt = this.#store.readAt(vault);
     if (readAt === null) {
       await this.#reader.check(vault);
       await this.refresh(vault);
     } else if (this.#now() - readAt > FRESH) {
-      await this.refresh(vault).catch((error: unknown) => log("Showing an older copy", error));
+      await this.#forAWhile([vault]);
     }
     this.#store.visit(vault, this.#now());
     return this.saved(vault);
+  }
+
+  /**
+   * The vaults we know that belong to a wallet. Older copies are read again, but only a few at a time
+   * and without keeping anyone waiting for long. Whatever comes in later is there the next time.
+   */
+  async ofWallet(wallet: string): Promise<WalletView> {
+    await this.#forAWhile(this.#store.stale(wallet, this.#now() - FRESH, CATCH_UP));
+    return { vaults: this.#store.summaries(wallet, this.#now()) };
   }
 
   /** The copy we have, without asking Stellar. */
@@ -59,48 +109,117 @@ export class Vaults {
     return this.#reads.run(vault);
   }
 
-  /** Sends a call that was signed on someone's own device. */
-  async call(vault: string, request: CallRequest): Promise<CallReply> {
+  /** The watcher says so after each look at what the followed vaults announced. */
+  heardEverything(): void {
+    this.#heardAt = this.#now();
+  }
+
+  /** Sends what a signer's own wallet signed. The reply has the vault as it is after that. */
+  async call(vault: string, { transaction: signed }: CallRequest): Promise<CallReply> {
     // Before sending anything, make sure the address is a vault and not some other contract.
     if (this.#store.readAt(vault) === null) await this.view(vault);
-    const transaction = await this.#send(vault, request);
-    await this.refresh(vault).catch((error: unknown) => log("Sent, but couldn't read back", error));
+    const tokens = this.#store.terms(vault)!.assets.map(({ token }) => token);
+    const { transaction, ledger, question } = await this.#sender.forward(vault, tokens, signed);
+    await this.catchUp(vault, question, ledger).catch((error: unknown) =>
+      log("Sent, but couldn't read back", error),
+    );
     return { transaction, vault: this.saved(vault) };
   }
 
-  async #send(vault: string, request: CallRequest): Promise<string | null> {
-    if (request.type === "transaction") return this.#sender.forward(vault, request.transaction);
-    const { question, signer } = request;
-    const hash = Buffer.from(request.hash, "hex");
-    try {
-      return await this.#sender.seal(vault, question, {
-        signer,
-        hash,
-        signature: Buffer.from(request.signature, "hex"),
-        locked: new TextEncoder().encode(request.locked),
-      });
-    } catch (error) {
-      if (!(error instanceof Refused) || error.code !== "AlreadySealed") throw error;
-      // The app asks again if it never heard back. If this very answer is in, that is a success.
-      const { seals } = await this.#reader.question(vault, question, [signer]);
-      if (!seals.get(signer) || !hash.equals(seals.get(signer)!.hash)) throw error;
-      return null;
+  /**
+   * Reads a vault until the copy has what happened in this ledger, to this question if it is about an
+   * older one. The server we ask can be a little behind the one that told us.
+   */
+  async catchUp(vault: string, question: number | null, ledger: number): Promise<void> {
+    if (question !== null) this.#store.expect(vault, question, ledger);
+    for (let look = 1; ; look += 1) {
+      await this.refresh(vault);
+      if (this.#store.isAsNewAs(vault, ledger)) return;
+      if (look === LOOKS) throw new Unavailable("Stellar's servers are behind.");
+      await sleep(this.#waits.pause);
     }
   }
 
+  /** Reads these vaults again, and stops waiting for it when it takes too long. */
+  async #forAWhile(vaults: readonly string[]): Promise<void> {
+    const reads = vaults.map((vault) =>
+      this.refresh(vault).catch((error: unknown) => log("Showing an older copy", error)),
+    );
+    const enough = sleep(this.#waits.patience, undefined, { ref: false });
+    await Promise.race([Promise.all(reads), enough]);
+  }
+
   async #read(vault: string): Promise<void> {
-    const state = await this.#reader.vault(vault);
-    const signers = state.settings.signers.map((signer) => signer.wallet);
-    const first = Math.max(1, state.latest - SHOWN + 1);
-    const wanted = this.#store.unsettled(vault, first, state.latest, this.#now());
-    const questions: QuestionState[] = [];
-    for (let i = 0; i < wanted.length; i += AT_ONCE) {
-      const some = wanted.slice(i, i + AT_ONCE);
-      questions.push(
-        ...(await Promise.all(some.map((id) => this.#reader.question(vault, id, signers)))),
+    const terms = this.#store.terms(vault) ?? (await this.#meet(vault));
+    const tokens = terms.assets.map(({ token }) => token);
+    const standing = await this.#reader.standing(vault, tokens);
+    const questions = [
+      ...(await this.#readAgain(vault, terms)),
+      ...(await this.#readNew(vault, terms, standing.latest)),
+    ];
+    this.#store.save(vault, terms, standing, questions, this.#now());
+    this.#live.changed(vault);
+  }
+
+  async #meet(vault: string): Promise<SavedTerms> {
+    const terms = savedTerms(await this.#reader.terms(vault));
+    checkAssets(terms.assets);
+    return terms;
+  }
+
+  /** The questions we have that changed, or that may have because we weren't listening. */
+  #readAgain(vault: string, terms: SavedTerms): Promise<QuestionState[]> {
+    const now = this.#now();
+    const listening = now - this.#heardAt <= HEARD_LATELY;
+    return this.#questions(vault, terms, this.#store.outdated(vault, now, !listening));
+  }
+
+  /**
+   * The questions we don't have, from the newest back to where none can still change. Questions are
+   * numbered in the order they were asked, so one that opened long enough ago says that all before it
+   * are over too.
+   */
+  async #readNew(vault: string, terms: SavedTerms, latest: number): Promise<QuestionState[]> {
+    const over = this.#now() - LONGEST_NOTICE - terms.wait - LONGEST_LIFE;
+    const seen = this.#store.seen(vault);
+    const found: QuestionState[] = [];
+    for (let id = latest; id > seen; id -= AT_ONCE) {
+      const ids = Array.from({ length: Math.min(AT_ONCE, id - seen) }, (_, i) => id - i);
+      const some = await this.#questions(vault, terms, ids);
+      found.push(...some);
+      const longOver = some.some(({ question }) => Number(question.opens_at) < over);
+      if (found.length >= SHOWN && longOver) break;
+      if (found.length >= MOST) {
+        log(`Vault ${vault} has more than ${MOST} recent questions, so older ones are left out`);
+        break;
+      }
+    }
+    return found;
+  }
+
+  async #questions(
+    vault: string,
+    { signers }: SavedTerms,
+    ids: readonly number[],
+  ): Promise<QuestionState[]> {
+    const wallets = signers.map(({ wallet }) => wallet);
+    const found: QuestionState[] = [];
+    for (let i = 0; i < ids.length; i += AT_ONCE) {
+      const some = ids.slice(i, i + AT_ONCE);
+      found.push(
+        ...(await Promise.all(some.map((id) => this.#reader.question(vault, id, wallets)))),
       );
     }
-    this.#store.save(vault, state, questions, this.#now());
-    this.#live.changed(vault);
+    return found;
+  }
+}
+
+/** A vault takes any token under any code, so someone could make one with a worthless "USDC". */
+function checkAssets(assets: readonly Pick<Asset, "code" | "token">[]): void {
+  for (const { code, token } of assets) {
+    if (ASSETS.some((known) => known.code === code && known.token === token)) continue;
+    throw new NotAVault(
+      `What this vault calls ${code} isn't an asset that Lionmouth knows. Don't put any money in this vault.`,
+    );
   }
 }

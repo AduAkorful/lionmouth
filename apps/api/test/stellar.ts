@@ -1,89 +1,264 @@
 import {
+  accountKey,
+  type Action,
   type Answer,
+  ASSETS,
+  type Call,
+  flawInAction,
+  hashSentence,
+  type Payee,
   type Payment,
+  quantumSafePair,
   type Question,
   sealAnswer,
   type Seal,
+  type SealedAnswer,
   type Settings,
+  type SignSentence,
   type Status,
+  writeSentence,
 } from "@lionmouth/shared";
-import { Keypair, StrKey } from "@stellar/stellar-sdk";
+import { Keypair, scValToNative, StrKey, xdr } from "@stellar/stellar-sdk";
 
-import { offlineDrand, PUBLISHED_AT } from "../../../packages/shared/test/drand.ts";
+import {
+  type OfflineDrand,
+  offlineDrand,
+  PUBLISHED_AT,
+} from "../../../packages/shared/test/drand.ts";
 import { NotAVault, Refused, Unavailable } from "../src/errors.ts";
 import type { Change, Changes, News } from "../src/stellar/changes.ts";
-import type { QuestionState, Reader, VaultState } from "../src/stellar/reader.ts";
-import type { Sender, SignedSeal } from "../src/stellar/sender.ts";
+import type { NewVault } from "../src/stellar/network.ts";
+import type { QuestionState, Reader, VaultStanding, VaultTerms } from "../src/stellar/reader.ts";
+import type {
+  BeforeSending,
+  CreatedVault,
+  Forwarded,
+  Sender,
+  Sent,
+} from "../src/stellar/sender.ts";
 
 export const VAULT = StrKey.encodeContract(new Uint8Array(32).fill(7));
 export const OPENS_AT = PUBLISHED_AT;
 export const WAIT = 3_600;
+export const DAY = 86_400;
+/** For this long, nothing is settled while an answer is left out, and nobody can give up on it. */
+export const HEAD_START = 600;
+/** The assets Lionmouth knows, and their real tokens. */
+export const [XLM, USDC] = ASSETS.map(({ code, token }) => ({ code, token })) as [
+  { code: string; token: string },
+  { code: string; token: string },
+];
 export const keys = { Ama: Keypair.random(), Kofi: Keypair.random(), Esi: Keypair.random() };
 export type Name = keyof typeof keys;
+export const EVERYONE: Name[] = ["Ama", "Kofi", "Esi"];
 export const PAYMENT: Payment = { payee: "Acme", asset: "USDC", amount: 50_000_000_000n };
+export const pay = (change: Partial<Payment> = {}): Action => ({
+  tag: "Pay",
+  values: [{ ...PAYMENT, ...change }],
+});
+export const POOL = StrKey.encodeContract(new Uint8Array(32).fill(8));
+/** `set_fee` with one number, 200. */
+export const call = (change: Partial<Call> = {}): Action => ({
+  tag: "Call",
+  values: [
+    {
+      contract: "Pool",
+      function: "set_fee",
+      names: ["bps"],
+      args: Buffer.from("00000010000000010000000100000003000000c8", "hex"),
+      money: [],
+      ...change,
+    },
+  ],
+});
+/** Esi answers with a quantum-safe key, and the others with that of their wallet. */
+export const quantum = quantumSafePair(new Uint8Array(32).fill(5));
+const signs = (name: Name): SignSentence =>
+  name === "Esi"
+    ? async (sentence) => quantum.sign(sentence)
+    : async (sentence) => ({ tag: "Ed25519", values: [keys[name].signMessage(sentence)] });
 
 const settings: Settings = {
+  name: "Studio money",
   signers: Object.entries(keys).map(([name, key]) => ({
     name,
     wallet: key.publicKey(),
-    key: key.rawPublicKey(),
+    key: name === "Esi" ? quantum.key : accountKey(key.publicKey()),
   })),
   rules: { needed: 2, wait: BigInt(WAIT) },
-  assets: [{ code: "USDC", token: VAULT, decimals: 7 }],
+  assets: [{ ...USDC, decimals: 7 }],
+  contracts: [{ name: "Pool", address: POOL }],
 };
+const payees: Payee[] = [{ name: "Acme", wallet: VAULT }];
+
+/** One of the vault's own refusals. */
+const refusal = (code: string) => new Refused(code, `The vault said ${code}.`);
+
+type Questions = Map<number, Omit<QuestionState, "ledger">>;
+
+interface FakeVault extends VaultTerms {
+  balance: bigint;
+  questions: Questions;
+}
+
+/** What a reader sees of one moment. */
+interface Moment {
+  ledger: number;
+  vaults: Map<string, Pick<FakeVault, "balance" | "questions">>;
+}
+
+/** An address that no vault has yet. */
+export const newAddress = () => StrKey.encodeContract(Keypair.random().rawPublicKey());
 
 /**
- * Stands in for Stellar and one vault on it. It follows the contract's rules closely enough to be
- * opened, and can be told to fail at any moment.
+ * Stands in for Stellar. Its vaults follow the rules in the contract's `questions.rs`, in the same
+ * order. Most tests only use the first one, `VAULT`. It can be told to fail at any moment.
  */
 export class FakeStellar implements Reader, Sender, Changes {
   now_ = OPENS_AT - 600;
-  balance = 100_000_000_000n;
-  readonly questions = new Map<number, QuestionState>();
+  ledger = 1_000;
+  readonly #first: FakeVault = {
+    settings,
+    payees,
+    balance: 100_000_000_000n,
+    questions: new Map(),
+  };
+  /** The other vaults, by address. */
+  readonly others = new Map<string, FakeVault>();
   readonly changes: Change[] = [];
-  readonly drand = offlineDrand();
+  readonly drand: OfflineDrand;
   /** Money that left the vault, payment by payment. */
   readonly paid: Payment[] = [];
+  /** Each call that was made, by its function's name. */
+  readonly called: string[] = [];
+  /** Why the contract refuses to be called, if it does. */
+  contractSays: string | null = null;
   /** How often each function was called. */
-  readonly calls = { check: 0, vault: 0, question: 0, seal: 0, open: 0, since: 0 };
+  readonly calls = {
+    check: 0,
+    terms: 0,
+    standing: 0,
+    question: 0,
+    forward: 0,
+    open: 0,
+    run: 0,
+    create: 0,
+    since: 0,
+  };
+  /** What signers signed, by the text that stands for the transaction. */
+  readonly #signed = new Map<string, () => Forwarded>();
   /** Set these to make a function fail. */
   readerDown = false;
   loseReplies = false;
+  /** The server we read from is stuck at this moment. */
+  #stuck: Moment | null = null;
+
+  constructor(drand: OfflineDrand = offlineDrand()) {
+    this.drand = drand;
+  }
 
   clock = () => this.now_;
 
-  ask(id = this.questions.size + 1): number {
+  get questions(): Questions {
+    return this.#first.questions;
+  }
+  get balance(): bigint {
+    return this.#first.balance;
+  }
+  set balance(balance: bigint) {
+    this.#first.balance = balance;
+  }
+
+  #at(vault: string): FakeVault {
+    const found = vault === VAULT ? this.#first : this.others.get(vault);
+    if (!found) throw new NotAVault();
+    return found;
+  }
+
+  ask(opensAt = OPENS_AT): number {
+    this.#ask(VAULT, keys.Ama.publicKey(), "Invoice 1042", opensAt);
+    return this.questions.size;
+  }
+
+  #ask(vault: string, signer: string, label: string, opensAt: number): string {
+    const { questions } = this.#at(vault);
+    if (opensAt < this.now_ + 60 || opensAt > this.now_ + 14 * DAY) {
+      throw refusal("WrongOpeningTime");
+    }
+    const id = questions.size + 1;
     const question: Question = {
       id,
-      label: "Invoice 1042",
-      asked_by: keys.Ama.publicKey(),
-      opens_at: BigInt(OPENS_AT),
+      label,
+      asked_by: signer,
+      opens_at: BigInt(opensAt),
       status: { tag: "Asked", values: undefined },
       answers: [],
     };
-    this.questions.set(id, { question, seals: new Map() });
-    this.#announce(id, "asked", keys.Ama.publicKey());
-    return id;
+    questions.set(id, { question, seals: new Map() });
+    return this.#announce(vault, id, "asked", signer);
   }
 
-  async prepare(id: number, name: Name, payment = PAYMENT): Promise<SignedSeal> {
-    const { hash, signature, locked } = await sealAnswer({
+  async prepare(id: number, name: Name, action = pay()): Promise<Seal> {
+    const { hash, locked } = await sealAnswer({
       vault: VAULT,
       settings,
+      payees,
       question: this.questions.get(id)!.question,
       signer: settings.signers.find((signer) => signer.name === name)!,
-      payment,
-      signMessage: async (sentence) => keys[name].signMessage(sentence),
+      action,
+      sign: signs(name),
       drand: this.drand,
     });
-    return { signer: keys[name].publicKey(), hash, signature, locked };
+    return { hash, locked };
   }
 
-  async sealAll(id: number, names: Name[], payment = PAYMENT): Promise<void> {
-    for (const name of names) await this.seal(VAULT, id, await this.prepare(id, name, payment));
+  async sealAll(id: number, names: Name[], action = pay()): Promise<void> {
+    for (const name of names) this.seal(id, name, await this.prepare(id, name, action));
   }
 
-  /** Swaps a locked copy for something unreadable, as a hacked relay could. */
+  /** What a signer does with their own wallet, here and in `ask` and `stop`. */
+  seal(id: number, name: Name, seal: Seal): string {
+    return this.#seal(VAULT, id, keys[name].publicKey(), seal);
+  }
+
+  #seal(vault: string, id: number, signer: string, seal: Seal): string {
+    const { question, seals } = this.#at(vault).questions.get(id)!;
+    if (this.now_ + 30 >= Number(question.opens_at)) throw refusal("SealingClosed");
+    if (seals.has(signer)) throw refusal("AlreadySealed");
+    seals.set(signer, seal);
+    return this.#announce(vault, id, "sealed", signer);
+  }
+
+  /** Money that comes in is not announced. */
+  deposit(amount: bigint): string {
+    this.balance += amount;
+    this.ledger += 1;
+    return "tx-deposit";
+  }
+
+  /** A transaction that does this once, however often it is sent. */
+  sign(call: () => string, question: number | null = null): string {
+    const signed = Buffer.from(`transaction ${this.#signed.size}`).toString("base64");
+    let sent: Forwarded | undefined;
+    this.#signed.set(
+      signed,
+      () => (sent ??= { transaction: call(), ledger: this.ledger, question }),
+    );
+    return signed;
+  }
+
+  /** From now on the server we read from is behind, until it catches up. */
+  fallBehind(): void {
+    const all = [[VAULT, this.#first], ...this.others] as const;
+    const vaults = all.map(([id, { balance, questions }]) => [id, { balance, questions }] as const);
+    this.#stuck = structuredClone({ ledger: this.ledger, vaults: new Map(vaults) });
+  }
+
+  catchUp(): void {
+    this.#stuck = null;
+  }
+
+  /** Swaps a locked copy for something unreadable, which its signer could have sealed as well. */
   spoil(id: number, name: Name): void {
     const seal = this.questions.get(id)!.seals.get(keys[name].publicKey())!;
     seal.locked = new TextEncoder().encode("spoiled");
@@ -91,61 +266,105 @@ export class FakeStellar implements Reader, Sender, Changes {
 
   async check(vault: string): Promise<void> {
     this.#read("check");
-    if (vault !== VAULT) throw new NotAVault();
+    this.#at(vault);
   }
 
-  async vault(): Promise<VaultState> {
-    this.#read("vault");
-    return {
-      settings,
-      payees: [{ name: "Acme", wallet: VAULT }],
-      latest: this.questions.size,
-      balances: [this.balance],
-    };
+  async terms(vault = VAULT): Promise<VaultTerms> {
+    this.#read("terms");
+    const { settings, payees } = this.#at(vault);
+    return { settings, payees };
   }
 
-  async question(_: string, id: number): Promise<QuestionState> {
+  async standing(vault: string, tokens: readonly string[]): Promise<VaultStanding> {
+    this.#read("standing");
+    const { ledger } = this.#stuck ?? this;
+    const { balance, questions } = this.#stuck?.vaults.get(vault) ?? this.#at(vault);
+    return { latest: questions.size, balances: tokens.map(() => balance), ledger };
+  }
+
+  async question(vault: string, id: number): Promise<QuestionState> {
     this.#read("question");
-    const { question, seals } = this.questions.get(id)!;
-    return { question: { ...question }, seals: new Map(seals) };
+    const { ledger } = this.#stuck ?? this;
+    const { questions } = this.#stuck?.vaults.get(vault) ?? this.#at(vault);
+    const { question, seals } = questions.get(id)!;
+    return { question: { ...question }, seals: new Map(seals), ledger };
   }
 
-  async seal(_: string, id: number, { signer, hash, locked }: SignedSeal): Promise<string> {
-    this.calls.seal += 1;
-    const { seals } = this.questions.get(id)!;
-    if (seals.has(signer)) throw new Refused("AlreadySealed", "This signer has already answered.");
-    seals.set(signer, { hash, locked } satisfies Seal);
-    return this.#announce(id, "sealed", signer);
-  }
-
-  async open(_: string, id: number, answers: Answer[]): Promise<string> {
+  async open(vault: string, id: number, answers: Answer[]): Promise<Sent> {
     this.calls.open += 1;
-    const { question, seals } = this.questions.get(id)!;
-    if (question.status.tag !== "Asked") throw new Refused("AlreadyDecided", "Already decided.");
-    const status = this.#decide(answers, seals.size);
-    if (status.tag === "Paid") {
-      const [payment] = status.values;
-      if (payment.amount > this.balance) {
-        throw new Refused("PaymentFailed", "The token refused the payment.");
-      }
-      this.balance -= payment.amount;
-      this.paid.push(payment);
+    const terms = this.#at(vault);
+    const { question, seals } = terms.questions.get(id)!;
+    const { tag } = question.status;
+    if (tag !== "Asked" && tag !== "Waiting") throw refusal("AlreadyDecided");
+    const opensAt = Number(question.opens_at);
+    if (this.now_ < opensAt) throw refusal("TooEarly");
+    const extra = tag === "Waiting" ? Number(terms.settings.rules.wait) : 0;
+    if (this.now_ >= opensAt + DAY + extra) throw refusal("TooLate");
+    for (const [i, answer] of answers.entries()) {
+      const repeated = answers.slice(i + 1).some(({ signer }) => signer === answer.signer);
+      if (repeated) throw refusal("AnswerRepeated");
+      check(vault, terms, question, seals, answer);
     }
+
+    const status = this.#decide(terms.settings, question, answers, seals.size);
+    const kind =
+      status.tag === "Done"
+        ? this.#act(terms, status.values[0])
+        : status.tag === "Waiting"
+          ? "waiting"
+          : "no-match";
     question.status = status;
     question.answers = answers;
-    const kinds = {
-      Paid: "paid",
-      Waiting: "waiting",
-      NoMatch: "no-match",
-      Asked: "asked",
-    } as const;
-    const transaction = this.#announce(id, kinds[status.tag], null);
-    if (this.loseReplies) throw new Unavailable("Stellar's servers stopped answering.");
-    return transaction;
+    return this.#reply(this.#announce(vault, id, kind, null));
   }
 
-  async forward(): Promise<string> {
-    return this.#announce(this.ask(), "asked", null);
+  async run(vault: string, id: number): Promise<Sent> {
+    this.calls.run += 1;
+    const { question } = this.#at(vault).questions.get(id)!;
+    if (question.status.tag !== "Waiting") throw refusal("NotWaiting");
+    const [action, until] = question.status.values;
+    if (this.now_ < Number(until)) throw refusal("StillWaiting");
+    if (this.now_ >= Number(until) + DAY) throw refusal("TooLate");
+    const kind = this.#act(this.#at(vault), action);
+    question.status = { tag: "Done", values: [action] };
+    return this.#reply(this.#announce(vault, id, kind, null));
+  }
+
+  stop(id: number, name: Name): string {
+    return this.#stop(VAULT, id, keys[name].publicKey());
+  }
+
+  #stop(vault: string, id: number, signer: string): string {
+    const { question } = this.#at(vault).questions.get(id)!;
+    const { status } = question;
+    if (status.tag === "Waiting") {
+      question.status = { tag: "Stopped", values: [status.values[0], signer] };
+    } else if (status.tag === "Asked") {
+      if (this.now_ < Number(question.opens_at) + HEAD_START) throw refusal("TooEarly");
+      question.status = { tag: "Abandoned", values: [signer] };
+    } else {
+      throw refusal("NotWaiting");
+    }
+    return this.#announce(vault, id, "stopped", signer);
+  }
+
+  async forward(_: string, __: readonly string[], signed: string): Promise<Forwarded> {
+    this.calls.forward += 1;
+    return this.#signed.get(signed)!();
+  }
+
+  async create(vault: NewVault, beforeSending: BeforeSending): Promise<CreatedVault> {
+    this.calls.create += 1;
+    const [address, state] = [newAddress(), construct(vault)];
+    beforeSending(address, this.now_ + 30);
+    this.others.set(address, { ...state, balance: 0n, questions: new Map() });
+    return { vault: address, transaction: this.#reply("tx-created").transaction };
+  }
+
+  addVault(vault: NewVault): string {
+    const address = newAddress();
+    this.others.set(address, { ...construct(vault), balance: 0n, questions: new Map() });
+    return address;
   }
 
   async now(): Promise<string> {
@@ -158,42 +377,141 @@ export class FakeStellar implements Reader, Sender, Changes {
     return { changes: changes.filter((c) => vaults.includes(c.vault)), bookmark: await this.now() };
   }
 
-  #decide(answers: Answer[], sealed: number): Status {
-    const { needed } = settings.rules;
-    const said = answers.map((answer) => JSON.stringify(answer.action.values[0], text));
-    const best = answers.find((_, i) => said.filter((s) => s === said[i]).length >= needed);
-    if (best) {
-      const agreed = said.length === sealed && new Set(said).size === 1;
-      if (agreed) return { tag: "Paid", values: best.action.values };
-      return { tag: "Waiting", values: [best.action, BigInt(this.now_ + WAIT)] };
+  #act(vault: FakeVault, action: Action): "paid" | "called" {
+    if (action.tag === "Pay") {
+      const [payment] = action.values;
+      if (payment.amount > vault.balance) throw refusal("PaymentFailed");
+      vault.balance -= payment.amount;
+      this.paid.push(payment);
+      return "paid";
     }
-    const missing = sealed - answers.length;
-    if (this.now_ < OPENS_AT + WAIT && missing > 0 && sealed >= needed) {
-      throw new Refused("AnswersMissing", "Some answers haven't been opened yet.");
+    const [{ function: name, money, args }] = action.values;
+    const leaves = money.reduce((sum, { amount }) => sum + amount, 0n);
+    const [, , units] = scValToNative(xdr.ScVal.fromXDR(Buffer.from(args))) as unknown[];
+    // A pool takes what its arguments say, and the vault only allows what the answers name.
+    const says = name === "deposit" && units !== leaves ? "Auth, InvalidAction" : this.contractSays;
+    if (says !== null || leaves > vault.balance) {
+      throw new Refused("CallFailed", "The vault said CallFailed.", says);
     }
-    return { tag: "NoMatch", values: undefined };
+    vault.balance -= leaves;
+    this.called.push(name);
+    return "called";
   }
 
-  #announce(question: number, kind: Change["kind"], signer: string | null): string {
+  /** The call went through, whether or not anyone hears of it. */
+  #reply(transaction: string): Sent {
+    if (this.loseReplies) throw new Unavailable("Stellar's servers stopped answering.");
+    return { transaction, ledger: this.ledger };
+  }
+
+  #decide(
+    { rules, signers }: Settings,
+    { status, answers: shown, opens_at }: Question,
+    answers: readonly Answer[],
+    sealed: number,
+  ): Extract<Status, { tag: "Done" | "Waiting" | "NoMatch" }> {
+    const verdict = decide(rules.needed, signers.length, sealed, answers);
+    const hidden = answers.length < sealed;
+    if (verdict.tag === "Agreed") return { tag: "Done", values: [verdict.action] };
+    if (status.tag === "Waiting") {
+      if (verdict.tag === "Unusual" && addsTo(shown, answers)) return status;
+      throw refusal("AlreadyDecided");
+    }
+    if (verdict.tag === "Undecided") throw refusal("AnswersMissing");
+    if (hidden && this.now_ < Number(opens_at) + HEAD_START) throw refusal("AnswersMissing");
+    if (verdict.tag === "NoMatch") return { tag: "NoMatch", values: undefined };
+    return { tag: "Waiting", values: [verdict.action, BigInt(this.now_) + rules.wait] };
+  }
+
+  #announce(vault: string, question: number, kind: Change["kind"], signer: string | null): string {
     const id = String(this.changes.length).padStart(4, "0");
+    this.ledger += 1;
     this.changes.push({
       id,
-      vault: VAULT,
+      vault,
       question,
       kind,
       signer,
       transaction: `tx-${id}`,
+      ledger: this.ledger,
       at: this.now_,
     });
     return `tx-${id}`;
   }
 
-  #read(name: "check" | "vault" | "question" | "since"): void {
+  #read(name: "check" | "terms" | "standing" | "question" | "since"): void {
     this.calls[name] += 1;
     if (this.readerDown) throw new Error("fetch failed");
   }
 }
 
-function text(_: string, value: unknown): unknown {
-  return typeof value === "bigint" ? value.toString() : value;
+/** The vault's constructor. It takes any token under any code. */
+function construct({ assets, payees, ...rest }: NewVault): VaultTerms {
+  if (payees.length + rest.contracts.length === 0) throw refusal("NothingToDo");
+  return {
+    settings: { ...rest, assets: assets.map((asset) => ({ ...asset, decimals: 7 })) },
+    payees,
+  };
+}
+
+type Verdict =
+  | { tag: "Agreed"; action: Action }
+  | { tag: "Unusual"; action: Action }
+  | { tag: "NoMatch" }
+  | { tag: "Undecided" };
+
+/** What the contract's `tally.rs` does. */
+function decide(
+  needed: number,
+  signers: number,
+  sealed: number,
+  opened: readonly Answer[],
+): Verdict {
+  const actions = opened.map(({ action }) => text(action));
+  const matching = actions.map((one) => actions.filter((other) => other === one).length);
+  const most = Math.max(0, ...matching);
+  if (most >= needed) {
+    const { action } = opened[matching.indexOf(most)]!;
+    return { tag: most === signers ? "Agreed" : "Unusual", action };
+  }
+  return { tag: most + sealed - opened.length < needed ? "NoMatch" : "Undecided" };
+}
+
+/** Whether an answer is one the vault could act on, and the one that its signer sealed. */
+function check(
+  vault: string,
+  { settings, payees }: VaultTerms,
+  { id, label }: Question,
+  seals: ReadonlyMap<string, Seal>,
+  answer: Answer,
+): void {
+  const signer = settings.signers.find(({ wallet }) => wallet === answer.signer);
+  if (!signer) throw refusal("NotASigner");
+  const seal = seals.get(answer.signer);
+  if (!seal) throw refusal("NothingSealed");
+  if (flawInAction({ settings, payees }, answer.action)) throw refusal("UnknownPayee");
+  const sentence = writeSentence({
+    label,
+    signer: signer.name,
+    question: id,
+    vault,
+    action: answer.action,
+    assets: settings.assets,
+    secret: answer.secret,
+  });
+  if (text(hashSentence(sentence)) !== text(seal.hash)) throw refusal("NotWhatWasSealed");
+}
+
+/** Whether these are the answers already shown, and at least one more. */
+function addsTo(shown: readonly Answer[], answers: readonly Answer[]): boolean {
+  const after = answers.map(text);
+  return after.length > shown.length && shown.every((answer) => after.includes(text(answer)));
+}
+
+/** Text to compare values by. */
+function text(value: unknown): string {
+  return JSON.stringify(value, (_, part: unknown) => {
+    if (part instanceof Uint8Array) return Buffer.from(part).toString("hex");
+    return typeof part === "bigint" ? part.toString() : part;
+  });
 }

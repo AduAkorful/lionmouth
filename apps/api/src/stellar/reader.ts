@@ -3,26 +3,39 @@ import type { Payee, Question, Seal, Settings } from "@lionmouth/shared";
 import { NotAVault } from "../errors.ts";
 import type { Network } from "./network.ts";
 
-export interface VaultState {
+/** What a vault was made with. None of it can change. */
+export interface VaultTerms {
   settings: Settings;
   payees: Payee[];
+}
+
+/** What a vault is at now. */
+export interface VaultStanding {
   /** The number of the newest question. */
   latest: number;
   /** In the same order as the assets. Null if the token didn't answer. */
   balances: (bigint | null)[];
+  /**
+   * The ledger this was read from. Stellar's servers can be a few ledgers behind each other, so a
+   * later reading isn't always a newer one.
+   */
+  ledger: number;
 }
 
 export interface QuestionState {
   question: Question;
   /** Each sealed answer that still exists, by the signer's wallet. */
   seals: Map<string, Seal>;
+  ledger: number;
 }
 
 /** Reads vaults straight from Stellar. */
 export interface Reader {
   /** Throws `NotAVault` unless the vault runs code that Lionmouth released. */
   check(vault: string): Promise<void>;
-  vault(vault: string): Promise<VaultState>;
+  terms(vault: string): Promise<VaultTerms>;
+  /** `tokens` are the vault's own. */
+  standing(vault: string, tokens: readonly string[]): Promise<VaultStanding>;
   question(vault: string, id: number, signers: readonly string[]): Promise<QuestionState>;
 }
 
@@ -47,33 +60,42 @@ export class StellarReader implements Reader {
     if (!this.#code.has(hash)) throw new NotAVault();
   }
 
-  async vault(vault: string): Promise<VaultState> {
+  async terms(vault: string): Promise<VaultTerms> {
     const client = this.#network.vault(vault);
-    const [settings, payees, latest] = await Promise.all([
-      client.settings().then((tx) => tx.result),
-      client.payees().then((tx) => tx.result),
-      client.latest().then((tx) => tx.result),
+    const [settings, payees] = await Promise.all([client.settings(), client.payees()]);
+    return { settings: settings.result, payees: payees.result };
+  }
+
+  async standing(vault: string, tokens: readonly string[]): Promise<VaultStanding> {
+    const [latest, ...held] = await Promise.all([
+      this.#network.vault(vault).latest(),
+      // A token that doesn't answer mustn't hide the rest of the vault.
+      ...tokens.map((token) => this.#network.balance(token, vault).catch(() => null)),
     ]);
-    // Anyone can create a vault with a broken token, so one that doesn't answer is expected.
-    const balances = await Promise.all(
-      settings.assets.map((asset) => this.#network.balance(asset.token, vault).catch(() => null)),
-    );
-    return { settings, payees, latest, balances };
+    const ledgers = held.flatMap((one) => (one ? [one.ledger] : []));
+    return {
+      latest: latest.result,
+      balances: held.map((one) => one && one.balance),
+      ledger: Math.min(ledgerOf(latest), ...ledgers),
+    };
   }
 
   async question(vault: string, id: number, signers: readonly string[]): Promise<QuestionState> {
     const client = this.#network.vault(vault);
-    const [question, found] = await Promise.all([
-      client.question({ question: id }).then((tx) => tx.result.unwrap()),
-      Promise.all(
-        signers.map(async (signer) => {
-          const { result } = await client.sealed({ question: id, signer });
-          return [signer, result] as const;
-        }),
-      ),
+    const [question, ...found] = await Promise.all([
+      client.question({ question: id }),
+      ...signers.map((signer) => client.sealed({ question: id, signer })),
     ]);
     const seals = new Map<string, Seal>();
-    for (const [signer, seal] of found) if (seal) seals.set(signer, seal);
-    return { question, seals };
+    for (const [i, { result }] of found.entries()) if (result) seals.set(signers[i]!, result);
+    return {
+      question: question.result.unwrap(),
+      seals,
+      ledger: Math.min(ledgerOf(question), ...found.map(ledgerOf)),
+    };
   }
+}
+
+function ledgerOf({ simulation }: { simulation?: { latestLedger: number } }): number {
+  return simulation?.latestLedger ?? 0;
 }

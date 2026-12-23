@@ -1,89 +1,71 @@
-import type { ErrorReply } from "@lionmouth/shared";
-import { StrKey } from "@stellar/stellar-sdk";
 import { type Context, Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
+import { every } from "hono/combine";
 import { cors } from "hono/cors";
-import { streamSSE } from "hono/streaming";
-import { z } from "zod";
 
-import { NotAVault, Refused, Unavailable } from "../errors.ts";
+import { NoSetup, NotAVault, NotYours, Refused, Unavailable } from "../errors.ts";
 import { log } from "../log.ts";
+import type { Setups } from "../setups/setups.ts";
 import type { Live } from "../vaults/live.ts";
 import type { Vaults } from "../vaults/vaults.ts";
-import { rateLimit } from "./rate-limit.ts";
+import { HOUR, MINUTE, rateLimit } from "./rate-limit.ts";
+import { fail } from "./reply.ts";
+import { BadRequest } from "./request.ts";
+import { setupRoutes } from "./setup-routes.ts";
+import { vaultRoutes } from "./vault-routes.ts";
+import { guard } from "./web.ts";
 
 const READS_PER_MINUTE = 120;
-const CALLS_PER_MINUTE = 30;
-const LARGEST_BODY = 32 * 1024;
-/** Proxies close connections that stay quiet for longer. */
-const QUIET = 20_000;
+const CHANGES_PER_MINUTE = 30;
+/** Each of these is kept for a month. */
+const PROPOSALS_PER_MINUTE = 10;
+/**
+ * We pay for these, from a few accounts with 10,000 XLM each. While the test network is full, asking or
+ * answering costs 3 to 81 XLM and a new vault 24 to 155. So the most one visitor can use up in an hour
+ * is about a third of what is there, and what is used up is replaced.
+ */
+const CALLS_PER_HOUR = 100;
+const CREATIONS_PER_HOUR = 12;
 
-const hex = (bytes: number) => z.string().regex(new RegExp(`^[0-9a-f]{${bytes * 2}}$`));
+/**
+ * The web server. `visitor` tells visitors apart, so nobody can use up everyone's share. `web` is the
+ * built app, for every path that isn't ours.
+ */
+export function createApp(
+  vaults: Vaults,
+  setups: Setups,
+  live: Live,
+  visitor: (c: Context) => string,
+  web: Hono | null = null,
+): Hono {
+  const limit = (most: number, period: number) => rateLimit(most, period, visitor);
+  const changes = limit(CHANGES_PER_MINUTE, MINUTE);
 
-const Call = z.discriminatedUnion("type", [
-  z.strictObject({
-    type: z.literal("seal"),
-    question: z.int().min(1).max(0xffff_ffff),
-    signer: z.string().refine((text) => StrKey.isValidEd25519PublicKey(text)),
-    hash: hex(32),
-    signature: hex(64),
-    locked: z.string().regex(/^[\x20-\x7e\n]{1,2048}$/),
-  }),
-  z.strictObject({
-    type: z.literal("transaction"),
-    transaction: z.base64().min(1).max(16_384),
-  }),
-]);
-
-/** The web server. `visitor` tells visitors apart, so nobody can use up everyone's share. */
-export function createApp(vaults: Vaults, live: Live, visitor: (c: Context) => string): Hono {
-  const app = new Hono();
-  // Everything here is public and there are no logins, so any page may ask.
-  app.use(cors());
-  app.get("/health", (c) => c.json({ ok: true }));
-  app.use("/vaults/*", rateLimit(READS_PER_MINUTE, visitor));
-
-  app.get("/vaults/:id", async (c) => c.json(await vaults.view(addressOf(c))));
-
-  app.get("/vaults/:id/live", async (c) => {
-    const vault = addressOf(c);
-    await vaults.view(vault);
-    return streamSSE(c, async (stream) => {
-      let wake = () => {};
-      const stop = live.listen(vault, () => wake());
-      stream.onAbort(() => wake());
-      let last = "";
-      while (!stream.aborted && !live.closed) {
-        const changed = new Promise<void>((resolve) => (wake = resolve));
-        // Not only the saved copy, because vaults don't announce deposits.
-        const view = JSON.stringify(await vaults.view(vault));
-        await stream.writeSSE(
-          view === last ? { event: "quiet", data: "" } : { event: "vault", data: view },
-        );
-        last = view;
-        await Promise.race([changed, stream.sleep(QUIET)]);
-      }
-      stop();
-    });
-  });
-
-  app.post(
-    "/vaults/:id/calls",
-    rateLimit(CALLS_PER_MINUTE, visitor),
-    bodyLimit({
-      maxSize: LARGEST_BODY,
-      onError: (c) => fail(c, 413, "TooLarge", "This request is too large."),
+  const api = new Hono();
+  // There are no logins and no cookies, so any page may ask.
+  api.use(cors());
+  api.get("/health", (c) => c.json({ ok: true }));
+  api.use(limit(READS_PER_MINUTE, MINUTE));
+  api.route("/", vaultRoutes(vaults, live, every(changes, limit(CALLS_PER_HOUR, HOUR))));
+  api.route(
+    "/",
+    setupRoutes(setups, {
+      changes,
+      proposals: limit(PROPOSALS_PER_MINUTE, MINUTE),
+      creations: limit(CREATIONS_PER_HOUR, HOUR),
     }),
-    async (c) => {
-      const request = Call.safeParse(await c.req.json().catch(() => null));
-      if (!request.success) return fail(c, 400, "BadRequest", z.prettifyError(request.error));
-      return c.json(await vaults.call(addressOf(c), request.data));
-    },
   );
+  api.all("*", nothingHere);
 
-  app.notFound((c) => fail(c, 404, "NotFound", "There is nothing here."));
+  const app = new Hono();
+  app.use(guard);
+  app.route("/api", api);
+  if (web) app.route("/", web);
+  app.notFound(nothingHere);
   app.onError((error, c) => {
+    if (error instanceof BadRequest) return fail(c, 400, "BadRequest", error.message);
     if (error instanceof NotAVault) return fail(c, 404, "NotAVault", error.message);
+    if (error instanceof NoSetup) return fail(c, 404, "NoSetup", error.message);
+    if (error instanceof NotYours) return fail(c, 403, "NotYours", error.message);
     if (error instanceof Refused) return fail(c, 409, error.code, error.message);
     log(`${c.req.method} ${c.req.path} failed`, error);
     if (error instanceof Unavailable) return fail(c, 503, "Unavailable", error.message);
@@ -92,17 +74,6 @@ export function createApp(vaults: Vaults, live: Live, visitor: (c: Context) => s
   return app;
 }
 
-function addressOf(c: Context): string {
-  const id = c.req.param("id") ?? "";
-  if (!StrKey.isValidContract(id)) throw new NotAVault();
-  return id;
-}
-
-function fail(
-  c: Context,
-  status: 400 | 404 | 409 | 413 | 502 | 503,
-  code: string,
-  message: string,
-) {
-  return c.json<ErrorReply>({ error: { code, message } }, status);
+function nothingHere(c: Context) {
+  return fail(c, 404, "NotFound", "There is nothing here.");
 }

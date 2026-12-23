@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { startBackend } from "./backend.ts";
-import { FakeStellar, VAULT } from "./stellar.ts";
+import { startBackend, work } from "./backend.ts";
+import { DAY, EVERYONE, FakeStellar, OPENS_AT, PAYMENT, VAULT } from "./stellar.ts";
+
+const ACME = [{ name: "Acme", wallet: VAULT }];
 
 let stellar: FakeStellar;
 let backend: ReturnType<typeof startBackend>;
@@ -45,20 +47,86 @@ describe("Watcher", () => {
     expect(heard).toHaveBeenCalledTimes(1);
   });
 
-  it("goes over the same changes again if it was interrupted", async () => {
+  const sealed = () => backend.vaults.saved(VAULT).questions[0]!.sealedBy.length;
+
+  it("reads what changed again until it has it, whatever goes wrong", async () => {
     const id = stellar.ask();
     await backend.vaults.view(VAULT);
     await backend.watcher.tick();
-    const bookmark = backend.store.bookmark();
 
     await stellar.sealAll(id, ["Ama"]);
-    vi.spyOn(stellar, "vault").mockRejectedValueOnce(new Error("down"));
-    await expect(backend.watcher.tick()).rejects.toThrow("down");
-    expect(backend.store.bookmark()).toBe(bookmark);
-
+    vi.spyOn(stellar, "question").mockRejectedValueOnce(new Error("down"));
     await backend.watcher.tick();
     expect(kinds()).toEqual(["asked", "sealed"]);
-    expect(backend.vaults.saved(VAULT).questions[0]!.sealedBy.length).toBe(1);
+    expect(sealed()).toBe(0);
+    await backend.watcher.tick();
+    expect(sealed()).toBe(1);
+
+    // This time the server we read from is behind the one that told us.
+    stellar.fallBehind();
+    await stellar.sealAll(id, ["Kofi"]);
+    await backend.watcher.tick();
+    expect(sealed()).toBe(1);
+    stellar.catchUp();
+    await backend.watcher.tick();
+    expect(sealed()).toBe(2);
+    const { question } = stellar.calls;
+    await backend.watcher.tick();
+    expect(stellar.calls.question).toBe(question);
+  });
+
+  it("goes on with the other vaults if one can't be read", async () => {
+    stellar.ask();
+    await backend.vaults.view(VAULT);
+    const other = stellar.addVault({ ...(await stellar.terms()).settings, payees: ACME });
+    await backend.vaults.view(other);
+    await backend.watcher.tick();
+    backend.store.expect(other, 0, stellar.ledger);
+    const { standing } = stellar;
+    vi.spyOn(stellar, "standing").mockImplementation((vault, tokens) =>
+      vault === other ? Promise.reject(new Error("broken")) : standing.call(stellar, vault, tokens),
+    );
+    await stellar.sealAll(1, ["Ama"]);
+    await backend.watcher.tick();
+    expect(sealed()).toBe(1);
+  });
+
+  it("looks once more at what expired, because it may have been decided just before", async () => {
+    const id = stellar.ask();
+    await backend.vaults.view(VAULT);
+    await backend.watcher.tick();
+    stellar.now_ = OPENS_AT + DAY - 1;
+    await stellar.open(VAULT, id, []);
+    // We were away for so long that Stellar has forgotten what was announced.
+    stellar.changes.length = 0;
+    stellar.now_ += 9 * DAY;
+    await backend.watcher.tick();
+    expect(backend.vaults.saved(VAULT).questions[0]!.status).toBe("no-match");
+    const { question } = stellar.calls;
+    await backend.watcher.tick();
+    expect(stellar.calls.question).toBe(question);
+  });
+
+  it("looks for money about once a minute while a payment lacks it", async () => {
+    await stellar.sealAll(stellar.ask(), EVERYONE);
+    await backend.vaults.view(VAULT);
+    stellar.balance = 1n;
+    stellar.now_ = OPENS_AT;
+    await work(backend.opener);
+    expect(backend.vaults.saved(VAULT).questions[0]!.short).not.toBeNull();
+    stellar.now_ += 1_000;
+    await work(backend.opener);
+    stellar.calls.standing = 0;
+    for (let i = 0; i < 60; i += 1) {
+      stellar.now_ += 4;
+      await backend.watcher.tick();
+    }
+    expect(stellar.calls.standing).toBe(4);
+    stellar.balance = PAYMENT.amount;
+    stellar.now_ += 60;
+    await backend.watcher.tick();
+    await work(backend.opener);
+    expect(stellar.paid).toEqual([PAYMENT]);
   });
 
   it("stops following a vault nobody has looked at for a week", async () => {

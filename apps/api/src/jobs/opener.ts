@@ -1,31 +1,31 @@
-import { DRAND, type DrandClient, openAnswers } from "@lionmouth/shared";
+import { DRAND, type DrandClient } from "@lionmouth/shared";
 
-import { Refused } from "../errors.ts";
 import { log } from "../log.ts";
 import type { Reader } from "../stellar/reader.ts";
-import type { Sender } from "../stellar/sender.ts";
+import type { Sender, Sent } from "../stellar/sender.ts";
 import type { DueQuestion, Store } from "../vaults/store.ts";
 import { type Clock, clock, type Vaults } from "../vaults/vaults.ts";
+import { answersOf, mostAlike, unlockAnswers, type Unlocked } from "./answers.ts";
+import { acting } from "./cant-act.ts";
+import { type Later, OnTime, STOP_FIRST } from "./on-time.ts";
 
-const AT_ONCE = 5;
+/** A question can't be opened for ever, so this keeps trying quite often. */
 const LONGEST_PAUSE = 5 * 60;
-/** After this many tries, tell people that something is in the way. */
-const PATIENCE = 3;
+/** For this long, the vault settles nothing while a sealed answer is left out. */
+const HEAD_START = 10 * 60;
+/** How often to look at a question that can't be decided. Someone may have opened it by hand. */
+const STUCK = 60 * 60;
 
 /**
- * Opens questions when their time comes.
- *
- * It uses only what anyone can read: the vault, and the key drand publishes. It keeps nothing it
- * would need after a crash, because the vault itself says what is still undecided and refuses to
- * decide anything twice.
+ * Opens questions when their time comes. It uses only what anyone can read: the vault, and the key
+ * drand publishes.
  */
 export class Opener {
-  readonly #store: Store;
   readonly #reader: Reader;
   readonly #sender: Sender;
-  readonly #vaults: Vaults;
   readonly #drand: DrandClient;
   readonly #now: Clock;
+  readonly onTime: OnTime;
 
   constructor(
     store: Store,
@@ -35,57 +35,59 @@ export class Opener {
     drand: DrandClient = DRAND,
     now: Clock = clock,
   ) {
-    this.#store = store;
     this.#reader = reader;
     this.#sender = sender;
-    this.#vaults = vaults;
     this.#drand = drand;
     this.#now = now;
+    this.onTime = new OnTime(store, vaults, now, {
+      status: "asked",
+      act: (due) => this.#open(due),
+      alreadyDone: ["AlreadyDecided"],
+      slow: "Opening this is taking longer than usual.",
+      longestPause: LONGEST_PAUSE,
+    });
   }
 
-  async tick(): Promise<void> {
-    const due = this.#store.due(this.#now(), AT_ONCE);
-    await Promise.all(due.map((question) => this.#open(question)));
+  async #open({ vault, id }: DueQuestion): Promise<Sent | Later | null> {
+    const found = await unlockAnswers(this.#reader, this.#drand, vault, id);
+    if (found.question.status.tag !== "Asked") return null;
+    const later = this.#holdBack(found);
+    if (later) return later;
+    const { answers, settings } = found;
+    const sent = await acting(
+      () => this.#sender.open(vault, id, answers),
+      mostAlike(answers).action,
+      settings,
+      this.#reader,
+      vault,
+    );
+    log(`Opened question ${id} of ${vault} in ${sent.transaction}`);
+    return sent;
   }
 
-  async #open(due: DueQuestion): Promise<void> {
-    const { vault, id } = due;
-    let lastCall = 0;
-    try {
-      const { settings, payees } = await this.#reader.vault(vault);
-      const signers = settings.signers.map((signer) => signer.wallet);
-      const { question, seals } = await this.#reader.question(vault, id, signers);
-      lastCall = Number(question.opens_at + settings.rules.wait);
-      if (question.status.tag === "Asked") {
-        const input = { vault, settings, payees, question, seals, drand: this.#drand };
-        const { answers } = await openAnswers(input);
-        const transaction = await this.#sender.open(vault, id, answers);
-        log(`Opened question ${id} of ${vault} in ${transaction}`);
-      }
-    } catch (error) {
-      this.#postpone(due, error, lastCall);
-    }
-    await this.#vaults.refresh(vault).catch((error: unknown) => log("Couldn't read back", error));
-  }
-
-  #postpone(due: DueQuestion, error: unknown, lastCall: number): void {
+  /**
+   * Whether an answer that can't be unlocked keeps the vault from deciding, and until when. The vault
+   * has the last word. This only avoids asking for what it would refuse, and tells people why.
+   */
+  #holdBack({ settings, question, answers, unusable }: Unlocked): Later | null {
+    if (unusable.length === 0) return null;
+    const { needed } = settings.rules;
+    const alike = mostAlike(answers).count;
+    const reason = `${answersOf(settings, unusable)} can't be unlocked`;
+    const it = unusable.length === 1 ? "it" : "them";
     const now = this.#now();
-    const pause = Math.min(2 ** (due.tries + 1), LONGEST_PAUSE);
-    const code = error instanceof Refused ? error.code : null;
-    // Someone else opened it first, which is just as good.
-    if (code === "AlreadyDecided") return;
-    if (code === "AnswersMissing" && now < lastCall) {
-      this.#store.tryAgain(
-        due,
-        lastCall,
-        "An answer couldn't be unlocked, and it could still change the result. Its signer can open it by hand.",
-      );
-    } else if (code === "PaymentFailed") {
-      this.#store.tryAgain(due, now + pause, (error as Refused).message);
-    } else {
-      const problem = due.tries >= PATIENCE ? "Opening this is taking longer than usual." : null;
-      this.#store.tryAgain(due, now + pause, problem);
+    if (alike < needed && alike + unusable.length >= needed) {
+      return {
+        at: now + STUCK,
+        problem: `${reason}, and nothing can be decided without ${it}. ${STOP_FIRST.asked}`,
+      };
     }
-    log(`Couldn't open question ${due.id} of ${due.vault}`, error);
+    const at = Number(question.opens_at) + HEAD_START;
+    if (now >= at) return null;
+    const next = alike < needed ? "" : " It then starts to wait, and any signer can stop it.";
+    return {
+      at,
+      problem: `${reason}. Ten minutes after the opening time, this goes on without ${it}.${next}`,
+    };
   }
 }

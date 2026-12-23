@@ -1,13 +1,13 @@
-import type { VaultView } from "@lionmouth/shared";
+import type { VaultView, WalletView } from "@lionmouth/shared";
 import type { Hono } from "hono";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readConfig } from "../src/config.ts";
 import { Unavailable } from "../src/errors.ts";
 import { createApp } from "../src/http/app.ts";
-import { rateLimit } from "../src/http/rate-limit.ts";
+import { rateLimit, visitorAt } from "../src/http/rate-limit.ts";
 import { startBackend } from "./backend.ts";
-import { FakeStellar, VAULT } from "./stellar.ts";
+import { FakeStellar, keys, VAULT } from "./stellar.ts";
 
 let stellar: FakeStellar;
 let backend: ReturnType<typeof startBackend>;
@@ -17,17 +17,18 @@ beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => {});
   stellar = new FakeStellar();
   backend = startBackend(stellar);
-  app = createApp(backend.vaults, backend.live, () => "someone");
+  app = backend.app;
 });
+afterEach(() => vi.useRealTimers());
 
 const post = (body: string, vault = VAULT) =>
-  app.request(`/vaults/${vault}/calls`, { method: "POST", body });
+  app.request(`/api/vaults/${vault}/calls`, { method: "POST", body });
 const code = async (reply: Response) =>
   [reply.status, ((await reply.json()) as { error: { code: string } }).error.code] as const;
 
 describe("the web server", () => {
   it("shows a vault to any page", async () => {
-    const reply = await app.request(`/vaults/${VAULT}`, {
+    const reply = await app.request(`/api/vaults/${VAULT}`, {
       headers: { Origin: "https://a.example" },
     });
     expect(reply.status).toBe(200);
@@ -36,22 +37,17 @@ describe("the web server", () => {
   });
 
   it("explains what it can't find", async () => {
-    expect(await code(await app.request("/vaults/nonsense"))).toEqual([404, "NotAVault"]);
+    expect(await code(await app.request("/api/vaults/nonsense"))).toEqual([404, "NotAVault"]);
+    expect(await code(await app.request("/api/other"))).toEqual([404, "NotFound"]);
     expect(await code(await app.request("/other"))).toEqual([404, "NotFound"]);
+    expect((await app.request("/api/health")).status).toBe(200);
   });
 
   it("passes on the vault's refusals", async () => {
     const id = stellar.ask();
     const seals = [await stellar.prepare(id, "Ama"), await stellar.prepare(id, "Ama")];
     const [first, second] = seals.map((seal) =>
-      JSON.stringify({
-        type: "seal",
-        question: id,
-        signer: seal.signer,
-        hash: Buffer.from(seal.hash).toString("hex"),
-        signature: Buffer.from(seal.signature).toString("hex"),
-        locked: new TextDecoder().decode(seal.locked),
-      }),
+      JSON.stringify({ transaction: stellar.sign(() => stellar.seal(id, "Ama", seal)) }),
     );
     expect((await post(first!)).status).toBe(200);
     expect(await code(await post(second!))).toEqual([409, "AlreadySealed"]);
@@ -60,44 +56,73 @@ describe("the web server", () => {
   it.each([
     ["nothing", ""],
     ["text", "hello"],
-    ["an unknown call", JSON.stringify({ type: "open" })],
-    ["a missing field", JSON.stringify({ type: "seal", question: 1 })],
-    ["an extra field", JSON.stringify({ type: "transaction", transaction: "AAAA", fee: 1 })],
-    ["something that isn't base64", JSON.stringify({ type: "transaction", transaction: "%" })],
+    ["a missing field", "{}"],
+    ["an extra field", JSON.stringify({ transaction: "AAAA", fee: 1 })],
+    ["something that isn't base64", JSON.stringify({ transaction: "%" })],
   ])("refuses %s without asking Stellar", async (_, body) => {
     expect(await code(await post(body))).toEqual([400, "BadRequest"]);
-    expect(stellar.calls.vault).toBe(0);
+    expect(stellar.calls.standing).toBe(0);
   });
 
   it("refuses a very large request", async () => {
-    expect(await code(await post("x".repeat(40_000)))).toEqual([413, "TooLarge"]);
+    const largest = 48 * 1024;
+    expect(await code(await post("x".repeat(largest)))).toEqual([400, "BadRequest"]);
+    expect(await code(await post("x".repeat(largest + 1)))).toEqual([413, "TooLarge"]);
   });
 
   it("keeps the details of its own failures to itself", async () => {
     stellar.readerDown = true;
-    const reply = await app.request(`/vaults/${VAULT}`);
+    const reply = await app.request(`/api/vaults/${VAULT}`);
     expect(reply.status).toBe(502);
     expect(await reply.text()).not.toContain("fetch failed");
     vi.spyOn(stellar, "check").mockRejectedValue(new Unavailable("Too many calls are waiting."));
-    expect(await code(await app.request(`/vaults/${VAULT}`))).toEqual([503, "Unavailable"]);
+    expect(await code(await app.request(`/api/vaults/${VAULT}`))).toEqual([503, "Unavailable"]);
   });
 
-  it("allows each visitor a fair share", async () => {
+  it("allows each visitor a fair share, by the minute and by the hour", async () => {
+    const start = Date.UTC(2026, 11, 1);
+    vi.useFakeTimers({ now: start, toFake: ["Date"] });
     let who = "a";
-    app = createApp(backend.vaults, backend.live, () => who);
-    const send = () => post(JSON.stringify({ type: "transaction", transaction: "%" }));
-    for (let i = 0; i < 30; i += 1) expect((await send()).status).toBe(400);
+    app = createApp(backend.vaults, backend.setups, backend.live, () => who);
+    const send = () => post(JSON.stringify({ transaction: "%" }));
+    const sendAll = async () => {
+      let count = 0;
+      while ((await send()).status !== 429) count += 1;
+      return count;
+    };
+    const counts: number[] = [];
+    for (let minute = 0; minute < 5; minute += 1) {
+      vi.setSystemTime(start + minute * 60_000);
+      counts.push(await sendAll());
+    }
+    // A hundred in an hour, or one visitor could spend all our money in minutes.
+    expect(counts).toEqual([30, 30, 30, 10, 0]);
     const refused = await send();
-    expect(refused.headers.get("Retry-After")).toMatch(/^\d+$/);
-    expect(await code(refused)).toEqual([429, "TooMany"]);
+    expect(refused.headers.get("Retry-After")).toBe(String(56 * 60));
+    expect(await refused.json()).toEqual({
+      error: { code: "TooMany", message: "That was a lot at once. Please wait 56 minutes." },
+    });
     who = "b";
+    expect((await send()).status).toBe(400);
+    who = "a";
+    vi.setSystemTime(start + 3_600_000);
     expect((await send()).status).toBe(400);
   });
 
-  it("starts counting again each minute", async () => {
+  it("lists a wallet's vaults, and refuses what isn't a wallet", async () => {
+    stellar.ask();
+    await backend.vaults.view(VAULT);
+    const reply = await app.request(`/api/wallets/${keys.Ama.publicKey()}/vaults`);
+    expect(((await reply.json()) as WalletView).vaults.map(({ id }) => id)).toEqual([VAULT]);
+    const wrong = await app.request(`/api/wallets/${VAULT}/vaults`);
+    expect(await code(wrong)).toEqual([400, "BadRequest"]);
+  });
+
+  it("starts counting again when the time is over", async () => {
     let now = 59;
     const limit = rateLimit(
       1,
+      60,
       () => "a",
       () => now,
     );
@@ -111,9 +136,23 @@ describe("the web server", () => {
   });
 });
 
+describe("telling visitors apart", () => {
+  it.each([
+    ["192.0.2.7", "192.0.2.7"],
+    ["::ffff:192.0.2.7", "::ffff:192.0.2.7"],
+    ["2001:db8:1:2:3:4:5:6", "2001:db8:1:2"],
+    ["2001:db8:1:2::9", "2001:db8:1:2"],
+    ["2001:db8::9", "2001:db8:0:0"],
+    ["::1", "0:0:0:0"],
+    ["unknown", "unknown"],
+  ])("knows %s as %s", (address, visitor) => {
+    expect(visitorAt(address)).toBe(visitor);
+  });
+});
+
 describe("live updates", () => {
   it("sends the vault at once, then again after each change, and ends when the server stops", async () => {
-    const reply = await app.request(`/vaults/${VAULT}/live`);
+    const reply = await app.request(`/api/vaults/${VAULT}/live`);
     expect(reply.headers.get("Content-Type")).toContain("text/event-stream");
     const updates = readUpdates(reply);
     expect((await updates.next()).value).toHaveLength(0);

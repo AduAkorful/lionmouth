@@ -1,0 +1,121 @@
+import type { QuestionView } from "@lionmouth/shared";
+import { Link } from "wouter";
+
+import { answers } from "../data/keep.ts";
+import { whenOf } from "../data/time.ts";
+import { explorer } from "../data/words.ts";
+import { Countdown, useNow } from "../ui/clock.tsx";
+import { usePage } from "../ui/page.ts";
+import { AnswerTable } from "./answer-table.tsx";
+import { outcomeOf } from "./outcome.ts";
+import { ROOM, Scene } from "./scene.tsx";
+import { StopButton } from "./stop-button.tsx";
+import { type Tally, tallyOf } from "./tally.ts";
+import { useVaultHere } from "./vault-context.tsx";
+import { changedAt, isDone, isWaiting } from "./words.ts";
+
+/** Within this long, the page counts down to it. */
+const SOON = 86_400;
+
+/** What the answers added up to, once they are open. */
+export function ResultScreen({ question }: { question: QuestionView }) {
+  const { vault, people, me } = useVaultHere();
+  const now = useNow();
+  const tally = tallyOf(question, people);
+  const { status } = question;
+  const made = question.history.find(({ kind }) => isDone(kind));
+  const last = question.history.at(-1);
+  const proof = made ?? (status === "asked" ? undefined : last);
+  const stoppable = status === "waiting" && me !== null;
+  const until = question.waitsUntil ?? now;
+  const counting = isWaiting(question, now) && until - now < SOON;
+  const { title, says } = outcomeOf(vault, question, tally, now, { stop: !(counting && me) });
+  const paid = question.action?.kind !== "call";
+  const heading = usePage(question.label, question.id);
+  const done =
+    status === "done" ? (paid ? "paid" : "called") : status === "stopped" ? "stopped" : null;
+  const lost =
+    me !== null &&
+    tally.missing.includes(me) &&
+    answers.find(vault.id, question.id, me.wallet!) !== null;
+  const place = people.length > ROOM ? "one-request tall" : "one-request";
+
+  return (
+    <main>
+      {/* On a phone, what can be stopped comes before the picture of it. */}
+      <section className={stoppable ? `${place} urgent` : place}>
+        <div className="words">
+          <p className="soft">
+            {question.label}
+            {done && `, ${done} ${whenOf(changedAt(question), now)}`}
+          </p>
+          <h1 ref={heading} tabIndex={-1}>
+            {title}
+          </h1>
+          <p className="hidden" role="status">
+            {title}
+          </p>
+          <p>{says}</p>
+          {counting && (
+            <p className="tally">
+              {me ? "You can still stop it for " : paid ? "It is paid in " : "The call is made in "}
+              <Countdown until={until} />
+            </p>
+          )}
+          {question.problem && status === "waiting" && (
+            <p className="note bad">
+              <span>{question.problem}</span>
+              {question.short && (
+                <Link href="/add-money" className="btn slim">
+                  Add money
+                </Link>
+              )}
+            </p>
+          )}
+          {lost && (
+            <p className="note bad">
+              <span>
+                You signed an answer, but it didn't reach the vault in time, so it didn't count.
+              </span>
+            </p>
+          )}
+          {stoppable && (
+            <div className="row">
+              <StopButton question={question} me={me} />
+            </div>
+          )}
+          <p className="tally">{score(question, tally, people.length)}</p>
+          <AnswerTable question={question} tally={tally} />
+          <div className="row">
+            {me && ["no-match", "stopped", "expired"].includes(status) && (
+              <Link className="btn" href={`/ask?label=${encodeURIComponent(question.label)}`}>
+                Ask again
+              </Link>
+            )}
+            {proof && (
+              <a
+                className={status === "done" ? "btn line" : "link"}
+                href={explorer.transaction(proof.transaction)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                See it on Stellar
+              </a>
+            )}
+            <Link href="/" className="link">
+              Back to requests
+            </Link>
+          </div>
+        </div>
+        <Scene question={question} tally={tally} />
+      </section>
+    </main>
+  );
+}
+
+function score(question: QuestionView, tally: Tally, total: number): string {
+  const { agreed } = tally;
+  return agreed.length > 0
+    ? `${agreed.length} of ${total} signatures match`
+    : `${question.sealedBy.length} of ${total} signed`;
+}

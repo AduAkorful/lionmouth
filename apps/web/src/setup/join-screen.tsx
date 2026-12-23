@@ -1,0 +1,465 @@
+import { hasJoined, type SetupView, writeJoin } from "@lionmouth/shared";
+import { useMutation } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "wouter";
+
+import { useAccount } from "../account/account-context.tsx";
+import { useWallet } from "../account/use-wallet.ts";
+import { api, ApiError } from "../data/api.ts";
+import { useNewVault } from "../data/checks.ts";
+import { toHex } from "../data/hex.ts";
+import { setups } from "../data/keep.ts";
+import { peopleOf } from "../data/people.ts";
+import { useSetup, useShowSetup } from "../data/queries.ts";
+import { dateOf } from "../data/time.ts";
+import { count, list, reasonOf, short } from "../data/words.ts";
+import { Button } from "../ui/button.tsx";
+import { CopyButton } from "../ui/copy.tsx";
+import { Dialog } from "../ui/dialog.tsx";
+import { Face } from "../ui/face.tsx";
+import { Header } from "../ui/header.tsx";
+import { Needed } from "../ui/needed.tsx";
+import { Message } from "../ui/not-found.tsx";
+import { usePage } from "../ui/page.ts";
+import { Ring, Seats } from "../ui/ring.tsx";
+import { vaultParts } from "../vault/question-parts.ts";
+import { current, makeTestWallet, type Wallet } from "../wallet/index.ts";
+import { Hint } from "../ui/hint.tsx";
+import { TermsTable } from "./terms-table.tsx";
+
+/** Where the signers of a new vault read its terms and take their seats. */
+export function JoinScreen({ id }: { id: string }) {
+  const { data: setup, error, refetch } = useSetup(id);
+  const gone = error instanceof ApiError && error.code === "NoSetup";
+  if (setup && !gone) return <Setup setup={setup} offline={error !== null} />;
+  return (
+    <>
+      <Header />
+      {error ? (
+        <Message
+          title="This invite can't be shown"
+          onRetry={
+            error instanceof ApiError && error.code === "Offline" ? () => void refetch() : undefined
+          }
+        >
+          {reasonOf(error)}
+        </Message>
+      ) : (
+        <p className="loading" role="status">
+          Reading the invite
+        </p>
+      )}
+    </>
+  );
+}
+
+function Setup({ setup, offline }: { setup: SetupView; offline: boolean }) {
+  const { id, terms, seats, vault, creating } = setup;
+  const wallet = useWallet();
+  const people = peopleOf(seats, wallet?.address ?? null);
+  const mine = people.find((person) => person.isMe) ?? null;
+  const free = people.filter((person) => person.wallet === null);
+  const ownerCode = setups.find(id)?.ownerCode ?? null;
+  const { join, problem: joinProblem, busy } = useJoin(setup);
+  const forged = seats.filter(
+    ({ wallet, signature, quantumSafe }, seat) =>
+      wallet && !hasJoined(id, terms, seat, { wallet, signature: signature ?? "", quantumSafe }),
+  );
+  useEffect(() => setups.keep({ id, name: terms.name, ownerCode: null }), [id, terms.name]);
+
+  const title = vault
+    ? `${terms.name} is ready`
+    : creating
+      ? "Your vault is being created"
+      : free.length === 0
+        ? "Everyone is in"
+        : mine
+          ? `You're in. ${count(free.length)} to go`
+          : ownerCode
+            ? "Invite the signers"
+            : `Join ${terms.name}`;
+  // It starts at the top again for whoever just joined, but not each time someone else does.
+  const heading = usePage(terms.name, `${mine?.index} ${vault}`);
+  /** Someone who was sent the link, and hasn't taken a seat. They read the terms first. */
+  const isJoining = !vault && !creating && !mine && !ownerCode && free.length > 0;
+
+  return (
+    <>
+      <Header {...(mine && { colour: mine.colour })} />
+      {offline && !vault && (
+        <p className="note bad slim" role="status">
+          <span>
+            The connection to Lionmouth was lost, so this may be out of date. Trying again.
+          </span>
+        </p>
+      )}
+      <main>
+        <section className="one-request tall">
+          <div className="words">
+            <div className="title">
+              <p className="soft">
+                {title.includes(terms.name) ? "" : `${terms.name}, `}
+                {terms.needed}-of-{seats.length} multisig
+              </p>
+              <h1 ref={heading} tabIndex={-1}>
+                {title}
+              </h1>
+              <p className="hidden" role="status">
+                {title}
+              </p>
+            </div>
+            {vault ? (
+              <Ready setup={setup} vault={vault} />
+            ) : (
+              <p>
+                {creating
+                  ? "This takes about 15 seconds. The page shows the vault as soon as it is there."
+                  : free.length === 0
+                    ? ownerCode
+                      ? "All the signers have signed the terms below. Create the vault, and it is theirs."
+                      : "All the signers have signed the terms below. Whoever sent you the link can create the vault now."
+                    : mine
+                      ? `Waiting for ${list(free.map(({ name }) => name))}. They join with the same link.`
+                      : ownerCode
+                        ? "Send everyone the link. Each signer picks their own name and signs the terms with their own wallet. If you are one of them, join below too."
+                        : `You're asked to be one of ${seats.length} signers of a shared wallet on Stellar. Each time it should do something, every signer writes down what exactly, without seeing the others.`}
+              </p>
+            )}
+            {forged.length > 0 && (
+              <p className="note bad" role="alert">
+                <span>
+                  <b>Don't go on.</b> The signature of {list(forged.map(({ name }) => name))} isn't
+                  right, so they may not have joined at all.
+                </span>
+              </p>
+            )}
+            {!isJoining && !vault && free.length > 0 && <Invite id={id} />}
+            {isJoining && (
+              <>
+                <h2>What everyone agrees to</h2>
+                <TermsTable terms={terms} signers={false} />
+                <h2>Which one are you?</h2>
+                <p className="soft">
+                  Your wallet signs one sentence to prove that it's you. It moves no money.
+                </p>
+              </>
+            )}
+            <table className="lines seats">
+              <caption className="hidden">The signers</caption>
+              <tbody>
+                {people.map((person) => (
+                  <tr key={person.index}>
+                    <th scope="row">
+                      <span className="who">
+                        <Face of={person.wallet ?? person.name} colour={person.colour} />
+                        <span>{person.name}</span>
+                        {person.isMe && <span className="soft">you</span>}
+                      </span>
+                    </th>
+                    <td className="end">
+                      {person.wallet ? (
+                        <>
+                          <span className="mono soft">{short(person.wallet)}</span>
+                          {seats[person.index]!.quantumSafe && (
+                            <span className="small soft block">Quantum-safe key</span>
+                          )}
+                        </>
+                      ) : (
+                        <SeatAction
+                          name={person.name}
+                          keptFor={terms.signers[person.index]!.wallet}
+                          wallet={wallet}
+                          joined={mine !== null}
+                          alone={ownerCode !== null && !creating}
+                          busy={busy}
+                          onJoin={(make) => join.mutate({ seat: person.index, make })}
+                        />
+                      )}
+                    </td>
+                    {ownerCode && !vault && !creating && (
+                      <td className="end">
+                        {person.wallet && (
+                          <FreeSeat
+                            setup={id}
+                            seat={person.index}
+                            name={person.name}
+                            code={ownerCode}
+                          />
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <Hint busy={busy}>{joinProblem}</Hint>
+            {!vault && ownerCode && (
+              <Owner setup={setup} code={ownerCode} ready={free.length === 0 && !forged.length} />
+            )}
+            {!isJoining && (
+              <>
+                <h2>What everyone agrees to</h2>
+                <TermsTable terms={terms} signers={false} />
+              </>
+            )}
+            {!vault && !creating && (
+              <p className="small soft">
+                These terms can't be edited. If something is wrong, start again. An unfinished
+                invite is deleted on {dateOf(setup.expiresAt)}.
+              </p>
+            )}
+          </div>
+          <div className="scene sticky">
+            <Ring
+              parts={vaultParts(vault ?? id, people, vault !== null)}
+              count={people.length}
+              seats={
+                <Seats
+                  people={people}
+                  standing={({ wallet }) => (wallet ? "signed" : "absent")}
+                  words={({ wallet }) => (wallet ? "Joined" : "Not here yet")}
+                />
+              }
+            >
+              <Needed needed={terms.needed} of={seats.length} />
+            </Ring>
+          </div>
+        </section>
+      </main>
+    </>
+  );
+}
+
+/** Asks a wallet to sign the terms, and takes the seat with that signature. */
+function useJoin({ id, terms, seats }: SetupView) {
+  const { signJoin } = useAccount();
+  const showSetup = useShowSetup();
+  const [busy, setBusy] = useState<string | null>(null);
+  const join = useMutation({
+    mutationFn: async ({ seat, make }: { seat: number; make: boolean }) => {
+      const { name } = terms.signers[seat]!;
+      if (make) setBusy(`Making a test wallet for ${name}.`);
+      // Read here, because someone may have connected it a moment ago just for this.
+      // The others get the same kind of key as whoever is playing them.
+      const joining = make
+        ? await makeTestWallet(name, current()?.quantumSafe !== undefined)
+        : current();
+      if (!joining) throw new Error("Connect a wallet first.");
+      const already = seats.find(({ wallet }) => wallet === joining.address);
+      if (already) throw new Error(`This wallet has joined already, as ${already.name}.`);
+      setBusy("Waiting for your wallet.");
+      const key = joining.quantumSafe?.key.values[0];
+      const { signature, quantumSafe } = await signJoin(
+        writeJoin(id, terms, seat, key ? toHex(key) : null),
+        {
+          advice:
+            "Check the vault's name and your own name. The codes stand for the terms on this page.",
+        },
+      );
+      setBusy("Taking the seat.");
+      return api.join(id, {
+        seat,
+        wallet: joining.address,
+        signature: toHex(signature),
+        quantumSafe:
+          quantumSafe?.tag === "MlDsa65"
+            ? { key: toHex(quantumSafe.values[0]), signature: toHex(quantumSafe.values[1]) }
+            : null,
+      });
+    },
+    onSuccess: showSetup,
+    onSettled: () => setBusy(null),
+  });
+  return { join, busy, problem: join.error && reasonOf(join.error) };
+}
+
+function SeatAction(props: {
+  name: string;
+  /** Only this wallet can take the seat. */
+  keptFor: string | null;
+  wallet: Wallet | null;
+  /** Whoever is looking has a seat already. */
+  joined: boolean;
+  /** They started this vault, so they may be trying it alone and want to play the others. */
+  alone: boolean;
+  busy: string | null;
+  onJoin: (makeTestWallet: boolean) => void;
+}) {
+  const { name, keptFor, wallet, joined, alone, busy, onJoin } = props;
+  const { connect } = useAccount();
+  if (keptFor && wallet && keptFor !== wallet.address) {
+    return (
+      <span className="soft small">
+        Only <span className="mono">{short(keptFor)}</span> can join
+      </span>
+    );
+  }
+  if (joined) {
+    return alone && wallet?.kind === "test" && !keptFor ? (
+      <Button className="link" busy={busy !== null} onClick={() => onJoin(true)}>
+        Sign as them too<span className="hidden">: {name}</span>
+      </Button>
+    ) : (
+      <span className="soft">Not here yet</span>
+    );
+  }
+  const join = () => onJoin(false);
+  return (
+    <Button
+      className="btn slim"
+      busy={busy !== null}
+      onClick={() => (wallet ? join() : connect({ name, then: join }))}
+    >
+      That's me<span className="hidden">: {name}</span>
+    </Button>
+  );
+}
+
+function Invite({ id }: { id: string }) {
+  const link = `${location.origin}/join/${id}`;
+  return (
+    <div className="note">
+      <span className="mono whole">{link}</span>
+      <CopyButton text={link} className="btn slim">
+        Copy the invite link
+      </CopyButton>
+    </div>
+  );
+}
+
+function FreeSeat(props: { setup: string; seat: number; name: string; code: string }) {
+  const { setup, seat, name, code } = props;
+  const showSetup = useShowSetup();
+  const [asking, setAsking] = useState(false);
+  const free = useMutation({
+    mutationFn: () => api.freeSeat(setup, seat, code),
+    onSuccess: (setup) => {
+      showSetup(setup);
+      setAsking(false);
+    },
+  });
+  return (
+    <>
+      <button type="button" className="link small soft" onClick={() => setAsking(true)}>
+        Remove<span className="hidden"> {name}</span>
+      </button>
+      {asking && (
+        <Dialog title={`Remove ${name}?`} onClose={free.isPending ? null : () => setAsking(false)}>
+          <p>
+            Do this if the wrong person joined as {name}. Whoever opens the link next can join in
+            their place, so ask {name} which wallet is theirs.
+          </p>
+          <div className="row">
+            <Button className="btn" busy={free.isPending} onClick={() => free.mutate()}>
+              Remove {name}
+            </Button>
+            {!free.isPending && (
+              <button type="button" className="link" onClick={() => setAsking(false)}>
+                Keep them
+              </button>
+            )}
+          </div>
+          <Hint>{free.error && reasonOf(free.error)}</Hint>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+/** What only the person who started the setup can do. */
+function Owner({ setup, code, ready }: { setup: SetupView; code: string; ready: boolean }) {
+  const [, go] = useLocation();
+  const showSetup = useShowSetup();
+  const [cancelling, setCancelling] = useState(false);
+  const create = useMutation({
+    mutationFn: () => api.create(setup.id, code),
+    onSuccess: showSetup,
+  });
+  const busy = create.isPending || setup.creating;
+  const cancel = useMutation({
+    mutationFn: () => api.cancel(setup.id, code),
+    onSuccess: () => {
+      setups.forget(setup.id);
+      go("/vaults");
+    },
+  });
+  return (
+    <>
+      <div className="row">
+        <Button className="btn" disabled={!ready} busy={busy} onClick={() => create.mutate()}>
+          {busy ? "Creating it on Stellar" : "Create the vault"}
+        </Button>
+        {!busy && (
+          <button type="button" className="link" onClick={() => setCancelling(true)}>
+            Cancel the invite
+          </button>
+        )}
+      </div>
+      {create.error ? (
+        <Hint>{reasonOf(create.error)}</Hint>
+      ) : (
+        <p className="small soft">
+          {busy
+            ? "This takes about 15 seconds."
+            : ready
+              ? "Check that you know every wallet above. Lionmouth pays the fee."
+              : "You can create the vault once everyone has joined."}
+        </p>
+      )}
+      {cancelling && (
+        <Dialog
+          title="Cancel this invite?"
+          onClose={cancel.isPending ? null : () => setCancelling(false)}
+        >
+          <p>The link stops working, and everyone who joined would have to join again.</p>
+          <div className="row">
+            <Button className="btn stop" busy={cancel.isPending} onClick={() => cancel.mutate()}>
+              Cancel the invite
+            </Button>
+            {!cancel.isPending && (
+              <button type="button" className="link" onClick={() => setCancelling(false)}>
+                Keep it
+              </button>
+            )}
+          </div>
+          <Hint>{cancel.error && reasonOf(cancel.error)}</Hint>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+/** The vault exists. Before anyone uses it, their browser checks that it is what they signed. */
+function Ready({ setup, vault }: { setup: SetupView; vault: string }) {
+  const check = useNewVault(setup);
+  if (check.data) {
+    return (
+      <p className="note bad" role="alert">
+        <span>
+          <b>Don't use this vault.</b> It isn't what you all signed. {check.data}
+        </span>
+      </p>
+    );
+  }
+  return (
+    <>
+      <p role="status">
+        {check.data === null
+          ? "Your browser read the new vault from Stellar, and it is exactly what everyone signed."
+          : check.error
+            ? "Your browser couldn't reach Stellar to check the new vault yet. Trying again."
+            : "Your browser is checking the new vault on Stellar."}
+      </p>
+      {check.data === null && (
+        <div className="row">
+          <Link className="btn" href={`/v/${vault}`}>
+            Open the vault
+          </Link>
+          <Link className="link" href={`/v/${vault}/add-money`}>
+            Add money
+          </Link>
+        </div>
+      )}
+    </>
+  );
+}

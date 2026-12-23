@@ -1,0 +1,126 @@
+import { ASSETS, formatAmount, type KnownAsset } from "@lionmouth/shared";
+import { useMutation, useQuery } from "@tanstack/react-query";
+
+import { send, writeAccept } from "../data/calls.ts";
+import { reasonOf } from "../data/words.ts";
+import { CopyButton } from "../ui/copy.tsx";
+import { Dialog } from "../ui/dialog.tsx";
+import { fund, readAccount } from "../wallet/account.ts";
+import { disconnect, type Wallet } from "../wallet/index.ts";
+import { Button } from "../ui/button.tsx";
+import { useAccount } from "./account-context.tsx";
+import { TestWallets } from "./test-wallets.tsx";
+import { Hint } from "../ui/hint.tsx";
+
+const [XLM, USDC] = (["XLM", "USDC"] as const).map((name) =>
+  ASSETS.find(({ code }) => code === name)!,
+) as [KnownAsset, KnownAsset];
+export const CIRCLE_FAUCET = "https://faucet.circle.com";
+
+export const useBalances = (address: string | null) =>
+  useQuery({
+    queryKey: ["account", address],
+    queryFn: () => readAccount(address!),
+    enabled: address !== null,
+    refetchInterval: 15_000,
+  });
+
+export function AccountDialog({ wallet, onClose }: { wallet: Wallet; onClose: () => void }) {
+  const { connect, signTransaction } = useAccount();
+  const account = useBalances(wallet.address);
+  const getMoney = useMutation({
+    mutationFn: () => fund(wallet.address),
+    onSettled: () => account.refetch(),
+  });
+  const acceptUsdc = useMutation({
+    mutationFn: async () => {
+      const written = await writeAccept(wallet.address, USDC.code, USDC.issuer!);
+      return send(await signTransaction(written, "Let this wallet hold USDC, issued by Circle."));
+    },
+    onSettled: () => account.refetch(),
+  });
+  const problem = account.error ?? getMoney.error ?? acceptUsdc.error;
+  const { data } = account;
+  const unread = account.error ? "Unknown" : "Reading";
+
+  return (
+    <Dialog title={wallet.name ?? wallet.label} onClose={onClose}>
+      <div className="whole-width">
+        <p className="mono whole">{wallet.address}</p>
+        <CopyButton text={wallet.address}>Copy the address</CopyButton>
+      </div>
+      <table className="lines">
+        <tbody>
+          <tr>
+            <th scope="row">XLM</th>
+            <td className="end">{data ? formatAmount(data.xlm, XLM.decimals) : unread}</td>
+          </tr>
+          <tr>
+            <th scope="row">USDC</th>
+            <td className="end">
+              {!data ? (
+                unread
+              ) : data.usdc !== null ? (
+                formatAmount(data.usdc, USDC.decimals)
+              ) : (
+                <Button
+                  className="link"
+                  disabled={!data.exists}
+                  busy={acceptUsdc.isPending}
+                  onClick={() => acceptUsdc.mutate()}
+                >
+                  {acceptUsdc.isPending ? "Setting it up" : "Set up USDC"}
+                </Button>
+              )}
+            </td>
+          </tr>
+          {wallet.quantumSafe && (
+            <tr>
+              <th scope="row">Quantum-safe key</th>
+              <td className="end">Yes, for signing answers</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+      {data && !data.exists && (
+        <p className="note bad">
+          <span>This wallet is empty, so Stellar doesn't know it yet. Get test XLM first.</span>
+        </p>
+      )}
+      <Hint>{problem && reasonOf(problem)}</Hint>
+      <div className="row">
+        <Button className="btn slim" busy={getMoney.isPending} onClick={() => getMoney.mutate()}>
+          {getMoney.isPending ? "Asking for test XLM" : "Get test XLM"}
+        </Button>
+        {data?.usdc !== null && data && (
+          <a className="link" href={CIRCLE_FAUCET} target="_blank" rel="noreferrer">
+            Get test USDC from Circle
+          </a>
+        )}
+      </div>
+      <TestWallets title="Switch to" onSwitch={onClose} />
+      <div className="row">
+        <button
+          type="button"
+          className="link"
+          onClick={() => {
+            onClose();
+            connect();
+          }}
+        >
+          Use another wallet
+        </button>
+        <button
+          type="button"
+          className="link"
+          onClick={() => {
+            disconnect();
+            onClose();
+          }}
+        >
+          Disconnect
+        </button>
+      </div>
+    </Dialog>
+  );
+}

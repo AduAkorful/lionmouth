@@ -7,6 +7,7 @@
   "scripts": {
     "check": "tsc --noEmit",
     "first-payment": "node first-payment.ts",
+    "first-call": "node first-call.ts",
     "backend-payment": "node backend-payment.ts"
   },
   "dependencies": {

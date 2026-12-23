@@ -16,6 +16,7 @@
     "generate": "stellar contract build --locked && pnpm --filter @lionmouth/shared run generate",
     "start": "pnpm run build && pnpm --filter @lionmouth/api run start",
     "testnet": "pnpm run build && pnpm --filter @lionmouth/scripts run first-payment",
+    "testnet:call": "pnpm run build && pnpm --filter @lionmouth/scripts run first-call",
     "testnet:backend": "pnpm run build && pnpm --filter @lionmouth/scripts run backend-payment"
   },
   "devDependencies": {

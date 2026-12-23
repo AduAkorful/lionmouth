@@ -3,9 +3,10 @@
  * written as text, because JSON can't hold large numbers exactly. Times are in seconds since 1970.
  */
 
-/** "expired" means nobody opened the question in time. Nothing moved. */
-export type QuestionStatus = "asked" | "waiting" | "paid" | "no-match" | "expired";
-export type ChangeKind = "asked" | "sealed" | "waiting" | "paid" | "no-match";
+/** "expired" means nobody opened the question, or ran what it decided, in time. Nothing moved. */
+export type QuestionStatus = "asked" | "waiting" | "done" | "stopped" | "no-match" | "expired";
+export type ChangeKind =
+  "asked" | "sealed" | "waiting" | "paid" | "called" | "stopped" | "no-match";
 
 export interface PaymentView {
   payee: string;
@@ -13,10 +14,25 @@ export interface PaymentView {
   amount: string;
 }
 
+/** A call to a contract on the vault's list. */
+export interface CallView {
+  /** The contract's name in the list. */
+  contract: string;
+  function: string;
+  /** What the contract calls its arguments. */
+  names: string[];
+  /** The arguments in Stellar's own format, in base64. `sayArguments` puts them into words. */
+  args: string;
+  /** The only money that may leave the vault during the call, and which contract or payee gets it. */
+  money: PaymentView[];
+}
+
+export type ActionView = ({ kind: "pay" } & PaymentView) | ({ kind: "call" } & CallView);
+
 /** Something that happened to a question, and the transaction that proves it. */
 export interface ChangeView {
   kind: ChangeKind;
-  /** Who asked, or whose answer was sealed. */
+  /** Who asked, whose answer was sealed, or who stopped it. */
   signer: string | null;
   transaction: string;
   at: number;
@@ -32,48 +48,137 @@ export interface QuestionView {
   /** The wallets of everyone who has sealed an answer. */
   sealedBy: string[];
   /** Empty until the question is opened. */
-  answers: { signer: string; payment: PaymentView }[];
-  /** What was paid, or is waiting to be. */
-  payment: PaymentView | null;
+  answers: { signer: string; action: ActionView }[];
+  /** What was done, is waiting to be, or was stopped. */
+  action: ActionView | null;
   waitsUntil: number | null;
-  /** Why the question hasn't been opened yet, if something is in the way. */
+  /** The signer who stopped it. */
+  stoppedBy: string | null;
+  /** Why the question hasn't been opened, or what it decided isn't done, if something is in the way. */
   problem: string | null;
+  /** How much more the vault needs before it can be done, if that is what is in the way. */
+  short: { asset: string; amount: string } | null;
   /** Oldest first. Stellar keeps a week of these, so older ones can be missing. */
   history: ChangeView[];
 }
 
+/** A signer's key. Of a quantum-safe one, the vault keeps the SHA-256. */
+export interface KeyView {
+  kind: "ed25519" | "ml-dsa-65";
+  /** Hex. */
+  value: string;
+}
+
 export interface VaultView {
   id: string;
-  signers: { name: string; wallet: string; key: string }[];
+  name: string;
+  signers: { name: string; wallet: string; key: KeyView }[];
   /** How many answers must match. */
   needed: number;
-  /** How long an unusual payment waits, in seconds. */
+  /** How long an unusual decision waits, in seconds. */
   wait: number;
   /** A balance is null if the token didn't answer. */
   assets: { code: string; token: string; decimals: number; balance: string | null }[];
   payees: { name: string; wallet: string }[];
-  /** The newest 50, newest first. */
+  /** The only contracts the vault can call. */
+  contracts: { name: string; address: string }[];
+  /** The newest 50, and any older one that can still change. Newest first. */
   questions: QuestionView[];
 }
 
-export type CallRequest =
-  | {
-      type: "seal";
-      question: number;
-      signer: string;
-      /** Hex. */
-      hash: string;
-      /** Hex. */
-      signature: string;
-      locked: string;
-    }
-  /** A transaction a signer has already signed, such as asking a question. */
-  | { type: "transaction"; transaction: string };
+/**
+ * A call that a wallet has already signed: asking, answering or stopping, or a transfer of one of the
+ * vault's assets into the vault.
+ */
+export interface CallRequest {
+  /** As XDR, in base64. */
+  transaction: string;
+}
 
 export interface CallReply {
   /** The transaction's hash, or null if the same answer was already sealed. */
   transaction: string | null;
   vault: VaultView;
+}
+
+/** One line in someone's list of vaults. */
+export interface VaultSummary {
+  id: string;
+  name: string;
+  needed: number;
+  signers: { name: string; wallet: string }[];
+  assets: VaultView["assets"];
+  /** Questions that still take answers and don't have this wallet's. */
+  toSign: number;
+  /** Decisions that are waiting, and that this wallet could stop. */
+  waiting: number;
+}
+
+export interface WalletView {
+  /** The vaults this wallet is a signer of, newest first. */
+  vaults: VaultSummary[];
+}
+
+/** What a new vault will be. Nobody can change it once it is proposed: they would start again. */
+export interface SetupTerms {
+  name: string;
+  /** In the order they will have in the vault. With a wallet, only that wallet can take the seat. */
+  signers: { name: string; wallet: string | null }[];
+  needed: number;
+  /** In seconds. */
+  wait: number;
+  /** Codes from `ASSETS`. */
+  assets: string[];
+  payees: { name: string; wallet: string }[];
+  /** The only contracts the vault will be able to call. */
+  contracts: { name: string; address: string }[];
+}
+
+/** A signer's place in a vault that is being set up. */
+export interface SeatView {
+  name: string;
+  /** Who took it, or null while it is free. */
+  wallet: string | null;
+  /** Hex. That wallet's signature of the join sentence, so any browser can check it. */
+  signature: string | null;
+  /** Hex. The SHA-256 of their quantum-safe key, if they have one. The join sentence names it. */
+  quantumSafe: string | null;
+}
+
+/** A vault that is waiting for its signers. Whoever has the link can see it and take a seat. */
+export interface SetupView {
+  id: string;
+  terms: SetupTerms;
+  /** In the same order as `terms.signers`. */
+  seats: SeatView[];
+  /** The vault is being created right now, so nothing about its signers can change any more. */
+  creating: boolean;
+  /** The vault's address once it exists. */
+  vault: string | null;
+  createdAt: number;
+  expiresAt: number;
+}
+
+export interface SetupReply {
+  setup: SetupView;
+  /**
+   * Lets its holder free a seat, cancel the setup and create the vault. Shown once, and kept by the
+   * browser that started the setup. It gives no rights over the vault itself.
+   */
+  ownerCode: string;
+}
+
+export interface JoinRequest {
+  /** Which seat, counted from 0. */
+  seat: number;
+  wallet: string;
+  /** Hex. */
+  signature: string;
+  /**
+   * For a signer who will answer with a quantum-safe key: the key, and its own signature of the same
+   * sentence, both in hex.
+   */
+  quantumSafe: { key: string; signature: string } | null;
 }
 
 export interface ErrorReply {

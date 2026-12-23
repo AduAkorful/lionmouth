@@ -2,7 +2,16 @@ import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 
-import { hashSentence, isCode, isName, writeSentence, type Sentence } from "../src/index.js";
+import {
+  type Call,
+  hashSentence,
+  isCode,
+  isName,
+  type Payment,
+  type Sentence,
+  writeSentence,
+} from "../src/index.js";
+import calls from "../../../tests/vectors/calls.json" with { type: "json" };
 import examples from "../../../tests/vectors/sentences.json" with { type: "json" };
 
 function sentence(example: (typeof examples.cases)[number]): Sentence {
@@ -11,9 +20,28 @@ function sentence(example: (typeof examples.cases)[number]): Sentence {
     label,
     signer,
     question,
-    decimals,
     vault: examples.vault,
-    payment: { payee, asset, amount: BigInt(amount) },
+    assets: [{ code: asset, decimals }],
+    action: { tag: "Pay", values: [{ payee, asset, amount: BigInt(amount) }] },
+    secret: hexToBytes(secret),
+  };
+}
+
+function callSentence(example: (typeof calls.cases)[number]): Sentence {
+  const { label, signer, question, contract, function: name, names, args, money, secret } = example;
+  const payments = money.map(({ payee, asset, amount }) => ({
+    payee,
+    asset,
+    amount: BigInt(amount),
+  }));
+  const call = { contract, function: name, names, args: hexToBytes(args), money: payments };
+  return {
+    label,
+    signer,
+    question,
+    vault: calls.vault,
+    assets: calls.assets,
+    action: { tag: "Call", values: [call] },
     secret: hexToBytes(secret),
   };
 }
@@ -30,16 +58,43 @@ describe("writeSentence", () => {
     expect(signer.verifyMessage(written, hexToBytes(example.signature))).toBe(true);
   });
 
+  it.each(calls.cases)("matches the contract: $sentence", (example) => {
+    const written = writeSentence(callSentence(example));
+    expect(written).toBe(example.sentence);
+    expect(bytesToHex(hashSentence(written))).toBe(example.hash);
+  });
+
   const good = sentence(examples.cases[0]!);
-  it.each([
+  const payment = good.action.values[0] as Payment;
+  const pay = (change: Partial<Payment>): Partial<Sentence> => ({
+    action: { tag: "Pay", values: [{ ...payment, ...change }] },
+  });
+  it.each<[string, Partial<Sentence>]>([
     ["a label that hides a payment", { label: "Rent: pay Evil 1 USDC. Signer Ama" }],
     ["a name with a comma", { signer: "Ama, question 2" }],
-    ["an unknown kind of asset code", { payment: { ...good.payment, asset: "US DC" } }],
-    ["an amount of zero", { payment: { ...good.payment, amount: 0n } }],
-    ["a negative amount", { payment: { ...good.payment, amount: -1n } }],
+    ["a payee with a colon", pay({ payee: "Acme: pay Evil" })],
+    ["an asset the vault doesn't hold", pay({ asset: "EURC" })],
+    [
+      "a code with a space",
+      { ...pay({ asset: "US DC" }), assets: [{ code: "US DC", decimals: 7 }] },
+    ],
+    ["an amount of zero", pay({ amount: 0n })],
+    ["a negative amount", pay({ amount: -1n })],
     ["a short secret", { secret: new Uint8Array(15) }],
   ])("refuses %s", (_, change) => {
     expect(() => writeSentence({ ...good, ...change })).toThrow(RangeError);
+  });
+
+  const called = callSentence(calls.cases.find((one) => one.money.length > 0)!);
+  const call = called.action.values[0] as Call;
+  it.each<[string, Partial<Call>]>([
+    ["a contract with a comma", { contract: "Pool, call drain" }],
+    ["money that isn't more than zero", { money: [{ ...call.money[0]!, amount: 0n }] }],
+    ["money for a name with a full stop", { money: [{ ...call.money[0]!, payee: "A. B" }] }],
+    ["money the vault doesn't hold", { money: [{ ...call.money[0]!, asset: "EURC" }] }],
+  ])("refuses %s in a call", (_, change) => {
+    const action = { tag: "Call", values: [{ ...call, ...change }] } as const;
+    expect(() => writeSentence({ ...called, action })).toThrow(RangeError);
   });
 });
 

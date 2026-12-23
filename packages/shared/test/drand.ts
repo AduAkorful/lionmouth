@@ -1,4 +1,7 @@
-import { type ChainClient, mainnetClient } from "tlock-js";
+import { bls12_381 } from "@noble/curves/bls12-381.js";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
+import { type ChainClient, mainnetClient, roundTime } from "tlock-js";
 
 /** Round 1,000 of drand's public network, and the only one these tests can read. */
 export const PUBLISHED = {
@@ -22,8 +25,10 @@ const INFO = {
 /** The moment round 1,000 was published. */
 export const PUBLISHED_AT = INFO.genesis_time + (PUBLISHED.round - 1) * INFO.period;
 
+export type OfflineDrand = ChainClient & { asked: number[] };
+
 /** drand without the network: it knows the chain and one real, published round. */
-export function offlineDrand(): ChainClient & { asked: number[] } {
+export function offlineDrand(): OfflineDrand {
   const asked: number[] = [];
   const real = mainnetClient();
   return {
@@ -35,6 +40,33 @@ export function offlineDrand(): ChainClient & { asked: number[] } {
       asked.push(round);
       if (round !== PUBLISHED.round) throw new Error(`Round ${round} isn't published.`);
       return PUBLISHED;
+    },
+  };
+}
+
+/** How drand's `bls-unchained-g1-rfc9380` turns a round into a point to sign. */
+const DST = "BLS_SIG_BLS12381G1_XMD:SHA-256_SSWU_RO_NUL_";
+
+/** drand with a key of its own, so it can publish every round, once its time comes on this clock. */
+export function pretendDrand(now: () => number): OfflineDrand {
+  const { G1, G2 } = bls12_381;
+  const secret = BigInt(`0x${"17".repeat(31)}`);
+  const info = { ...INFO, public_key: G2.Point.BASE.multiply(secret).toHex(true) };
+  const drand = offlineDrand();
+  return {
+    ...drand,
+    chain: () => ({ baseUrl: "", info: async () => info }),
+    get: async (round: number) => {
+      drand.asked.push(round);
+      if (roundTime(info, round) > now() * 1000) throw new Error(`Round ${round} isn't published.`);
+      const message = new Uint8Array(8);
+      new DataView(message.buffer).setBigUint64(0, BigInt(round));
+      const signature = G1.hashToCurve(sha256(message), { DST }).multiply(secret).toBytes(true);
+      return {
+        round,
+        randomness: bytesToHex(sha256(signature)),
+        signature: bytesToHex(signature),
+      };
     },
   };
 }

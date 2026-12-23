@@ -1,14 +1,59 @@
+export {
+  actionKey,
+  flawInAction,
+  isSpending,
+  readAction,
+  type Terms,
+  viewAction,
+} from "./actions.js";
 export { formatAmount, parseAmount } from "./amount.js";
 export type * from "./api.js";
-export { DRAND, fetchKey, lock, unlock, type DrandClient, type LockedAnswer } from "./lock.js";
-export { VAULT_RELEASES } from "./releases.js";
-export { openAnswers, sealAnswer, type SealedAnswer, type SignMessage } from "./sealing.js";
-export { hashSentence, isCode, isName, writeSentence, type Sentence } from "./sentence.js";
+export { ASSETS, isAssetCode, type AssetCode, type KnownAsset } from "./assets.js";
+export { base64ToBytes, bytesToBase64 } from "./base64.js";
+export { accountKey, hasSigned, QUANTUM_SAFE, quantumSafeKey, quantumSafePair } from "./keys.js";
+export {
+  DRAND,
+  fetchKey,
+  keyAddress,
+  lock,
+  NotYet,
+  unlock,
+  type DrandClient,
+  type LockedAnswer,
+} from "./lock.js";
+export { EXAMPLE_POOL, VAULT_RELEASES } from "./releases.js";
+export { openAnswers, sealAnswer, type SealedAnswer, type SignSentence } from "./sealing.js";
+export {
+  hashSentence,
+  isCode,
+  isName,
+  sayAction,
+  writeSentence,
+  type Sentence,
+} from "./sentence.js";
+export {
+  checkTerms,
+  type Flaw,
+  flawInTerms,
+  hashTerms,
+  hasJoined,
+  LIMITS,
+  NAME_RULE,
+  neededRange,
+  provenKey,
+  seatKey,
+  writeJoin,
+} from "./setup.js";
+export { completeCall, firstError, PatientServer } from "./stellar.js";
 export { Client as VaultClient, Error as vaultErrors } from "./vault/index.js";
 export type {
   Action,
   Answer,
   Asset,
+  Call,
+  // The generator avoids the name, because Stellar's library has a class called that.
+  Contract2 as Contract,
+  Key,
   NewAsset,
   Payee,
   Payment,
@@ -16,6 +61,8 @@ export type {
   Rules,
   Seal,
   Settings,
+  Signature,
   Signer,
   Status,
 } from "./vault/index.js";
+export { CantBeSaid, type Said, sayArguments, sayCall } from "./words.js";

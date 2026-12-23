@@ -5,6 +5,7 @@
   "license": "MIT",
   "description": "Writes, locks and opens answers, and talks to the vault. Used by the app and the backend.",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -19,11 +20,13 @@
   },
   "dependencies": {
     "@noble/hashes": "^2.5.1",
+    "@noble/post-quantum": "0.8.1",
     "@stellar/stellar-sdk": "17.5.0",
     "drand-client": "1.2.5",
     "tlock-js": "0.9.0"
   },
   "devDependencies": {
+    "@noble/curves": "2.5.2",
     "@types/node": "^22.20.8",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"

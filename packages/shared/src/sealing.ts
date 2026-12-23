@@ -1,46 +1,61 @@
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
-import { Keypair, StrKey } from "@stellar/stellar-sdk";
 
+import { flawInAction } from "./actions.js";
+import { hasSigned } from "./keys.js";
 import { DRAND, fetchKey, lock, unlock, type DrandClient } from "./lock.js";
 import { hashSentence, writeSentence } from "./sentence.js";
-import type { Answer, Payee, Payment, Question, Seal, Settings, Signer } from "./vault/index.js";
+import type {
+  Action,
+  Answer,
+  Payee,
+  Question,
+  Seal,
+  Settings,
+  Signature,
+  Signer,
+} from "./vault/index.js";
 
-/** Asks a wallet to show a sentence and sign it, as SEP-53 describes. */
-export type SignMessage = (sentence: string) => Promise<Uint8Array>;
+/** Asks a wallet to show a sentence and sign it with the signer's own kind of key. */
+export type SignSentence = (sentence: string) => Promise<Signature>;
 
 export interface SealedAnswer extends Seal {
-  signature: Uint8Array;
+  signature: Signature;
   /** The words that were signed. Keep them private until the question opens. */
   sentence: string;
   /** The answer itself, for opening it by hand if the locked copy can't be used. */
   answer: Answer;
 }
 
-/** Turns what a signer typed into a sealed answer. This must run on the signer's own device. */
+/**
+ * Turns what a signer typed into a sealed answer. This must run on the signer's own device. Throws
+ * before the wallet is asked if the vault would never take the answer.
+ */
 export async function sealAnswer(input: {
   vault: string;
   settings: Settings;
+  payees: readonly Payee[];
   question: Question;
   signer: Signer;
-  payment: Payment;
-  signMessage: SignMessage;
+  action: Action;
+  sign: SignSentence;
   drand?: DrandClient;
 }): Promise<SealedAnswer> {
-  const { vault, settings, question, signer, payment, signMessage, drand = DRAND } = input;
+  const { vault, settings, payees, question, signer, action, sign, drand = DRAND } = input;
+  const flaw = flawInAction({ settings, payees }, action);
+  if (flaw) throw new RangeError(flaw);
   const secret = randomBytes(16);
-  const sentence = sentenceFor(vault, settings, question, signer, { payment, secret });
+  const sentence = sentenceFor(vault, settings, question, signer, { action, secret });
 
-  const signature = await signMessage(sentence);
-  const address = StrKey.encodeEd25519PublicKey(signer.key);
-  if (!Keypair.fromPublicKey(address).verifyMessage(sentence, signature)) {
+  const signature = await sign(sentence);
+  if (!hasSigned(signer.key, sentence, signature)) {
     throw new Error("The wallet signed with a different key, or signed something else.");
   }
   return {
     sentence,
     signature,
     hash: hashSentence(sentence),
-    locked: await lock({ payment, secret }, Number(question.opens_at), drand),
-    answer: { signer: signer.wallet, action: { tag: "Pay", values: [payment] }, secret },
+    locked: await lock({ action, secret }, Number(question.opens_at), drand),
+    answer: { signer: signer.wallet, action, secret },
   };
 }
 
@@ -69,35 +84,28 @@ export async function openAnswers(input: {
     const seal = seals.get(signer.wallet);
     if (!seal) continue;
     try {
-      const { payment, secret } = await unlock(seal.locked, key);
-      const sentence = sentenceFor(vault, settings, question, signer, { payment, secret });
+      const { action, secret } = await unlock(seal.locked, key);
+      const flaw = flawInAction({ settings, payees }, action);
+      if (flaw) throw new Error(flaw);
+      const sentence = sentenceFor(vault, settings, question, signer, { action, secret });
       if (bytesToHex(hashSentence(sentence)) !== bytesToHex(seal.hash))
         throw new Error("Not what was sealed.");
-      if (!payees.some((payee) => payee.name === payment.payee)) throw new Error("Unknown payee.");
-      answers.push({ signer: signer.wallet, action: { tag: "Pay", values: [payment] }, secret });
+      answers.push({ signer: signer.wallet, action, secret });
     } catch {
       unusable.push(signer.wallet);
     }
+    // Each answer is a good deal of work, so let whatever else is waiting go first.
+    await new Promise((resolve) => setTimeout(resolve));
   }
   return { answers, unusable };
 }
 
 function sentenceFor(
   vault: string,
-  settings: Settings,
-  question: Question,
+  { assets }: Settings,
+  { id, label }: Question,
   signer: Signer,
-  { payment, secret }: { payment: Payment; secret: Uint8Array },
+  answer: Pick<Answer, "action" | "secret">,
 ): string {
-  const asset = settings.assets.find((asset) => asset.code === payment.asset);
-  if (!asset) throw new RangeError("This vault doesn't hold that asset.");
-  return writeSentence({
-    label: question.label,
-    signer: signer.name,
-    question: question.id,
-    vault,
-    payment,
-    decimals: asset.decimals,
-    secret,
-  });
+  return writeSentence({ label, signer: signer.name, question: id, vault, assets, ...answer });
 }

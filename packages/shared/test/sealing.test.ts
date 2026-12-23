@@ -1,34 +1,55 @@
+import { hexToBytes } from "@noble/hashes/utils.js";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { Buffer, timelockEncrypt } from "tlock-js";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  accountKey,
+  type Action,
+  type Call,
   fetchKey,
   lock,
+  NotYet,
   openAnswers,
-  sealAnswer,
-  unlock,
   type Payment,
+  quantumSafePair,
   type Question,
   type Seal,
+  sealAnswer,
   type Settings,
-  type SignMessage,
+  type SignSentence,
+  unlock,
 } from "../src/index.js";
 import { offlineDrand, PUBLISHED, PUBLISHED_AT } from "./drand.js";
 
 const VAULT = StrKey.encodeContract(new Uint8Array(32).fill(7));
+const TOKEN = StrKey.encodeContract(new Uint8Array(32).fill(6));
+const POOL = StrKey.encodeContract(new Uint8Array(32).fill(8));
 const keys = { Ama: Keypair.random(), Kofi: Keypair.random(), Esi: Keypair.random() };
 type Name = keyof typeof keys;
+/** Esi answers with a quantum-safe key. Her wallet is an ordinary account all the same. */
+const quantum = quantumSafePair(new Uint8Array(32).fill(5));
+const signers: Record<Name, SignSentence> = {
+  Ama: async (sentence) => ({ tag: "Ed25519", values: [keys.Ama.signMessage(sentence)] }),
+  Kofi: async (sentence) => ({ tag: "Ed25519", values: [keys.Kofi.signMessage(sentence)] }),
+  Esi: async (sentence) => quantum.sign(sentence),
+};
 
 const settings: Settings = {
+  name: "Studio money",
   signers: Object.entries(keys).map(([name, key]) => ({
     name,
     wallet: key.publicKey(),
-    key: key.rawPublicKey(),
+    key: name === "Esi" ? quantum.key : accountKey(key.publicKey()),
   })),
   rules: { needed: 2, wait: 86_400n },
-  assets: [{ code: "USDC", token: VAULT, decimals: 7 }],
+  assets: [{ code: "USDC", token: TOKEN, decimals: 7 }],
+  contracts: [
+    { name: "Pool", address: POOL },
+    { name: "Our token", address: TOKEN },
+  ],
 };
+const payees = [{ name: "Acme", wallet: keys.Kofi.publicKey() }];
 const question: Question = {
   id: 17,
   label: "Invoice 1042",
@@ -38,6 +59,16 @@ const question: Question = {
   answers: [],
 };
 const payment: Payment = { payee: "Acme", asset: "USDC", amount: 50_000_000_000n };
+const pay = (change: Partial<Payment> = {}): Action => ({
+  tag: "Pay",
+  values: [{ ...payment, ...change }],
+});
+/** `set_fee` with one number, 200. */
+const args = hexToBytes("00000010000000010000000100000003000000c8");
+const call = (change: Partial<Call> = {}): Action => ({
+  tag: "Call",
+  values: [{ contract: "Pool", function: "set_fee", names: ["bps"], args, money: [], ...change }],
+});
 
 let drand: ReturnType<typeof offlineDrand>;
 beforeEach(() => {
@@ -46,14 +77,14 @@ beforeEach(() => {
 
 function seal(name: Name, change: Partial<Parameters<typeof sealAnswer>[0]> = {}) {
   const signer = settings.signers.find((signer) => signer.name === name)!;
-  const signMessage: SignMessage = async (sentence) => keys[name].signMessage(sentence);
   return sealAnswer({
     vault: VAULT,
     settings,
+    payees,
     question,
     signer,
-    payment,
-    signMessage,
+    action: pay(),
+    sign: signers[name],
     drand,
     ...change,
   });
@@ -66,7 +97,7 @@ function open(seals: Partial<Record<Name, Seal>>) {
   return openAnswers({
     vault: VAULT,
     settings,
-    payees: [{ name: "Acme", wallet: VAULT }],
+    payees,
     question,
     seals: byWallet,
     drand,
@@ -77,10 +108,22 @@ describe("lock", () => {
   const secret = new Uint8Array(16).fill(9);
 
   it("opens with the key published at the opening time", async () => {
-    const locked = await lock({ payment, secret }, PUBLISHED_AT, drand);
-    expect(await unlock(locked, drand)).toEqual({ payment, secret });
-    expect(drand.asked).toEqual([PUBLISHED.round]);
-    expect(locked.length).toBeLessThan(2_048);
+    for (const action of [pay(), call(), call({ money: [payment], names: [] })]) {
+      drand.asked.length = 0;
+      const locked = await lock({ action, secret }, PUBLISHED_AT, drand);
+      expect(await unlock(locked, drand)).toEqual({ action, secret });
+      expect(drand.asked).toEqual([PUBLISHED.round]);
+    }
+  });
+
+  it("fits in the vault, even with the longest call it takes", async () => {
+    const names = Array.from({ length: 24 }, (_, i) =>
+      `a_name_of_thirty_two_letters_${i}`.padEnd(32, "_"),
+    );
+    const money = [payment, payment, payment];
+    const longest = call({ names, args: new Uint8Array(2_048), money });
+    const locked = await lock({ action: longest, secret }, PUBLISHED_AT, drand);
+    expect(locked.length).toBeLessThan(8_192);
   });
 
   it("never uses a key published before the opening time", async () => {
@@ -90,29 +133,40 @@ describe("lock", () => {
       [PUBLISHED_AT + 1, PUBLISHED.round + 1],
     ] as const) {
       drand.asked.length = 0;
-      await unlock(await lock({ payment, secret }, opensAt, drand), drand).catch(() => {});
+      await unlock(await lock({ action: pay(), secret }, opensAt, drand), drand).catch(() => {});
       expect(drand.asked).toEqual([round]);
     }
   });
 
   it("stays shut until its key is published", async () => {
-    const locked = await lock({ payment, secret }, PUBLISHED_AT + 3, drand);
+    const locked = await lock({ action: pay(), secret }, PUBLISHED_AT + 3, drand);
     await expect(unlock(locked, drand)).rejects.toThrow();
   });
 
   it("refuses contents that aren't an answer", async () => {
-    const good = { payee: "Acme", asset: "USDC", amount: "5", secret: "00".repeat(16) };
+    const secret = "00".repeat(16);
+    const good = { kind: "pay", payee: "Acme", asset: "USDC", amount: "5" };
+    const made = { kind: "call", contract: "Pool", function: "f", names: [], args: "", money: [] };
     for (const contents of [
       "hello",
       "null",
       "[]",
-      JSON.stringify({ ...good, amount: "-5" }),
-      JSON.stringify({ ...good, amount: "0" }),
-      JSON.stringify({ ...good, amount: 5 }),
-      JSON.stringify({ ...good, amount: (2n ** 127n).toString() }),
-      JSON.stringify({ ...good, amount: "9".repeat(40) }),
-      JSON.stringify({ ...good, secret: "00" }),
-      JSON.stringify({ ...good, payee: undefined }),
+      JSON.stringify({ secret }),
+      JSON.stringify({ action: null, secret }),
+      JSON.stringify({ action: { ...good, kind: "burn" }, secret }),
+      JSON.stringify({ action: { ...good, amount: "-5" }, secret }),
+      JSON.stringify({ action: { ...good, amount: "0" }, secret }),
+      JSON.stringify({ action: { ...good, amount: 5 }, secret }),
+      JSON.stringify({ action: { ...good, amount: (2n ** 127n).toString() }, secret }),
+      JSON.stringify({ action: { ...good, amount: "9".repeat(40) }, secret }),
+      JSON.stringify({ action: { ...good, payee: undefined }, secret }),
+      JSON.stringify({ action: good, secret: "00" }),
+      JSON.stringify({ action: { ...made, names: [1] }, secret }),
+      JSON.stringify({ action: { ...made, args: "%" }, secret }),
+      JSON.stringify({ action: { ...made, money: [{ ...good, amount: "x" }] }, secret }),
+      JSON.stringify({ action: { ...made, money: [null] }, secret }),
+      JSON.stringify({ action: { ...made, money: undefined }, secret }),
+      JSON.stringify({ action: { ...made, function: undefined }, secret }),
     ]) {
       const locked = await timelockEncrypt(PUBLISHED.round, Buffer.from(contents), drand);
       await expect(unlock(new TextEncoder().encode(locked), drand), contents).rejects.toThrow();
@@ -124,9 +178,9 @@ describe("sealAnswer", () => {
   it("asks the wallet to sign one readable sentence", async () => {
     const shown: string[] = [];
     const sealed = await seal("Ama", {
-      signMessage: async (sentence) => {
+      sign: async (sentence) => {
         shown.push(sentence);
-        return keys.Ama.signMessage(sentence);
+        return signers.Ama(sentence);
       },
     });
     expect(shown).toEqual([sealed.sentence]);
@@ -142,24 +196,66 @@ describe("sealAnswer", () => {
   });
 
   it("notices a wallet that signs with the wrong key, or signs something else", async () => {
-    const wrongKey: SignMessage = async (sentence) => keys.Kofi.signMessage(sentence);
-    const wrongWords: SignMessage = async () => keys.Ama.signMessage("something else");
-    await expect(seal("Ama", { signMessage: wrongKey })).rejects.toThrow("different key");
-    await expect(seal("Ama", { signMessage: wrongWords })).rejects.toThrow("different key");
+    const wrongWords: SignSentence = async () => signers.Ama("something else");
+    const otherPair = quantumSafePair(new Uint8Array(32).fill(6));
+    const short: SignSentence = async () => ({ tag: "Ed25519", values: [new Uint8Array(3)] });
+    const refused: [Name, SignSentence][] = [
+      ["Ama", signers.Kofi],
+      ["Ama", signers.Esi],
+      ["Ama", wrongWords],
+      ["Ama", short],
+      ["Esi", signers.Ama],
+      ["Esi", async (sentence) => otherPair.sign(sentence)],
+      ["Esi", async () => quantum.sign("something else")],
+      ["Esi", async () => ({ tag: "MlDsa65", values: [new Uint8Array(1), new Uint8Array(1)] })],
+    ];
+    for (const [name, sign] of refused) {
+      await expect(seal(name, { sign })).rejects.toThrow("different key");
+    }
   });
 
-  it("refuses an asset the vault doesn't hold", async () => {
-    await expect(seal("Ama", { payment: { ...payment, asset: "EURC" } })).rejects.toThrow(
-      RangeError,
+  it("can be signed with a quantum-safe key", async () => {
+    const { signature, sentence, answer } = await seal("Esi", { action: call() });
+    expect(signature.tag).toBe("MlDsa65");
+    expect(signature.values.map((part) => part.length)).toEqual([1_952, 3_309]);
+    expect(sentence).toMatch(
+      /^Invoice 1042: on Pool, call set_fee with bps 200\. Money out: none\. Signer Esi, question 17, vault C[A-Z2-7]{55}, code [0-9a-f]{32}$/,
     );
+    expect(answer.action).toEqual(call());
+  });
+
+  it.each<[string, Action, string]>([
+    ["an unknown payee", pay({ payee: "Nobody" }), "Nobody"],
+    ["a contract as a payee", pay({ payee: "Pool" }), "Pool"],
+    ["an asset the vault doesn't hold", pay({ asset: "EURC" }), "EURC"],
+    ["an amount of zero", pay({ amount: 0n }), "more than zero"],
+    ["an amount no vault can hold", pay({ amount: 2n ** 127n }), "more than zero"],
+    ["a contract that isn't on the list", call({ contract: "Acme" }), "Acme"],
+    ["taking money with a call", call({ contract: "Our token", function: "burn" }), "pay someone"],
+    ["money for a stranger", call({ money: [{ ...payment, payee: "Nobody" }] }), "Nobody"],
+    ["a call that can't be said", call({ args: args.subarray(1) }), "put into words"],
+  ])("refuses %s before the wallet is asked", async (_, action, reason) => {
+    const sign = vi.fn(signers.Ama);
+    await expect(seal("Ama", { action, sign })).rejects.toThrow(reason);
+    expect(sign).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Action]>([
+    ["minting its own token", call({ contract: "Our token", function: "mint" })],
+    ["a transfer by a contract that isn't an asset", call({ function: "transfer" })],
+    ["money for a contract", call({ money: [{ ...payment, payee: "Pool" }] })],
+    ["money for a payee", call({ money: [payment] })],
+  ])("allows %s", async (_, action) => {
+    expect((await seal("Ama", { action })).answer.action).toEqual(action);
   });
 });
 
 describe("openAnswers", () => {
   it("returns every answer it can read, in the vault's order", async () => {
-    const [ama, kofi] = [await seal("Ama"), await seal("Kofi")];
-    expect(await open({ Kofi: kofi, Ama: ama })).toEqual({
-      answers: [ama.answer, kofi.answer],
+    const [ama, kofi] = [await seal("Ama"), await seal("Kofi", { action: call() })];
+    const esi = await seal("Esi", { action: call() });
+    expect(await open({ Esi: esi, Kofi: kofi, Ama: ama })).toEqual({
+      answers: [ama.answer, kofi.answer, esi.answer],
       unusable: [],
     });
   });
@@ -175,7 +271,9 @@ describe("openAnswers", () => {
   });
 
   it("leaves out an answer the vault would refuse, so it can't block the others", async () => {
-    const stranger = await seal("Ama", { payment: { ...payment, payee: "Nobody" } });
+    // Someone can seal whatever they like without this library.
+    const more = [...payees, { name: "Nobody", wallet: VAULT }];
+    const stranger = await seal("Ama", { action: pay({ payee: "Nobody" }), payees: more });
     const kofi = await seal("Kofi");
     expect(await open({ Ama: stranger, Kofi: kofi })).toEqual({
       answers: [kofi.answer],
@@ -184,7 +282,11 @@ describe("openAnswers", () => {
   });
 
   it("treats an answer locked for another time as unusable", async () => {
-    const early = await lock({ payment, secret: new Uint8Array(16) }, PUBLISHED_AT - 60, drand);
+    const early = await lock(
+      { action: pay(), secret: new Uint8Array(16) },
+      PUBLISHED_AT - 60,
+      drand,
+    );
     const [ama, kofi] = [await seal("Ama"), await seal("Kofi")];
     expect(await open({ Ama: { hash: ama.hash, locked: early }, Kofi: kofi })).toEqual({
       answers: [kofi.answer],
@@ -200,6 +302,26 @@ describe("openAnswers", () => {
 
     const broken = { ...drand, get: () => Promise.reject(new Error("drand is down")) };
     await expect(openAnswers({ ...input, question, drand: broken })).rejects.toThrow("down");
+  });
+
+  it("waits for a clock that is slow, instead of blaming the answers", async () => {
+    // Half a second before the key is published, by this computer's clock.
+    const opensAt = PUBLISHED_AT - 1;
+    const early = { ...question, opens_at: BigInt(opensAt) };
+    const seals = new Map([[keys.Ama.publicKey(), await seal("Ama")]]);
+    const input = { vault: VAULT, settings, payees: [], seals, question: early, drand };
+    vi.useFakeTimers({ toFake: ["Date"], now: PUBLISHED_AT * 1000 - 500 });
+    try {
+      await expect(openAnswers(input)).rejects.toThrow(NotYet);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("checks the key once, however many answers there are", async () => {
+    const key = await fetchKey(PUBLISHED_AT, drand);
+    expect(drand.options.disableBeaconVerification).toBe(false);
+    expect(key.options.disableBeaconVerification).toBe(true);
   });
 
   it("refuses a forged key", async () => {

@@ -201,6 +201,17 @@ nav [aria-current] {
   max-width: 60ch;
 }
 
+/* What to do to change a list, and the button for it */
+.how {
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+}
+
+main > .how {
+  margin-top: 40px;
+}
+
 .row.tight {
   gap: 10px;
   flex-wrap: nowrap;
@@ -557,6 +568,21 @@ a.item:hover b {
 .fields {
   display: grid;
   gap: 24px;
+}
+
+/* Each field of whoever joins, with what to know about it right below */
+.joining {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.joining > .field {
+  width: 100%;
+}
+
+.joining > .field:not(:first-child) {
+  margin-top: 16px;
 }
 
 .fields .pick:last-child {

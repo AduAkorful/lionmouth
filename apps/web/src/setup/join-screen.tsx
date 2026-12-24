@@ -65,7 +65,7 @@ function Setup({ setup, offline }: { setup: SetupView; offline: boolean }) {
   /** Why the vault can't be created yet, or null if it can. */
   const missing =
     free.length > 0 || forged.length > 0
-      ? "You can create the vault once everyone has joined."
+      ? "You can create the multisig once everyone has joined."
       : unchecked
         ? reasonOf(unchecked)
         : isPending || isPlaceholderData
@@ -76,7 +76,7 @@ function Setup({ setup, offline }: { setup: SetupView; offline: boolean }) {
   const title = vault
     ? `${terms.name} is ready`
     : creating
-      ? "Your vault is being created"
+      ? "Your multisig is being created"
       : free.length === 0
         ? "Everyone is in"
         : mine
@@ -119,16 +119,16 @@ function Setup({ setup, offline }: { setup: SetupView; offline: boolean }) {
             ) : (
               <p>
                 {creating
-                  ? "This takes about 15 seconds. The page shows the vault as soon as it is there."
+                  ? "This takes about 15 seconds. The page shows the multisig as soon as it is there."
                   : free.length === 0
                     ? ownerCode
-                      ? "All the signers have signed the terms below. Create the vault, and it is theirs."
-                      : "All the signers have signed the terms below. Whoever sent you the link can create the vault now."
+                      ? "All the signers have signed the terms below. Create the multisig, and it is theirs."
+                      : "All the signers have signed the terms below. Whoever sent you the link can create the multisig now."
                     : mine
                       ? `Waiting for ${list(free.map(({ name }) => name))}. They join with the same link.`
                       : ownerCode
                         ? "Send everyone the link. Each signer picks their own name and signs the terms with their own wallet. If you are one of them, join below too."
-                        : `You're asked to be one of ${seats.length} signers of a shared wallet on Stellar. Each time it should do something, every signer writes down what exactly, without seeing the others.`}
+                        : `You're asked to be one of ${seats.length} signers. Each time something should happen, every signer writes down what exactly, without seeing the others.`}
               </p>
             )}
             {forged.length > 0 && (
@@ -257,7 +257,7 @@ function useJoin({ id, terms, seats }: SetupView) {
         writeJoin(id, terms, seat, key ? toHex(key) : null),
         {
           advice:
-            "Check the vault's name and your own name. The codes stand for the terms on this page.",
+            "Check the multisig's name and your own name. The codes stand for the terms on this page.",
         },
       );
       setBusy("Taking the seat.");
@@ -397,7 +397,7 @@ function Owner(props: { setup: SetupView; code: string; missing: string | null }
           busy={busy}
           onClick={() => create.mutate()}
         >
-          {busy ? "Creating it on Stellar" : "Create the vault"}
+          {busy ? "Creating it on Stellar" : "Create the multisig"}
         </Button>
         {!busy && (
           <button type="button" className="link" onClick={() => setCancelling(true)}>
@@ -444,7 +444,7 @@ function Ready({ setup, vault }: { setup: SetupView; vault: string }) {
     return (
       <p className="note bad" role="alert">
         <span>
-          <b>Don't use this vault.</b> It isn't what you all signed. {check.data}
+          <b>Don't use this multisig.</b> It isn't what you all signed. {check.data}
         </span>
       </p>
     );
@@ -453,15 +453,15 @@ function Ready({ setup, vault }: { setup: SetupView; vault: string }) {
     <>
       <p role="status">
         {check.data === null
-          ? "Your browser read the new vault from Stellar, and it is exactly what everyone signed."
+          ? "Checked against the contract. It is exactly what everyone signed."
           : check.error
-            ? "Your browser couldn't reach Stellar to check the new vault yet. Trying again."
-            : "Your browser is checking the new vault on Stellar."}
+            ? "Couldn't reach Stellar to check it yet. Trying again."
+            : "Checking it against the contract."}
       </p>
       {check.data === null && (
         <div className="row">
           <Link className="btn" href={`/v/${vault}`}>
-            Open the vault
+            Open the multisig
           </Link>
           <Link className="link" href={`/v/${vault}/add-money`}>
             Add money

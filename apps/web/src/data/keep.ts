@@ -74,6 +74,14 @@ export const answers = {
     } satisfies KeptAnswer),
 };
 
+/** A payee made up by someone trying a vault alone, so that all the signers they play name the same. */
+export const standIns = {
+  find: (vault: string) =>
+    read<{ name: string; address: string } | null>(`stand-in.${vault}`, null),
+  keep: (vault: string, payee: { name: string; address: string }) =>
+    write(`stand-in.${vault}`, payee),
+};
+
 /** Something typed into a form, kept until the tab is closed. */
 export const draft = {
   read<T>(key: string, otherwise: T): T {

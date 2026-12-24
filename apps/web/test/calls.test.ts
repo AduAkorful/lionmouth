@@ -137,7 +137,7 @@ describe("a contract that asks for more than the call", () => {
 describe("a contract that isn't one of ours", () => {
   it.each(writeAny)("is refused before it is asked anything when %s", async (_, write) => {
     stellar.code = "ab".repeat(32);
-    await expect(write()).rejects.toThrow(/isn't a version that Lionmouth released/);
+    await expect(write()).rejects.toThrow(/doesn't run Lionmouth's code/);
     expect(stellar.tried).toEqual([]);
   });
 
@@ -149,7 +149,7 @@ describe("a contract that isn't one of ours", () => {
   it("isn't remembered as good because a check failed once", async () => {
     stellar.code = "ab".repeat(32);
     await expect(writeStop(vault, me, 1)).rejects.toThrow();
-    await expect(writeStop(vault, me, 1)).rejects.toThrow(/Lionmouth released/);
+    await expect(writeStop(vault, me, 1)).rejects.toThrow(/Lionmouth's code/);
   });
 });
 
@@ -170,7 +170,7 @@ describe("handing in a locked answer", () => {
 
 describe("a refusal", () => {
   it.each([
-    [20, /isn't one of the vault's signers/],
+    [20, /isn't one of the multisig's signers/],
     [23, /too late to answer/],
     [40, /ten minutes to open/],
     [60, /settled already/],

@@ -67,7 +67,7 @@ const crew = (ready: boolean) =>
   );
 
 function Start({ problem = null, isOver = false }: { problem?: string | null; isOver?: boolean }) {
-  const heading = usePage("Rob a vault", "start");
+  const heading = usePage("Rob a multisig", "start");
   const alive = useAlive();
   const start = useStart();
   const people = crew(true);
@@ -76,24 +76,24 @@ function Start({ problem = null, isOver = false }: { problem?: string | null; is
       <section className="one-request">
         <div className="words">
           <h1 ref={heading} tabIndex={-1}>
-            {isOver ? "That vault is gone. Rob another" : "Try to rob a vault"}
+            {isOver ? "That multisig is gone. Rob another" : "Try to rob a multisig"}
           </h1>
           <p>
-            You are the thief. You get a real vault on Stellar's test network, with{" "}
-            {xlm(THEFT.inVault)} in it and {xlm(THEFT.inPool)} more in a lending pool. Ama, Kofi and
-            Esi sign for it, and two of them have to write the same thing before anything happens.
+            You are the thief. You get a real multisig on testnet, with {xlm(THEFT.inVault)} in it
+            and {xlm(THEFT.inPool)} more in a lending pool. Ama, Kofi and Esi sign for it, and two
+            of them have to write the same thing before anything happens.
           </p>
           <p>You win when the money reaches your wallet. It can be done.</p>
           <Button className="btn" busy={!alive || start.isPending} onClick={() => start.mutate()}>
-            Get a vault to rob
+            Get a multisig to rob
           </Button>
           <Hint>{start.error ? reasonOf(start.error) : problem}</Hint>
           <dl className="real">
             <div>
               <dt>What is real</dt>
               <dd className="soft">
-                The vault, every answer and every payment. It runs the same contract as any other
-                vault, and you can look each step up on Stellar.
+                The multisig, every answer and every payment. It runs the same contract as any
+                other, and you can look each step up on Stellar.
               </dd>
             </div>
             <div>
@@ -121,7 +121,7 @@ function Start({ problem = null, isOver = false }: { problem?: string | null; is
 
 const STEPS = [
   "Open accounts for the signers, for Acme and for you",
-  "Create the vault",
+  "Create the multisig",
   `Put ${xlm(THEFT.inPool + THEFT.inVault)} in it`,
   `Have all three sign to move ${xlm(THEFT.inPool)} into the pool`,
   "Open their answers and make that call",
@@ -129,14 +129,14 @@ const STEPS = [
 
 /** All of it really happens on Stellar, so it takes a while if no vault was ready. */
 function Preparing({ game: { step } }: { game: GameView }) {
-  const heading = usePage("Rob a vault", "preparing");
+  const heading = usePage("Rob a multisig", "preparing");
   const people = crew(step >= 2);
   return (
     <main className="thief">
       <section className="one-request">
         <div className="words">
           <h1 ref={heading} tabIndex={-1}>
-            Setting up your vault
+            Setting up your multisig
           </h1>
           <p>None was ready, so we are making a new one on Stellar. It takes about two minutes.</p>
           <ol className="log">
@@ -160,7 +160,7 @@ function Preparing({ game: { step } }: { game: GameView }) {
               />
             }
           >
-            <span className="cap">Your vault</span>
+            <span className="cap">Your multisig</span>
           </Ring>
         </div>
       </section>

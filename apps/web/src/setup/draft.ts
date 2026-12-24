@@ -105,7 +105,7 @@ export const fieldOf = (list: List, index: number, part: "name" | "address") =>
 export function checkStep(step: Step, draft: VaultDraft): Problem | null {
   const terms = termsOf(draft);
   if (step === "people") {
-    if (!terms.name) return { says: "Give the vault a name.", field: VAULT_NAME };
+    if (!terms.name) return { says: "Give the multisig a name.", field: VAULT_NAME };
     const nameless = terms.signers.findIndex(({ name }) => !name);
     if (nameless >= 0) {
       const field = fieldOf("signers", nameless, "name");

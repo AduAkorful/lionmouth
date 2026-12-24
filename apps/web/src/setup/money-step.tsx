@@ -1,22 +1,14 @@
 import { ASSETS, EXAMPLE_POOL, LIMITS } from "@lionmouth/shared";
-import { StrKey } from "@stellar/stellar-sdk";
 import { useMutation } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-import { useInterface } from "../calls/interface.ts";
-import { useReception } from "../data/reception.ts";
-import { reasonOf, short } from "../data/words.ts";
+import { reasonOf } from "../data/words.ts";
 import { Button } from "../ui/button.tsx";
-import { Face } from "../ui/face.tsx";
 import { Hint } from "../ui/hint.tsx";
+import { ContractCheck, PayeeCheck } from "../ui/place-check.tsx";
 import { makeTestPayee } from "../wallet/index.ts";
 import { fieldOf, isEmpty, person, type PersonDraft, type VaultDraft } from "./draft.ts";
 import { Field, type FieldStepProps } from "./step.tsx";
-
-const ABOUT: Record<string, string> = {
-  XLM: "Stellar's own coin",
-  USDC: "Dollars, issued by Circle",
-};
 
 /** The assets it holds, everyone it can pay, and the contracts it can call. */
 export function MoneyStep({ draft, onChange, wrong }: FieldStepProps) {
@@ -30,8 +22,8 @@ export function MoneyStep({ draft, onChange, wrong }: FieldStepProps) {
   return (
     <>
       <p>
-        A vault needs at least one payee or one contract. Both lists are final once it exists, so
-        name everyone now.
+        A multisig needs at least one payee or one contract. Its signers can add and remove more
+        later, if enough of them agree.
       </p>
       <fieldset>
         <legend>The money it holds</legend>
@@ -50,14 +42,13 @@ export function MoneyStep({ draft, onChange, wrong }: FieldStepProps) {
               }
             />
             <b>{code}</b>
-            <span className="soft small">{ABOUT[code]}</span>
           </label>
         ))}
       </fieldset>
       <Lines
         list="payees"
         title="Who it can pay"
-        about="Payments can only go to these addresses. Ask each payee for their Stellar address."
+        about="Payments can only go to these addresses."
         add={payees.length === 0 ? "Add a payee" : "Add another payee"}
         lines={payees}
         onChange={(payees) => onChange({ ...draft, payees })}
@@ -86,7 +77,7 @@ export function MoneyStep({ draft, onChange, wrong }: FieldStepProps) {
       <Lines
         list="contracts"
         title="Contracts it can call"
-        about="For a vault that runs something, such as the admin of a contract. It can call any function of these, and each signer fills in the call alone."
+        about="For a multisig that runs something, such as the admin of a contract. It can call any function of these, and each signer fills in the call alone."
         add={contracts.length === 0 ? "Add a contract" : "Add another contract"}
         lines={contracts}
         onChange={(contracts) => onChange({ ...draft, contracts })}
@@ -262,68 +253,3 @@ function LineFields(props: LineProps) {
     </>
   );
 }
-
-/** Fifty-six letters is a whole address. Anything shorter is still being typed. */
-const isComplete = (address: string) => address.length >= 56;
-
-function PayeeCheck({ address, assets }: { address: string; assets: readonly string[] }) {
-  const valid = StrKey.isValidEd25519PublicKey(address) || StrKey.isValidContract(address);
-  const { closed, unused } = useReception(valid ? address : null, assets);
-  if (!valid) {
-    return (
-      isComplete(address) && (
-        <p className="small hint wide">
-          This isn't a Stellar address. It has 56 letters and digits, and starts with G or C. A
-          phone or bank number doesn't work.
-        </p>
-      )
-    );
-  }
-  return (
-    <>
-      <p className="small soft wide key">
-        <Face of={address} /> {short(address)}
-      </p>
-      {closed.length > 0 ? (
-        <p className="small hint wide">
-          This address can't receive {closed.join(" or ")} yet. Its owner has to set that up before
-          you pay them.
-        </p>
-      ) : (
-        unused && (
-          <p className="small hint wide">
-            Nobody has used this address yet, so check it twice. Its first payment has to be at
-            least 1 XLM.
-          </p>
-        )
-      )}
-    </>
-  );
-}
-
-function ContractCheck({ address }: { address: string }) {
-  const valid = StrKey.isValidContract(address);
-  const { data, error } = useInterface(valid ? address : null);
-  if (!valid) {
-    return (
-      isComplete(address) && (
-        <p className="small hint wide">
-          This isn't a contract's address. It has 56 letters and digits, and starts with C.
-        </p>
-      )
-    );
-  }
-  if (error) return <p className="small hint wide">{reasonOf(error)}</p>;
-  const names = data?.functions.map(({ name }) => name) ?? [];
-  return (
-    <p className="small soft wide whole" role="status">
-      {!data
-        ? "Reading from Stellar what it can do."
-        : names.length === 0
-          ? "It has no functions that a vault could call."
-          : `On Stellar it has ${names.length === 1 ? "one function" : `${names.length} functions`}: ${names.slice(0, SOME).join(", ")}${names.length > SOME ? " and more" : ""}.`}
-    </p>
-  );
-}
-
-const SOME = 5;

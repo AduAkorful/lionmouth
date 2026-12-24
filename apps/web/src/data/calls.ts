@@ -65,10 +65,10 @@ export async function writeDeposit(
   code: string,
   amount: string,
 ): Promise<string> {
-  const { assets } = await trust(vault);
+  const assets = await trust(vault);
   const asset = assets.find((asset) => asset.code === code);
   const units = asset && parseAmount(amount, asset.decimals);
-  if (!units) throw new Error("The vault can't take this amount.");
+  if (!units) throw new Error("The multisig can't take this amount.");
   return write(from, asset.token, "transfer", [
     new Address(from).toScVal(),
     new Address(vault).toScVal(),
@@ -115,10 +115,10 @@ async function write(from: string, contract: string, name: string, args: xdr.ScV
 const REFUSALS: Partial<Record<string, string>> = {
   AlreadySealed: ANSWERED,
   SealingClosed: "It's too late to answer this one: it is about to open.",
-  NotASigner: "This wallet isn't one of the vault's signers.",
-  TextNotAllowed: "The vault doesn't accept this name. Use letters, digits and single spaces.",
+  NotASigner: "This wallet isn't one of the multisig's signers.",
+  TextNotAllowed: "The multisig doesn't accept this name. Use letters, digits and single spaces.",
   WrongOpeningTime: "The answers must open between one minute and 14 days from now.",
-  NoSuchQuestion: "The vault has no such request.",
+  NoSuchQuestion: "The multisig has no such request.",
   NotWaiting: "This request is settled already, so there is nothing left to stop.",
   TooEarly: "The answers have ten minutes to open first. After that, any signer can stop this.",
 };

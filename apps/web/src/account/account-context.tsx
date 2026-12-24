@@ -63,7 +63,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const ask = useCallback(
     async <T,>(
       words: string,
-      exact: boolean,
+      kind: { exact: boolean; quantumSafe: boolean },
       sign: (wallet: Wallet) => Promise<T>,
       { advice, signal }: SigningOptions = {},
     ): Promise<T> => {
@@ -80,7 +80,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         if (signal?.aborted) late();
         signal?.addEventListener("abort", late, { once: true });
       });
-      setSigning({ wallet, words, exact, advice, onSign: test ? press : null, onCancel: cancel });
+      setSigning({ wallet, words, ...kind, advice, onSign: test ? press : null, onCancel: cancel });
       try {
         const signed = test ? pressed.then(() => sign(wallet)) : sign(wallet);
         return await Promise.race([signed, cancelled]);
@@ -98,12 +98,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         const wallet = current();
         // Said before the window opens, because pressing the button there couldn't help.
         if (wallet) await signerFor(wallet, key);
-        return ask(text, true, async (wallet) => (await signerFor(wallet, key))(text), options);
+        const kind = { exact: true, quantumSafe: key.tag === "MlDsa65" };
+        return ask(text, kind, async (wallet) => (await signerFor(wallet, key))(text), options);
       },
       signJoin: (text, options) =>
         ask(
           text,
-          true,
+          { exact: true, quantumSafe: current()?.quantumSafe !== undefined },
           async (wallet) => ({
             signature: await wallet.signMessage(text),
             quantumSafe: (await wallet.quantumSafe?.sign(text)) ?? null,
@@ -111,7 +112,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
           options,
         ),
       signTransaction: (transaction, words, options) =>
-        ask(words, false, (wallet) => wallet.signTransaction(transaction), options),
+        ask(
+          words,
+          { exact: false, quantumSafe: false },
+          (wallet) => wallet.signTransaction(transaction),
+          options,
+        ),
     }),
     [ask],
   );

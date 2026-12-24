@@ -30,7 +30,7 @@ export function AddMoneyScreen() {
         Add money
       </h1>
       <p className="soft wide">
-        Anyone can pay into the vault. Money only leaves it when enough signers write the same
+        Anyone can pay into the multisig. Money only leaves it when enough signers write the same
         answer.
       </p>
       <div className="held start">
@@ -48,20 +48,19 @@ export function AddMoneyScreen() {
         <section>
           <h2>From somewhere else</h2>
           <p className="soft">
-            Send {list(vault.assets.map(({ code }) => code))} on Stellar's test network to this
-            address. Anything else could be lost.
+            Send {list(vault.assets.map(({ code }) => code))} on testnet to this address. Anything
+            else could be lost.
           </p>
           <div className="address">
-            <QrCode text={vault.id} label="The vault's address as a code to scan" />
+            <QrCode text={vault.id} label="The multisig's address as a code to scan" />
             <div>
               <p className="mono whole">{vault.id}</p>
               <CopyButton text={vault.id}>Copy the address</CopyButton>
             </div>
           </div>
           <p className="small soft">
-            It starts with C because the vault is a contract. Some wallets and exchanges can only
-            send to addresses that start with G. If yours is one of them, send it to your own wallet
-            first.
+            Some wallets and exchanges can only send to G addresses. If yours is one of them, send
+            it to your own wallet first.
           </p>
         </section>
       </div>
@@ -189,7 +188,7 @@ function Deposit({ wallet }: { wallet: Wallet }) {
       </p>
       <div className="row">
         <Button type="submit" className="btn" busy={step !== null}>
-          Send to the vault
+          Send to the multisig
         </Button>
         {code === "XLM" ? (
           <Button className="link" busy={getMoney.isPending} onClick={() => getMoney.mutate()}>

@@ -96,7 +96,7 @@ describe("reading a result", () => {
   });
 
   it("doesn't say how answers compare that nobody ever saw", () => {
-    for (const status of ["stopped", "expired"] as const) {
+    for (const status of ["stopped", "expired", "called-off"] as const) {
       const question = demoQuestion({ status, sealedBy: ["ama"] });
       expect(wasOpened(question)).toBe(false);
       expect(people.map((person) => seatWords(question, person))).toEqual([
@@ -237,6 +237,14 @@ describe("a request's name", () => {
     "Fee to 2%",
     "Fee to 200 bps",
   ])("can't be %s", (label) => expect(leakIn(label, vault)).not.toBeNull());
+
+  it("may say a name where it is about the vault itself, because everyone has to spell it", () => {
+    for (const label of ["Add Kwik Print", "remove Acme", "Replace adom print"]) {
+      expect(leakIn(label, vault)).toBeNull();
+    }
+    // It still isn't the place for an amount.
+    expect(leakIn("Add 500 USDC", vault)).not.toBeNull();
+  });
 });
 
 it("may name the only thing a vault can do anything with", () => {

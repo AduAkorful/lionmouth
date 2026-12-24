@@ -44,7 +44,7 @@ export function Robbery({ game, onNew }: { game: Game; onNew: () => void }) {
   const opened = question && (question.status !== "asked" || attack?.over);
 
   return (
-    <VaultContext value={{ vault, people, me: null }}>
+    <VaultContext value={{ vault, people, me: null, wallet: null }}>
       <main className="thief">
         {choosing && !game.ended ? (
           <section className="one-request tall">
@@ -110,7 +110,7 @@ function Running({
   const signed = shown.sealedBy.length;
   const waitedFor = attack.kind === "key" ? 1 : people.length;
   const due = question !== undefined && now >= question.opensAt;
-  const heading = usePage("Rob a vault", "running");
+  const heading = usePage("Rob a multisig", "running");
 
   const [title, says] = !question
     ? ["Your request is on its way", "Stellar needs a few seconds for it."]
@@ -128,7 +128,7 @@ function Running({
             ]
           : [
               "Locked, even for you",
-              "Everyone has signed, and nobody can open their answers until the time is up. Our server only knows them because it plays the signers here. In a real vault it can't read them either.",
+              "Everyone has signed, and nobody can open their answers until the time is up. Our server only knows them because it plays the signers here. In a real multisig it can't read them either.",
             ];
 
   return (
@@ -179,7 +179,7 @@ function Outcome({ game, attack, question, onNext }: StageProps & { onNext: () =
   const now = useNow();
   const { thief, ended } = game;
   const { title, says } = outcomeOf(attack, question, people, thief);
-  const heading = usePage("Rob a vault", `${question.id} ${question.status}`);
+  const heading = usePage("Rob a multisig", `${question.id} ${question.status}`);
   const theirs = isTheirs(question, thief);
   const won = theirs && question.status === "done";
   const counting = isWaiting(question, now);
@@ -213,7 +213,7 @@ function Outcome({ game, attack, question, onNext }: StageProps & { onNext: () =
         {attack.over && (
           <div className="row">
             <button type="button" className="btn" onClick={onNext}>
-              {ended ? "Rob another vault" : "Try something else"}
+              {ended ? "Rob another multisig" : "Try something else"}
             </button>
             {won && stolen !== null && (
               <a href={explorer.account(thief)} target="_blank" rel="noreferrer" className="link">

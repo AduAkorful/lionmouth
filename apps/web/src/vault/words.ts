@@ -43,15 +43,18 @@ export function seatWords(
 }
 
 /** What to send to the other signers, because Lionmouth has no way to reach them itself. */
-export const linkTo = (vault: string, question: number) =>
-  `${location.origin}/v/${vault}/q/${question}`;
+export const linkToVault = (vault: string) => `${location.origin}/v/${vault}`;
+export const linkTo = (vault: string, question: number) => `${linkToVault(vault)}/q/${question}`;
 
 /** When it became what it is now. Stellar forgets after a week, and then the opening time is near it. */
 export const changedAt = ({ status, history, opensAt }: QuestionView): number =>
-  history.filter(({ kind }) => (isDone(kind) ? "done" : kind) === status).at(-1)?.at ?? opensAt;
+  history.filter(({ kind }) => (isDone(kind) ? "done" : kind) === status).at(-1)?.at ??
+  // Nothing says when a request was called off, and it may never have opened.
+  (status === "called-off" ? (history.at(-1)?.at ?? opensAt) : opensAt);
 
 /** Whether the vault did what was asked for. */
-export const isDone = (kind: ChangeKind): boolean => kind === "paid" || kind === "called";
+export const isDone = (kind: ChangeKind): boolean =>
+  kind === "paid" || kind === "called" || kind === "changed";
 
 /** Whether a decision waits, and a signer can still stop it in peace. */
 export const isWaiting = ({ status, waitsUntil }: QuestionView, now: number): boolean =>
@@ -65,7 +68,7 @@ export const isHeldUp = (question: QuestionView, now: number): boolean =>
 /** Why a request that is held up isn't done, in as few words as fit on a card. */
 export const cantAct = ({ status, short, action }: QuestionView): string =>
   short
-    ? "the vault is short of money"
+    ? "the multisig is short of money"
     : status === "asked"
       ? "it can't be opened"
       : `the ${nounOf(action)} can't be made`;

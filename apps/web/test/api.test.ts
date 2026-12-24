@@ -28,9 +28,9 @@ describe("a vault the backend answers with", () => {
 
   it("is refused when it is another one", async () => {
     reply(vault({ id: contract(2) }));
-    await expect(api.vault(contract(1))).rejects.toThrow(/different vault/);
+    await expect(api.vault(contract(1))).rejects.toThrow(/different multisig/);
     reply({ transaction: "ab", vault: vault({ id: contract(2) }) });
-    await expect(api.send(contract(1), { transaction: "" })).rejects.toThrow(/different vault/);
+    await expect(api.send(contract(1), { transaction: "" })).rejects.toThrow(/different multisig/);
   });
 
   it("is refused when its money isn't what it is called", async () => {

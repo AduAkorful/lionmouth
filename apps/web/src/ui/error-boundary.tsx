@@ -22,7 +22,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { broken: 
             Load it again
           </button>
           <a className="link" href="/vaults">
-            Your vaults
+            Your multisigs
           </a>
         </div>
       </main>

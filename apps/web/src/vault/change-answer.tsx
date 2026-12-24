@@ -1,0 +1,452 @@
+/** The part of an answer that changes the vault itself: who it can pay, what it can call, who signs. */
+import {
+  accountKey,
+  type Action,
+  EXAMPLE_POOL,
+  flawInAction,
+  type Key,
+  LIMITS,
+  neededRange,
+  readKey,
+  type VaultView,
+  viewAction,
+} from "@lionmouth/shared";
+import { StrKey } from "@stellar/stellar-sdk";
+import { useMutation } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+
+import { useWallet } from "../account/use-wallet.ts";
+import { draft as drafts, standIns } from "../data/keep.ts";
+import { lengthInWords } from "../data/time.ts";
+import { count, reasonOf, short } from "../data/words.ts";
+import { Button } from "../ui/button.tsx";
+import { Face } from "../ui/face.tsx";
+import { Field, Pick } from "../ui/field.tsx";
+import { Headline } from "../ui/money.tsx";
+import { ContractCheck, PayeeCheck } from "../ui/place-check.tsx";
+import { makeSpareWallet, makeTestPayee, testWallets } from "../wallet/index.ts";
+import { headlineOf } from "./action.ts";
+import { type Answering, type Flaw, isFlaw } from "./answering.ts";
+import { type ChangeAction, TITLES } from "./change-words.ts";
+import { termsOf } from "./terms.ts";
+import { useVaultHere } from "./vault-context.tsx";
+
+type Kind = ChangeAction["change"];
+
+export interface Changing {
+  kind: Kind | "";
+  /** The payee, contract or signer that leaves. */
+  leaves: string;
+  /** The name and the address of whoever or whatever joins. */
+  name: string;
+  address: string;
+  /** What a new signer's quantum-safe key is known by. Null for someone who has none. */
+  quantumSafe: string | null;
+  /** How many must match with more or fewer signers. Null until someone picks a number. */
+  needed: number | null;
+}
+
+export const BLANK: Changing = {
+  kind: "",
+  leaves: "",
+  name: "",
+  address: "",
+  quantumSafe: null,
+  needed: null,
+};
+
+const KIND = "change-kind";
+const LEAVES = "change-leaves";
+const NAME = "change-name";
+const ADDRESS = "change-address";
+const KEY = "change-key";
+
+/** An address that nobody has, to find out whether anything but the address is wrong. */
+const NOBODY = StrKey.encodeEd25519PublicKey(new Uint8Array(32));
+const NOTHING = StrKey.encodeContract(new Uint8Array(32));
+
+const joins = (kind: Kind) => kind.startsWith("add") || kind === "replace-signer";
+const leavesFrom = (kind: Kind) => kind.startsWith("remove") || kind === "replace-signer";
+const isAboutSigners = (kind: Kind) => kind.endsWith("signer");
+
+/** The changes that a vault can make as it is now. */
+export function possible({ payees, contracts, signers }: VaultView): Kind[] {
+  const can: Record<Kind, boolean> = {
+    "add-payee": payees.length < LIMITS.listed,
+    "remove-payee": payees.length > 0,
+    "add-contract": contracts.length < LIMITS.listed,
+    "remove-contract": contracts.length > 0,
+    "add-signer": signers.length < LIMITS.signers.max,
+    "replace-signer": true,
+    "remove-signer": signers.length > LIMITS.signers.min,
+  };
+  return (Object.keys(can) as Kind[]).filter((kind) => can[kind]);
+}
+
+/** How many signers there are after it. */
+const signersAfter = (kind: Kind, { signers }: VaultView) =>
+  signers.length + (kind === "add-signer" ? 1 : kind === "remove-signer" ? -1 : 0);
+
+/** As close to what it is now as the vault allows, unless someone picked another number. */
+function neededAfter(kind: Kind, vault: VaultView, picked: number | null): number {
+  const { min, max } = neededRange(signersAfter(kind, vault));
+  return Math.min(max, Math.max(min, picked ?? vault.needed));
+}
+
+export function useChangeAnswer(key: string) {
+  const { vault } = useVaultHere();
+  const [changing, setChanging] = useState<Changing>(() => ({
+    ...BLANK,
+    ...drafts.read<Partial<Changing>>(key, {}),
+  }));
+  useEffect(() => drafts.write(key, changing), [key, changing]);
+
+  const read = () => readChange(vault, changing);
+  const { kind } = changing;
+  const answering: Answering = {
+    draft: { text: kind ? JSON.stringify(changing) : "", complete: !isFlaw(read()) },
+    read,
+    note: `A change always waits ${lengthInWords(vault.wait)}, even if all of you agree.`,
+    forget: () => drafts.write(key, null),
+  };
+  return { ...answering, changing, setChanging };
+}
+
+type ChangeAnswer = ReturnType<typeof useChangeAnswer>;
+
+const tidy = (text: string) => text.trim().replace(/\s+/g, " ");
+
+/** The whole change, or the first thing that is missing or that the vault wouldn't take. */
+export function readChange(vault: VaultView, changing: Changing): Action | Flaw {
+  const { kind, leaves } = changing;
+  if (!kind) return { field: KIND, says: "Pick what should change first." };
+  if (leavesFrom(kind) && !leaves) {
+    const who = kind === "remove-contract" ? "which contract" : "who";
+    return {
+      field: LEAVES,
+      says: `Pick ${who} ${kind === "replace-signer" ? "gives up their place" : "is removed"} first.`,
+    };
+  }
+  const name = tidy(changing.name);
+  const address = changing.address.trim();
+  if (joins(kind)) {
+    if (!name) return { field: NAME, says: "Fill in the name first." };
+    if (!address) return { field: ADDRESS, says: "Fill in the address first." };
+    if (isAboutSigners(kind) && !StrKey.isValidEd25519PublicKey(address)) {
+      return {
+        field: ADDRESS,
+        says: "That isn't the address of a wallet. It has 56 letters and digits, and starts with G.",
+      };
+    }
+  }
+  const quantumSafe = changing.quantumSafe?.trim().toLowerCase() ?? null;
+  if (joins(kind) && isAboutSigners(kind) && quantumSafe !== null && !isKey(quantumSafe)) {
+    return {
+      field: KEY,
+      says: "That isn't a quantum-safe key. It has 64 digits and letters from a to f.",
+    };
+  }
+  const build = (address: string): Action => {
+    const needed = neededAfter(kind, vault, changing.needed);
+    const signer = () => ({ name, wallet: address, key: keyOf(address, quantumSafe) });
+    switch (kind) {
+      case "add-payee":
+        return {
+          tag: "Change",
+          values: [{ tag: "AddPayee", values: [{ name, wallet: address }] }],
+        };
+      case "add-contract":
+        return { tag: "Change", values: [{ tag: "AddContract", values: [{ name, address }] }] };
+      case "add-signer":
+        return { tag: "Change", values: [{ tag: "AddSigner", values: [signer(), needed] }] };
+      case "remove-payee":
+        return { tag: "Change", values: [{ tag: "RemovePayee", values: [leaves] }] };
+      case "remove-contract":
+        return { tag: "Change", values: [{ tag: "RemoveContract", values: [leaves] }] };
+      case "remove-signer":
+        return { tag: "Change", values: [{ tag: "RemoveSigner", values: [leaves, needed] }] };
+      case "replace-signer":
+        return { tag: "Change", values: [{ tag: "ReplaceSigner", values: [leaves, signer()] }] };
+    }
+  };
+  const terms = termsOf(vault);
+  const action = build(address);
+  const says = flawInAction(terms, action);
+  if (!says) return action;
+  if (!joins(kind)) return { field: LEAVES, says };
+  const isName = flawInAction(terms, build(kind === "add-contract" ? NOTHING : NOBODY)) !== null;
+  return { field: isName ? NAME : ADDRESS, says };
+}
+
+const isKey = (text: string) => /^[0-9a-f]{64}$/.test(text);
+
+const keyOf = (wallet: string, quantumSafe: string | null): Key =>
+  quantumSafe === null ? accountKey(wallet) : readKey({ kind: "ml-dsa-65", value: quantumSafe });
+
+/** What the change comes down to, in the middle of the ring. */
+export function ChangeMouth({ change: { read, changing } }: { change: ChangeAnswer }) {
+  const { vault } = useVaultHere();
+  const action = read();
+  if (!isFlaw(action)) return <Headline of={headlineOf(viewAction(action), vault)} />;
+  return (
+    <span className="cap">{changing.kind ? TITLES[changing.kind] : "What should change?"}</span>
+  );
+}
+
+interface ChangeProps {
+  change: ChangeAnswer;
+  /** What was wrong at the last try. */
+  flaw: Flaw | null;
+  onFlaw: (flaw: Flaw | null) => void;
+  hint: string;
+}
+
+export function ChangeFields({ change, flaw, onFlaw, hint }: ChangeProps) {
+  const { vault } = useVaultHere();
+  const { changing, setChanging } = change;
+  const { kind } = changing;
+  const wrong = flaw?.field ?? null;
+  const set = (part: Partial<Changing>) => {
+    setChanging((now) => ({ ...now, ...part }));
+    onFlaw(null);
+  };
+  return (
+    <>
+      <div className="field">
+        <label htmlFor={KIND}>Which change?</label>
+        <select
+          id={KIND}
+          className={wrong === KIND ? "box wrong" : "box"}
+          aria-describedby={wrong === KIND ? hint : undefined}
+          value={kind}
+          onChange={(event) => set({ ...BLANK, kind: event.target.value as Kind | "" })}
+        >
+          <option value="">Pick one</option>
+          {possible(vault).map((one) => (
+            <option key={one} value={one}>
+              {TITLES[one]}
+            </option>
+          ))}
+        </select>
+      </div>
+      {kind && leavesFrom(kind) && (
+        <Leaving kind={kind} changing={changing} set={set} wrong={wrong} hint={hint} />
+      )}
+      {kind && joins(kind) && (
+        <Joining kind={kind} changing={changing} set={set} wrong={wrong} hint={hint} />
+      )}
+      {(kind === "add-signer" || kind === "remove-signer") && (
+        <Needed kind={kind} changing={changing} set={set} />
+      )}
+    </>
+  );
+}
+
+interface PartProps {
+  kind: Kind;
+  changing: Changing;
+  set: (part: Partial<Changing>) => void;
+}
+interface FieldsProps extends PartProps {
+  wrong: string | null;
+  hint: string;
+}
+
+const ASKS: Partial<Record<Kind, string>> = {
+  "remove-payee": "Who can't be paid any more?",
+  "remove-contract": "Which contract can't be called any more?",
+  "remove-signer": "Who doesn't sign any more?",
+  "replace-signer": "Who gives up their place?",
+};
+
+/** Whoever or whatever leaves is on a list already, so nobody has to type a name. */
+function Leaving({ kind, changing, set, wrong, hint }: FieldsProps) {
+  const { vault } = useVaultHere();
+  const from: { name: string; address: string; you?: boolean }[] =
+    kind === "remove-contract"
+      ? vault.contracts
+      : (kind === "remove-payee" ? vault.payees : vault.signers).map(({ name, wallet }) => ({
+          name,
+          address: wallet,
+        }));
+  return (
+    <fieldset aria-describedby={wrong === LEAVES ? hint : undefined}>
+      <legend>{ASKS[kind]}</legend>
+      {from.map(({ name, address }, index) => (
+        <label className="pick" key={name}>
+          <input
+            id={index === 0 ? LEAVES : undefined}
+            type="radio"
+            name="leaves"
+            checked={changing.leaves === name}
+            onChange={() => set({ leaves: name })}
+          />
+          <b>{name}</b>
+          <span className="mono soft key">
+            <Face of={address} />
+            {short(address)}
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function Joining({ kind, changing, set, wrong, hint }: FieldsProps) {
+  const { vault } = useVaultHere();
+  const { name, address, quantumSafe } = changing;
+  const isContract = kind === "add-contract";
+  const signs = isAboutSigners(kind);
+  const called =
+    tidy(name) || (isContract ? "the contract" : signs ? "the new signer" : "the payee");
+  return (
+    <div className="joining">
+      <Field
+        id={NAME}
+        label={
+          kind === "replace-signer"
+            ? "Who takes it?"
+            : isContract
+              ? "What is it called?"
+              : "What are they called?"
+        }
+        placeholder={isContract ? "Such as Pool" : signs ? "Such as Yaw" : "Such as Kwik Print"}
+        value={name}
+        onChange={(name) => set({ name })}
+        wrong={wrong}
+        hint={hint}
+      />
+      <p className="small soft">
+        Everyone has to spell it the same way.
+        {kind === "replace-signer" && " It can be the same person, if they only have a new wallet."}
+        {!signs && " A name stands for one address for good, so a new address needs a new name."}
+      </p>
+      <Field
+        address
+        id={ADDRESS}
+        label={signs ? `The address of ${called}'s wallet` : `Stellar address of ${called}`}
+        placeholder={isContract ? "Starts with C" : signs ? "Starts with G" : "Starts with G or C"}
+        value={address}
+        onChange={(address) => set({ address })}
+        wrong={wrong}
+        hint={hint}
+      />
+      <p className="small soft">
+        {isContract
+          ? "Take it from where the contract's makers publish it."
+          : "Ask them for it yourself, in person or on a number you know."}
+      </p>
+      {isContract ? (
+        <ContractCheck address={address.trim()} />
+      ) : (
+        !signs && (
+          <PayeeCheck address={address.trim()} assets={vault.assets.map(({ code }) => code)} />
+        )
+      )}
+      {signs &&
+        (quantumSafe === null ? (
+          <button type="button" className="link small" onClick={() => set({ quantumSafe: "" })}>
+            They sign with a quantum-safe key
+          </button>
+        ) : (
+          <>
+            <Field
+              address
+              id={KEY}
+              label="Their quantum-safe key"
+              placeholder="64 digits and letters"
+              value={quantumSafe}
+              onChange={(quantumSafe) => set({ quantumSafe })}
+              wrong={wrong}
+              hint={hint}
+            />
+            <button type="button" className="link small" onClick={() => set({ quantumSafe: null })}>
+              They have no such key
+            </button>
+          </>
+        ))}
+      <StandIn kind={kind} set={set} />
+    </div>
+  );
+}
+
+function Needed({ kind, changing, set }: PartProps) {
+  const { vault } = useVaultHere();
+  const total = signersAfter(kind, vault);
+  const { min, max } = neededRange(total);
+  const now = neededAfter(kind, vault, changing.needed);
+  return (
+    <fieldset>
+      <legend>How many answers have to match then?</legend>
+      {Array.from({ length: max - min + 1 }, (_, index) => min + index).map((needed) => (
+        <Pick
+          key={needed}
+          name="needed"
+          checked={now === needed}
+          onPick={() => set({ needed })}
+          note={
+            total - needed === 1
+              ? "works with one signer away"
+              : `works with ${count(total - needed).toLowerCase()} away`
+          }
+        >
+          {needed} of {total}
+        </Pick>
+      ))}
+    </fieldset>
+  );
+}
+
+/** What someone who only tries things out could call them. */
+const NAMES = {
+  payee: ["Kwik Print", "Osu Landlord", "Volta Power"],
+  contract: ["Pool", "Test pool"],
+  signer: ["Yaw", "Abena", "Kojo"],
+};
+
+/**
+ * Someone trying Lionmouth alone has nobody to ask for an address. This fills one in, and the same one
+ * for every signer they play, or their answers would never match.
+ */
+function StandIn({ kind, set }: Pick<PartProps, "kind" | "set">) {
+  const { vault } = useVaultHere();
+  const wallet = useWallet();
+  const what = kind === "add-payee" ? "payee" : kind === "add-contract" ? "contract" : "signer";
+  const used = new Set<string>([
+    ...vault.signers.map(({ wallet }) => wallet),
+    ...vault.payees.map(({ wallet }) => wallet),
+    ...vault.contracts.map(({ address }) => address),
+  ]);
+  const taken = new Set(
+    (what === "signer" ? vault.signers : [...vault.payees, ...vault.contracts]).map(({ name }) =>
+      name.toLowerCase(),
+    ),
+  );
+  const freeName = NAMES[what].find((name) => !taken.has(name.toLowerCase())) ?? "";
+  const make = useMutation({
+    mutationFn: async (): Promise<{ name: string; address: string }> => {
+      if (what === "contract") return { name: freeName, address: EXAMPLE_POOL };
+      if (what === "signer") {
+        const spare = testWallets().find(({ address }) => !used.has(address));
+        return spare ?? makeSpareWallet(freeName);
+      }
+      const kept = standIns.find(vault.id);
+      if (kept && !used.has(kept.address)) return kept;
+      const address = await makeTestPayee(vault.assets.map(({ code }) => code));
+      const made = { name: freeName, address };
+      standIns.keep(vault.id, made);
+      return made;
+    },
+    onSuccess: ({ name, address }) => set({ name, address, quantumSafe: null }),
+  });
+  if (wallet?.kind !== "test" || (what === "contract" && used.has(EXAMPLE_POOL))) return null;
+  return (
+    <p className="small soft">
+      Trying this alone?{" "}
+      <Button className="link" busy={make.isPending} onClick={() => make.mutate()}>
+        {make.isPending ? `Making a test ${what}` : `Use a test ${what}`}
+      </Button>
+      {make.error && ` ${reasonOf(make.error)}`}
+    </p>
+  );
+}

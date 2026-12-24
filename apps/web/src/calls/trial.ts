@@ -74,7 +74,7 @@ export function readApprovals(
       const whose = who === null ? "someone else" : short(who);
       return {
         works: false,
-        why: `This also needs the approval of ${whose}, which the vault can't give.`,
+        why: `This also needs the approval of ${whose}, which the multisig can't give.`,
       };
     }
     // The vault makes the call itself, so only what happens further inside needs its approval.
@@ -84,7 +84,7 @@ export function readApprovals(
       if (!taken) {
         return {
           works: false,
-          why: `${contract.name} asks for an approval that the vault can't give. It can only let a contract take an exact amount of its assets.`,
+          why: `${contract.name} asks for an approval that the multisig can't give. It can only let a contract take an exact amount of its assets.`,
         };
       }
       takes.push(taken);
@@ -156,7 +156,7 @@ function refusal(
   }
   const asset = assets.find(({ token }) => token === at);
   if (asset && error.value === NOT_ENOUGH) {
-    return `The vault doesn't hold enough ${asset.code} for this right now.`;
+    return `The multisig doesn't hold enough ${asset.code} for this right now.`;
   }
   if (asset && error.value === CANT_HOLD)
     return `Whoever gets the ${asset.code} can't hold it yet.`;

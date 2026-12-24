@@ -18,7 +18,7 @@ export function Log({
     attack.refused && "You tried to sign as Ama, with Esi's key",
     attack.kind === "zero" &&
       question.problem &&
-      "The answers opened, and the vault tried the call",
+      "The answers opened, and the multisig tried the call",
   ].filter((text) => typeof text === "string");
   return (
     <ul className="log">

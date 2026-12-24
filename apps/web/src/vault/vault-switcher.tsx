@@ -17,7 +17,7 @@ export function VaultSwitcher() {
   const close = () => list.current?.hidePopover();
   return (
     <div className="switcher">
-      <button type="button" popoverTarget={id} aria-label={`${vault.name}. Switch vault`}>
+      <button type="button" popoverTarget={id} aria-label={`${vault.name}. Switch multisig`}>
         <Face of={vault.id} colour="var(--ink)" />
         <b>{vault.name}</b>
         <svg viewBox="0 0 10 6" aria-hidden="true">
@@ -37,10 +37,10 @@ export function VaultSwitcher() {
           </Link>
         ))}
         <Link href="~/vaults" onClick={close}>
-          All your vaults
+          All your multisigs
         </Link>
         <Link href="~/new" onClick={close}>
-          Create a vault
+          Create a multisig
         </Link>
       </div>
     </div>

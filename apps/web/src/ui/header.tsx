@@ -17,7 +17,7 @@ export function Header({ children, colour }: { children?: ReactNode; colour?: st
 /** The part of it that is the same for everyone. */
 export const TopBar = ({ children }: { children?: ReactNode }) => (
   <header className="top-bar">
-    <Link href="~/vaults" className="brand" aria-label="Lionmouth, your vaults">
+    <Link href="~/vaults" className="brand" aria-label="Lionmouth, your multisigs">
       <Logo />
       <span>Lionmouth</span>
     </Link>

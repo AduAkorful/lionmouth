@@ -44,7 +44,7 @@ export async function signerFor(
   if (!quantumSafe || toHex((await quantumSafe.key()).values[0]) !== toHex(key.values[0])) {
     throw new WalletError(
       "failed",
-      "The vault knows you by a quantum-safe key that this wallet doesn't have. Use the one you joined with.",
+      "The multisig knows you by a quantum-safe key that this wallet doesn't have. Use the one you joined with.",
     );
   }
   return (text) => quantumSafe.sign(text);

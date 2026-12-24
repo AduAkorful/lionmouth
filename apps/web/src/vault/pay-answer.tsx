@@ -45,7 +45,7 @@ export function usePayAnswer(key: string) {
     },
     note:
       units !== null && asset.balance !== null && units > BigInt(asset.balance)
-        ? "The vault holds less than that right now."
+        ? "The multisig holds less than that right now."
         : null,
     forget: () => drafts.write(key, null),
   };

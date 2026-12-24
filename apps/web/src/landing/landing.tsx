@@ -31,7 +31,7 @@ export function Landing() {
             </p>
             <div className="row">
               <Link href="/new" className="btn">
-                Create a vault
+                Create a multisig
               </Link>
               <a href="#try" className="link">
                 Try it without a wallet
@@ -62,7 +62,7 @@ export function Landing() {
               Lionmouth gives the signers nothing to approve. Each of them has to know the answer.
             </p>
             <Link href="/thief" className="btn line">
-              Try to rob a vault
+              Try to rob a multisig
             </Link>
           </div>
         </section>
@@ -80,7 +80,7 @@ export function Landing() {
             <p>
               In Lionmouth nobody sends calldata. Each signer picks the function and types its
               values, such as set_fee with 200, and their wallet shows a sentence that says exactly
-              that. It works with any function of the contracts your vault was set up for.
+              that. It works with any function of the contracts your multisig was set up for.
             </p>
             <p>If you don't know what should change, there is nothing for you to sign.</p>
           </div>
@@ -127,7 +127,7 @@ export function Landing() {
             <h2>Three signers is enough to begin</h2>
             <p>Name them, choose how many must match, and send them one link.</p>
             <Link href="/new" className="btn">
-              Create a vault
+              Create a multisig
             </Link>
           </div>
           <div className="scene">
@@ -138,7 +138,7 @@ export function Landing() {
                 <Seats people={NOBODY} standing={() => "absent"} words={() => "Not here yet"} />
               }
             >
-              <span className="cap">Your vault</span>
+              <span className="cap">Your multisig</span>
             </Ring>
           </div>
         </section>
@@ -155,7 +155,7 @@ export function Landing() {
           How it is built
         </a>
         <a href={`${SOURCE}/blob/main/docs/testnet.md`} target="_blank" rel="noreferrer">
-          Real vaults on testnet
+          Real runs on testnet
         </a>
       </footer>
     </div>
@@ -208,7 +208,7 @@ const STEPS = [
   },
   {
     title: "Enough match, and it happens",
-    says: "The vault counts the matches itself. All the same: done at once. Someone differs or doesn't answer: it waits, and any signer can stop it. Too few match: nothing happens.",
+    says: "The multisig counts the matches itself. All the same: done at once. Someone differs or doesn't answer: it waits, and any signer can stop it. Too few match: nothing happens.",
     question: { ...decide(SAME), id: 5 },
   },
 ];
@@ -246,7 +246,7 @@ const COMPARISON = [
   [
     "What it can touch",
     "Any address in the transaction",
-    "Only the payees and contracts that everyone agreed to when the vault was made",
+    "Only the payees and contracts on its lists, and a change to a list always waits",
   ],
   [
     "What the wallet shows",
@@ -263,18 +263,14 @@ const COMPARISON = [
 const KNOW = [
   [
     "Who you need",
-    "Between 3 and 15 signers, each with their own Stellar wallet. You can be in as many vaults as you like.",
-  ],
-  [
-    "The words we use",
-    "A multisig is a wallet that several people sign for, and we call one a vault. Your own wallet is an app that keeps your key and signs for you. A payee is someone the vault can pay, and a contract is a program on Stellar that it can call. A vault holds XLM, which is Stellar's own money, or USDC, which follows the dollar.",
+    "Between 3 and 15 signers, each with their own wallet. You can be in as many multisigs as you like.",
   ],
   [
     "Who pays the fees",
     "We do. Asking, signing, paying, calling and adding money through this app cost the signers nothing.",
   ],
   [
-    "It runs on Stellar's test network",
+    "It runs on testnet",
     "The contract hasn't been audited yet, so it holds test money only. You can get some for free in the app.",
   ],
   [
@@ -287,6 +283,6 @@ const KNOW = [
   ],
   [
     "What isn't there yet",
-    "A vault's signers, payees and contracts are fixed when it is made. To change them, you make a new vault. Contracts that take money through an allowance don't work with a vault yet.",
+    "Contracts that take money through an allowance don't work with a multisig yet.",
   ],
 ] as const;

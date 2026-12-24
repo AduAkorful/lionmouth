@@ -12,6 +12,7 @@ import { Button } from "../ui/button.tsx";
 import { Dialog } from "../ui/dialog.tsx";
 import { Hint } from "../ui/hint.tsx";
 import { deedOf, nounOf } from "./action.ts";
+import { endsPlace } from "./change-words.ts";
 import { useVaultHere } from "./vault-context.tsx";
 
 /** Lets one signer stop a decision that waits, or give up on answers that don't open. */
@@ -24,7 +25,7 @@ export function StopButton({ question, me }: { question: QuestionView; me: Perso
   const sent = useRef(false);
   const noun = nounOf(question.action);
   const effect = question.action
-    ? `The vault won't ${deedOf(question.action, vault.assets)}.`
+    ? `The multisig won't ${deedOf(question.action, vault.assets).act}.`
     : "Its answers will never count, and nothing is done.";
   const stop = useMutation({
     mutationFn: async () => {
@@ -57,6 +58,12 @@ export function StopButton({ question, me }: { question: QuestionView; me: Perso
           onClose={stop.isPending ? null : () => setAsking(false)}
         >
           <p>{effect} This can't be undone, but you can ask the signers again.</p>
+          {endsPlace(question.action) && (
+            <p>
+              If they ask for a change like this again in the next 30 days, you can't stop that one.
+              That way nobody can hold on to a stolen key.
+            </p>
+          )}
           <div className="row">
             <Button className="btn stop" busy={stop.isPending} onClick={() => stop.mutate()}>
               {stop.isPending ? "Stopping it" : `Stop this ${noun}`}

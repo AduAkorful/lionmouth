@@ -42,6 +42,7 @@ export function demoQuestion(part: Partial<QuestionView>): QuestionView {
     problem: null,
     short: null,
     history: [],
+    former: null,
     ...part,
   };
 }

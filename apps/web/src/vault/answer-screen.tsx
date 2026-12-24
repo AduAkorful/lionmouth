@@ -14,14 +14,26 @@ import { usePage } from "../ui/page.ts";
 import { Names, Ring, Seats } from "../ui/ring.tsx";
 import { type Flaw, isFlaw } from "./answering.ts";
 import { CallFields, CallMouth, useCallAnswer } from "./call-answer.tsx";
+import { ChangeFields, ChangeMouth, useChangeAnswer } from "./change-answer.tsx";
 import { PayFields, PayMouth, usePayAnswer } from "./pay-answer.tsx";
 import { partsOf } from "./question-parts.ts";
-import { hasSealed, SEALING_GAP, standingOf } from "./tally.ts";
+import { hasSealed, isAboutChange, SEALING_GAP, standingOf } from "./tally.ts";
 import { useSeal } from "./use-seal.ts";
 import { useVaultHere } from "./vault-context.tsx";
 import { linkTo, seatWords } from "./words.ts";
 
-type Kind = "pay" | "call";
+type Kind = "pay" | "call" | "change";
+
+const KINDS: Record<Kind, string> = {
+  pay: "Pay someone",
+  call: "Call a contract",
+  change: "Change the multisig",
+};
+const HOW: Record<Kind, string> = {
+  pay: "Read your own copy. Type the amount in the middle of the ring, and pick who it pays.",
+  call: "Work out for yourself what should be called, and fill it in.",
+  change: "Fill in the change yourself.",
+};
 
 const HINT = "answer-hint";
 
@@ -29,15 +41,30 @@ const HINT = "answer-hint";
 export function AnswerScreen({ question, me }: { question: QuestionView; me: Person }) {
   const { vault, people } = useVaultHere();
   const key = `answer.${vault.id}.${question.id}.${me.wallet}`;
-  const canPay = vault.payees.length > 0;
   const canCall = vault.contracts.length > 0;
+  /** What this vault can do as it is now. */
+  const kinds = (["pay", "call", "change"] as const).filter(
+    (kind) => ({ pay: vault.payees.length > 0, call: canCall, change: true })[kind],
+  );
   const [chosen, setChosen] = useState<Kind | null>(() => drafts.read(`${key}.kind`, null));
   useEffect(() => drafts.write(`${key}.kind`, chosen), [key, chosen]);
-  /** Null until a signer of a vault that can do both has said which. */
-  const kind: Kind | null = !canCall ? "pay" : !canPay ? "call" : chosen;
+  /**
+   * Null until a signer has said which, unless it is clear: from what the request is called, or because
+   * the vault does only one thing from day to day.
+   */
+  const usual = kinds.filter((kind) => kind !== "change");
+  const likely = isAboutChange(question.label)
+    ? "change"
+    : usual.length < 2
+      ? (usual[0] ?? kinds[0] ?? null)
+      : null;
+  const kind = chosen && kinds.includes(chosen) ? chosen : likely;
   const pay = usePayAnswer(`${key}.pay`);
   const call = useCallAnswer(`${key}.call`);
-  const answer = kind === "pay" ? pay : kind === "call" ? call : null;
+  const change = useChangeAnswer(`${key}.change`);
+  const answer = kind && { pay, call, change }[kind];
+  /** Whether the fields can be longer than the ring is high. */
+  const isTall = canCall || kind === "change";
 
   const [hint, setHint] = useHint();
   const [flaw, setFlaw] = useState<Flaw | null>(null);
@@ -60,7 +87,7 @@ export function AnswerScreen({ question, me }: { question: QuestionView; me: Per
     if (step) return;
     const read = answer?.read() ?? {
       field: "answer-kind",
-      says: "Say first whether it is a payment or a call.",
+      says: "Pick first what should happen.",
     };
     if (isFlaw(read)) {
       say(read);
@@ -81,7 +108,7 @@ export function AnswerScreen({ question, me }: { question: QuestionView; me: Per
   return (
     <main>
       <form
-        className={canCall ? "one-request form tall" : "one-request form"}
+        className={isTall ? "one-request form tall" : "one-request form"}
         onSubmit={(event) => void submit(event)}
         noValidate
       >
@@ -93,12 +120,11 @@ export function AnswerScreen({ question, me }: { question: QuestionView; me: Per
             Sign within <Countdown until={closesAt} />. The answers open {whenOf(question.opensAt)}.
           </p>
           <p>
-            {kind === "pay"
-              ? "Read your own copy. Type the amount in the middle of the ring, and pick who it pays. Don't compare with anyone first."
-              : "Work out for yourself what should happen, and fill it in. Don't compare with anyone first."}
+            {kind ? HOW[kind] : "Work out for yourself what should happen, and fill it in."} Don't
+            compare with anyone first.
           </p>
         </div>
-        <div className={canCall ? "scene sticky" : "scene"}>
+        <div className={isTall ? "scene sticky" : "scene"}>
           <Ring
             field={kind === "pay"}
             parts={partsOf(vault.id, question, people, {
@@ -117,6 +143,8 @@ export function AnswerScreen({ question, me }: { question: QuestionView; me: Per
               <PayMouth pay={pay} {...form} />
             ) : kind === "call" ? (
               <CallMouth call={call} />
+            ) : kind === "change" ? (
+              <ChangeMouth change={change} />
             ) : (
               <span className="cap">What should happen?</span>
             )}
@@ -125,9 +153,9 @@ export function AnswerScreen({ question, me }: { question: QuestionView; me: Per
         <div className="words">
           <Names people={people} />
           <fieldset className="fields" disabled={step !== null}>
-            {canPay && canCall && (
+            {kinds.length > 1 && (
               <div className="pair" role="radiogroup" aria-label="What should happen">
-                {(["pay", "call"] as const).map((one, index) => (
+                {kinds.map((one, index) => (
                   <label className="pick" key={one}>
                     <input
                       id={index === 0 ? "answer-kind" : undefined}
@@ -139,13 +167,14 @@ export function AnswerScreen({ question, me }: { question: QuestionView; me: Per
                         say(null);
                       }}
                     />
-                    <b>{one === "pay" ? "Pay someone" : "Call a contract"}</b>
+                    <b>{KINDS[one]}</b>
                   </label>
                 ))}
               </div>
             )}
             {kind === "pay" && <PayFields pay={pay} {...form} />}
             {kind === "call" && <CallFields call={call} {...form} />}
+            {kind === "change" && <ChangeFields change={change} {...form} />}
           </fieldset>
           <p className="says">
             {action ? (

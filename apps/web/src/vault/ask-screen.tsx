@@ -17,7 +17,7 @@ import { Hint, useHint } from "../ui/hint.tsx";
 import { sized } from "../ui/money.tsx";
 import { usePage } from "../ui/page.ts";
 import { Names, Ring, Seats } from "../ui/ring.tsx";
-import { isLate, leakIn } from "./tally.ts";
+import { isAboutChange, isLate, leakIn } from "./tally.ts";
 import { useVaultHere } from "./vault-context.tsx";
 import { changedAt } from "./words.ts";
 
@@ -27,6 +27,28 @@ const DAY = 24 * HOUR;
 /** The vault wants at least a minute, and a wallet needs time to be read. */
 const SOONEST = 2 * MINUTE;
 const LATEST = 14 * DAY;
+
+/** What to call a request, and what to leave out of its name, depends on what it can be about. */
+const ABOUT = {
+  pay: {
+    title: "What needs paying?",
+    example: "Invoice 7",
+    how: "Name it in the middle of the ring, the way it's written on the invoice. Leave out who and how much: everyone finds that on their own copy.",
+    twice: "Asking twice could pay it twice.",
+  },
+  any: {
+    title: "What needs doing?",
+    example: "Lower the fee",
+    how: "Name it in the middle of the ring, so everyone knows what it is about. Leave out the details, such as who, how much, or which contract and values: everyone finds those for themselves.",
+    twice: "Asking twice could do it twice.",
+  },
+  change: {
+    title: "What should change?",
+    example: "Add Acme",
+    how: "Name it in the middle of the ring, with the name that everyone should write. Leave out the address: every signer gets it from its owner, and not from you.",
+    twice: "One of them is enough.",
+  },
+} as const;
 
 type Choice = "soon" | "hour" | "tomorrow" | "other";
 
@@ -70,10 +92,15 @@ export function AskScreen() {
   const { signTransaction } = useAccount();
   const showVault = useShowVault();
   const [, go] = useLocation();
-  const again = new URLSearchParams(useSearch()).get("label");
+  const search = new URLSearchParams(useSearch());
+  const again = search.get("label");
+  /** Whoever comes from a list or the signers wants to change them, and not to pay anyone. */
+  const changes = search.get("about") === "change";
   const key = `ask.${vault.id}.${me?.wallet ?? ""}`;
   const [kept] = useState(() => draft.read<Partial<Asking>>(key, {}));
-  const [label, setLabel] = useState(again ?? kept.label ?? "");
+  const [label, setLabel] = useState(
+    again ?? (kept.label && changes === isAboutChange(kept.label) ? kept.label : ""),
+  );
   const [choice, setChoice] = useState<Choice>(kept.choice ?? "tomorrow");
   const [other, setOther] = useState(() => kept.other ?? forField(tomorrow() + DAY));
   const [hint, setHint] = useHint();
@@ -86,9 +113,8 @@ export function AskScreen() {
   const sent = useRef<{ name: string; at: number }[]>([]);
   const field = useRef<HTMLInputElement>(null);
   /** What to call it depends on what this vault can do. */
-  const pays = vault.contracts.length === 0;
-  const example = pays ? "Invoice 7" : "Lower the fee";
-  const title = pays ? "What needs paying?" : "What needs doing?";
+  const about = changes ? "change" : vault.contracts.length === 0 ? "pay" : "any";
+  const { title, example, how, twice } = ABOUT[about];
   const heading = usePage("Ask the signers", onItsWay);
   const name = label.trim().replace(/\s+/g, " ");
   const twin = vault.questions.find(
@@ -216,11 +242,7 @@ export function AskScreen() {
           <h1 ref={heading} tabIndex={-1}>
             {title}
           </h1>
-          <p>
-            {pays
-              ? "Name it in the middle of the ring, the way it's written on the invoice. Leave out who and how much: everyone finds that on their own copy."
-              : "Name it in the middle of the ring, so everyone knows what it is about. Leave out the details, such as who, how much, or which contract and values: everyone finds those for themselves."}
-          </p>
+          <p>{how}</p>
         </div>
         <div className="scene">
           <Ring
@@ -290,7 +312,7 @@ export function AskScreen() {
               <span>
                 {twin.status === "done"
                   ? `"${twin.label}" was ${twin.action?.kind === "pay" ? "paid" : "done"} already, on ${dateOf(changedAt(twin))}. Ask again only if this is another one.`
-                  : `"${twin.label}" is still open. Asking twice could ${pays ? "pay it" : "do it"} twice.`}
+                  : `"${twin.label}" is still open. ${twice}`}
               </span>
               <Link href={`/q/${twin.id}`} className="link">
                 Look at it
@@ -318,7 +340,7 @@ export function AskScreen() {
               Lionmouth doesn't send messages, so tell the others once you have asked.
             </p>
           ) : (
-            <p className="hint">Only a signer of this vault can ask the others.</p>
+            <p className="hint">Only a signer of this multisig can ask the others.</p>
           )}
           <div className="row">
             <Button type="submit" className="btn" busy={busy !== null} disabled={!me}>

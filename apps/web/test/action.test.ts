@@ -95,7 +95,7 @@ it("shows an address by the name the vault has for it, and any other in full", (
     "Pool",
     "move",
     "Acme",
-    "This vault",
+    "This multisig",
     stranger,
     "None",
   ]);
@@ -119,15 +119,15 @@ describe("the words of a result", () => {
 
   it("name the call that was made, and not a payment", () => {
     const { title, says } = tell("done", [fee, fee, fee], { action: fee });
-    expect(title).toBe("The vault called set_fee on Pool");
+    expect(title).toBe("The multisig called set_fee on Pool");
     expect(says).toBe(
-      "You, Ama and Esi signed the same answer, so the vault made the call at once.",
+      "You, Ama and Esi signed the same answer, so the multisig made the call at once.",
     );
   });
 
   it("tell who differs while a call waits", () => {
     const { title, says } = tell("waiting", [fee, fee, setFee(900)], { action: fee });
-    expect(title).toMatch(/^The vault calls set_fee /);
+    expect(title).toMatch(/^The multisig calls set_fee /);
     expect(says).toMatch(/but Esi signed a different one\. So the call waits a day/);
   });
 
@@ -144,10 +144,8 @@ describe("the words of a result", () => {
     );
   });
 
-  it("call it a payment before the answers are known only if the vault can do nothing else", () => {
-    const asked = demoQuestion({});
-    expect(onlyPays(vault, asked)).toBe(false);
-    expect(onlyPays({ contracts: [] }, asked)).toBe(true);
-    expect(onlyPays(vault, demoQuestion({ action: pay("1") }))).toBe(true);
+  it("call it a payment only once the answers say so", () => {
+    expect(onlyPays(demoQuestion({}))).toBe(false);
+    expect(onlyPays(demoQuestion({ action: pay("1") }))).toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-import { VAULT_RELEASES } from "@lionmouth/shared";
+import { VAULT_CODE } from "@lionmouth/shared";
 import { useQuery } from "@tanstack/react-query";
 
 import { useComparison } from "../data/checks.ts";
@@ -28,11 +28,11 @@ export function RulesScreen() {
   const rules = [
     [
       `${needed} of ${count(people.length).toLowerCase()} signatures must match`,
-      `${sentence(list(people.map(({ isMe, name }) => (isMe ? "you" : name))))} each sign an answer alone. One signer can never make the vault do anything.`,
+      `${sentence(list(people.map(({ isMe, name }) => (isMe ? "you" : name))))} each sign an answer alone. One alone can never make anything happen.`,
     ],
     [
       `It waits ${wait} if anything is off`,
-      `If every signer signs the same answer, the vault acts at once. If enough match but someone differs or doesn't sign, it waits ${wait}, and any one signer can stop it.`,
+      `If every signer signs the same answer, it acts at once. If enough match but someone differs or doesn't sign, it waits ${wait}, and any one signer can stop it.`,
     ],
     ...(canPay
       ? [
@@ -46,7 +46,7 @@ export function RulesScreen() {
       ? [
           [
             `It only calls ${list(contracts.map(({ name }) => name))}`,
-            "Every signer fills in the function and its values alone. During a call, the vault lets go of exactly the money that the answers name, and only to an address on its lists.",
+            "Every signer fills in the function and its values alone. A call can only take the money that the answers name, and only to an address on the lists.",
           ] as const,
         ]
       : []),
@@ -55,22 +55,30 @@ export function RulesScreen() {
           [
             `${count(quantumSafe)} of ${count(people.length).toLowerCase()} keys ${quantumSafe === 1 ? "is" : "are"} quantum-safe`,
             ordinary < vault.needed
-              ? "A quantum computer could work out an ordinary key from its address. With all of the ordinary keys here it would still be short of a match, so it couldn't make the vault do anything. It could only stop requests."
-              : `A quantum computer could work out an ordinary key from its address. This vault has ${count(ordinary).toLowerCase()} of those, which is enough for a match.`,
+              ? "The ordinary keys are too few for a match. Whoever broke all of them could only stop requests."
+              : `The other ${count(ordinary).toLowerCase()} are ordinary keys, which is enough for a match.`,
           ] as const,
         ]
       : []),
     [
-      "The vault can't be changed",
-      "Not its signers, its lists or its code. Nobody can, and that includes us. If you need something different, create a new vault. This one goes on by its own rules.",
+      `A change to the multisig always waits ${wait}`,
+      "Its signers can change who it pays, what it calls and who signs. Each of them writes the change alone, and even if all of them agree, any one signer can still stop it. A name never comes to stand for another address.",
+    ],
+    [
+      "A stolen key can be replaced",
+      "Whoever stops a change that takes a signer's place away can't stop another one asked for in the 30 days after. So nobody can hold on to a place with a stolen key.",
+    ],
+    [
+      "Its code can't be changed",
+      "Neither can its name, its assets or how long it waits. Nobody can change those, and that includes us.",
     ],
   ];
   return (
     <main className="page">
       <h1 ref={heading} tabIndex={-1}>
-        The rules of this vault
+        The rules of this multisig
       </h1>
-      <p className="soft wide">The vault enforces these itself, on Stellar.</p>
+      <p className="soft wide">The contract enforces these itself.</p>
       <div className="rules">
         {rules.map(([title, says]) => (
           <div key={title}>
@@ -84,7 +92,7 @@ export function RulesScreen() {
         <table className="lines facts">
           <tbody>
             <tr>
-              <th scope="row">Vault contract</th>
+              <th scope="row">Its contract</th>
               <td>
                 <span className="mono whole">{vault.id}</span>
                 <span className="row">
@@ -107,9 +115,9 @@ export function RulesScreen() {
                   <>
                     <span className="mono whole">{code.data}</span>
                     <span className="small soft">
-                      {VAULT_RELEASES.includes(code.data)
-                        ? "Read from Stellar just now. Lionmouth released this code, and anyone can build it from the source and get the same hash."
-                        : "Lionmouth didn't release this code. Don't use this vault."}
+                      {code.data === VAULT_CODE
+                        ? "This is Lionmouth's code. Build it from the source and you get the same hash."
+                        : "This isn't Lionmouth's code. Don't use this multisig."}
                     </span>
                   </>
                 ) : (
@@ -125,12 +133,12 @@ export function RulesScreen() {
               <th scope="row">This page</th>
               <td role="status">
                 {comparison.data === null
-                  ? "Your browser read the vault from Stellar itself, and it says the same as this page."
+                  ? "Checked against the contract. It says the same."
                   : comparison.data
-                    ? "The vault says something else. The warning at the top says what."
+                    ? "The contract says something else. The warning at the top says what."
                     : comparison.error
-                      ? "Your browser couldn't reach Stellar to check. It tries again in a minute."
-                      : "Your browser is reading the vault from Stellar itself."}
+                      ? "Couldn't reach Stellar to check. It tries again in a minute."
+                      : "Checking it against the contract."}
               </td>
             </tr>
           </tbody>

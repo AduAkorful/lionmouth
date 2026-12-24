@@ -124,7 +124,7 @@ describe("trying out a call that the vault couldn't make", () => {
     approvals(approval(VAULT, invocation(callTo(pool, "f"), [inner])));
     await expect(tried()).resolves.toMatchObject({
       works: false,
-      why: expect.stringMatching(/an approval that the vault can't give/),
+      why: expect.stringMatching(/an approval that the multisig can't give/),
     });
   });
 });

@@ -1,8 +1,8 @@
-import { ASSETS, formatAmount, type KnownAsset } from "@lionmouth/shared";
+import { ASSETS, formatAmount, type KnownAsset, viewKey } from "@lionmouth/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { fund, readAccount, send, writeAccept } from "../data/stellar.ts";
-import { reasonOf } from "../data/words.ts";
+import { reasonOf, short } from "../data/words.ts";
 import { CopyButton } from "../ui/copy.tsx";
 import { Dialog } from "../ui/dialog.tsx";
 import { disconnect, type Wallet } from "../wallet/index.ts";
@@ -37,6 +37,13 @@ export function AccountDialog({ wallet, onClose }: { wallet: Wallet; onClose: ()
       return send(await signTransaction(written, "Let this wallet hold USDC, issued by Circle."));
     },
     onSettled: () => account.refetch(),
+  });
+  /** Whoever adds this wallet to a vault needs it, as the vault will know it. */
+  const quantumSafe = useQuery({
+    queryKey: ["quantum-safe", wallet.address],
+    queryFn: async () => viewKey(await wallet.quantumSafe!.key()).value,
+    enabled: wallet.quantumSafe !== undefined,
+    staleTime: Infinity,
   });
   const problem = account.error ?? getMoney.error ?? acceptUsdc.error;
   const { data } = account;
@@ -73,10 +80,13 @@ export function AccountDialog({ wallet, onClose }: { wallet: Wallet; onClose: ()
               )}
             </td>
           </tr>
-          {wallet.quantumSafe && (
+          {quantumSafe.data && (
             <tr>
               <th scope="row">Quantum-safe key</th>
-              <td className="end">Yes, for signing answers</td>
+              <td className="end">
+                <span className="mono">{short(quantumSafe.data)}</span>{" "}
+                <CopyButton text={quantumSafe.data}>Copy</CopyButton>
+              </td>
             </tr>
           )}
         </tbody>

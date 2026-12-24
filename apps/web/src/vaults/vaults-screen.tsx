@@ -24,7 +24,7 @@ export function VaultsScreen() {
   const wallet = useWallet();
   const mine = useWalletVaults(wallet?.address ?? null);
   const [pending, setPending] = useState(setups.all);
-  const heading = usePage("Your vaults");
+  const heading = usePage("Your multisigs");
   const vaults = mine.data?.vaults ?? [];
   const listed = wallet && mine.isPending ? null : vaults.map(({ id }) => id);
   const toSign = vaults.reduce((sum, vault) => sum + vault.toSign, 0);
@@ -41,18 +41,18 @@ export function VaultsScreen() {
           <h1 ref={heading} tabIndex={-1}>
             {toSign > 0
               ? `${count(toSign)} ${toSign === 1 ? "request needs" : "requests need"} your signature`
-              : "Your vaults"}
+              : "Your multisigs"}
           </h1>
           <Link href="/new" className="btn">
-            Create a vault
+            Create a multisig
           </Link>
         </div>
 
         {!wallet && (
           <p className="note">
             <span>
-              The vaults you sign for show here once your wallet is connected. Every vault has its
-              own signers, and you can be in as many as you like.
+              The multisigs you sign for show here once your wallet is connected. Each has its own
+              signers, and you can be in as many as you like.
             </span>
           </p>
         )}
@@ -66,7 +66,7 @@ export function VaultsScreen() {
         )}
         {wallet && mine.isPending && (
           <p className="loading" role="status">
-            Looking for your vaults
+            Looking for your multisigs
           </p>
         )}
 
@@ -87,7 +87,7 @@ export function VaultsScreen() {
         {/* The styles only show this when there isn't a single card above. */}
         {wallet && mine.data && (
           <section className="empty">
-            <h2>No vaults yet</h2>
+            <h2>No multisigs yet</h2>
             <p className="soft">
               Create one and invite the other signers. If someone invited you, open the link they
               sent.
@@ -190,7 +190,7 @@ function SetupCard({ kept, listed, onForget }: SetupCardProps) {
         <p className="tally">
           {setup.vault
             ? flaw
-              ? "Don't use this vault"
+              ? "Don't use this multisig"
               : "Ready to use"
             : setup.creating
               ? "Being created"
@@ -213,11 +213,12 @@ function OpenByAddress() {
     event.preventDefault();
     const id = address.trim();
     if (StrKey.isValidContract(id)) go(`/v/${id}`);
-    else setHint("That isn't a vault's address. It starts with C and has 56 letters and digits.");
+    else
+      setHint("That isn't a multisig's address. It starts with C and has 56 letters and digits.");
   };
   return (
     <form className="field open-by" onSubmit={submit} noValidate>
-      <label htmlFor="vault-address">Open a vault by its address</label>
+      <label htmlFor="vault-address">Open a multisig by its address</label>
       <div className="row tight">
         <input
           id="vault-address"

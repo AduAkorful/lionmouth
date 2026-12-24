@@ -24,6 +24,7 @@ import { Button } from "../ui/button.tsx";
 import { Headline } from "../ui/money.tsx";
 import { headlineOf, namesOf } from "./action.ts";
 import { type Answering, type Flaw, isFlaw } from "./answering.ts";
+import { termsOf } from "./terms.ts";
 import { useVaultHere } from "./vault-context.tsx";
 
 /** Money that a signer says will leave the vault during the call. */
@@ -116,7 +117,7 @@ function readCall(
     sayCall(called.name, names, args);
     const call = { contract: contract.name, function: called.name, names, args, money };
     const action: Action = { tag: "Call", values: [call] };
-    const says = flawInAction({ settings: vault, payees: vault.payees }, action);
+    const says = flawInAction(termsOf(vault), action);
     return says ? { field: null, says } : action;
   } catch (error) {
     if (error instanceof NotFilled) {
@@ -253,11 +254,11 @@ function MoneyOut({ calling: { money }, change, flaw, onFlaw, hint }: MoneyProps
   const takers = [...vault.contracts, ...vault.payees].map(({ name }) => name);
   return (
     <fieldset className="money">
-      <legend>Does money leave the vault?</legend>
+      <legend>Does money leave the multisig?</legend>
       <p className="small soft">
         {money.length === 0
-          ? "Not in this call. If it does, name it here, or the vault won't let it go."
-          : "The vault lets exactly this go, and nothing else."}
+          ? "Not in this call. If it does, name it here, or the call is refused."
+          : "Exactly this can go, and nothing else."}
       </p>
       {money.map(({ amount, asset: code, to }, index) => {
         const id = `${MONEY}.${index}`;
@@ -403,7 +404,7 @@ function Outcome({ tried, money, onAdd }: OutcomeProps) {
       <p className="note bad">
         <span>
           This would send {sayTaken(stranger, vault.assets)} to {short(stranger.to)}, which isn't on
-          the vault's lists. So the vault would refuse it.
+          the lists. So the multisig would refuse it.
         </span>
       </p>
     );
@@ -416,8 +417,8 @@ function Outcome({ tried, money, onAdd }: OutcomeProps) {
       <div className="note bad">
         <span>
           {tried.takes.length === 0
-            ? "It works, but it takes no money from the vault. You named some."
-            : `It works, but it takes ${list(tried.takes.map(say))} from the vault, and you ${money.length === 0 ? "didn't name any" : "named something else"}.`}
+            ? "It works, but it takes no money. You named some."
+            : `It works, but it takes ${list(tried.takes.map(say))}, and you ${money.length === 0 ? "didn't name any" : "named something else"}.`}
         </span>
         <button
           type="button"
@@ -443,7 +444,7 @@ function Outcome({ tried, money, onAdd }: OutcomeProps) {
       <span>
         It works.{" "}
         {tried.takes.length === 0
-          ? "It takes no money from the vault."
+          ? "It takes no money."
           : `It takes ${list(tried.takes.map(say))}.`}
       </span>
     </p>

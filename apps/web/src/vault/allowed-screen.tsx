@@ -1,5 +1,4 @@
 import type { VaultView } from "@lionmouth/shared";
-import { Link } from "wouter";
 
 import { useInterface } from "../calls/interface.ts";
 import { useReception } from "../data/reception.ts";
@@ -8,6 +7,7 @@ import { explorer, list, moneyOf, reasonOf, short } from "../data/words.ts";
 import { CopyButton } from "../ui/copy.tsx";
 import { Face } from "../ui/face.tsx";
 import { usePage } from "../ui/page.ts";
+import { HowToChange } from "./how-to-change.tsx";
 import { useVaultHere } from "./vault-context.tsx";
 import { changedAt } from "./words.ts";
 
@@ -29,13 +29,12 @@ export function AllowedScreen() {
       </h1>
       <p className="soft wide">
         {both
-          ? "The vault can only pay the people and call the contracts on this list."
+          ? "It can only pay the people and call the contracts on this list."
           : contracts.length > 0
-            ? "The vault can only call the contracts on this list, and any function of theirs."
-            : "Money can only go to someone on this list."}{" "}
-        It was agreed when the vault was created and can't be changed yet. To add someone or
-        something, <Link href="~/new">create a new vault</Link>.
+            ? "It can only call the contracts on this list, and any function of theirs."
+            : "Money can only go to someone on this list."}
       </p>
+      {payees.length + contracts.length === 0 && <p>There is nobody on it now.</p>}
       {payees.length > 0 && (
         <section className="ledger">
           {both && <h2>Payees</h2>}
@@ -51,11 +50,12 @@ export function AllowedScreen() {
             <ContractRow key={contract.address} {...contract} />
           ))}
           <p className="small soft wide below">
-            Whoever runs a contract may be able to change its code. A vault's own code never
+            Whoever runs a contract may be able to change its code. The multisig's own code never
             changes.
           </p>
         </section>
       )}
+      <HowToChange to="To add or remove someone or something" />
     </main>
   );
 }

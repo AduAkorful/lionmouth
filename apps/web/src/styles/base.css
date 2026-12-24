@@ -612,6 +612,8 @@ mark {
   border-radius: 5px;
   padding: 3px 7px;
   margin-inline: -7px;
+  /* One box, even around an address that takes several lines */
+  display: inline-block;
 }
 
 /* After a word of its own, unlike in a column. */

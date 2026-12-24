@@ -9,7 +9,7 @@ export function NotFound() {
     <>
       <Header />
       <Message title="There is nothing at this address">
-        Check the link, or go back to your vaults.
+        Check the link, or go back to your multisigs.
       </Message>
     </>
   );
@@ -39,7 +39,7 @@ export function Message({
           </button>
         )}
         <Link className={onRetry ? "link" : "btn"} href="~/vaults">
-          Your vaults
+          Your multisigs
         </Link>
       </div>
     </main>

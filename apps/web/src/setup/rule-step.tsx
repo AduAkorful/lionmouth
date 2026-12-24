@@ -2,8 +2,9 @@ import { neededRange } from "@lionmouth/shared";
 
 import { lengthOf } from "../data/time.ts";
 import { count } from "../data/words.ts";
+import { Pick } from "../ui/field.tsx";
 import { DAY } from "./draft.ts";
-import { Pick, type StepProps } from "./step.tsx";
+import type { StepProps } from "./step.tsx";
 
 const WAITS = [60, 3_600, DAY, 3 * DAY, 7 * DAY];
 
@@ -50,8 +51,8 @@ export function RuleStep({ draft, onChange }: StepProps) {
         ))}
       </fieldset>
       <p className="small soft">
-        While it waits, any one signer can stop it. If everyone signs the same answer, the vault
-        acts at once.
+        While it waits, any one signer can stop it. If everyone signs the same answer, it happens at
+        once.
       </p>
     </>
   );

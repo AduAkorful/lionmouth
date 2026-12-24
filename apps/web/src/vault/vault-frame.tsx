@@ -4,7 +4,6 @@ import { Link, Route, Switch, useRoute } from "wouter";
 import { useWallet } from "../account/use-wallet.ts";
 import { ApiError } from "../data/api.ts";
 import { useComparison } from "../data/checks.ts";
-import { peopleOf } from "../data/people.ts";
 import { useVault } from "../data/queries.ts";
 import { reasonOf } from "../data/words.ts";
 import { useNow } from "../ui/clock.tsx";
@@ -18,7 +17,7 @@ import { RequestsScreen } from "./requests-screen.tsx";
 import { RulesScreen } from "./rules-screen.tsx";
 import { SignersScreen } from "./signers-screen.tsx";
 import { hasSealed, stageOf } from "./tally.ts";
-import { VaultContext, useVaultHere } from "./vault-context.tsx";
+import { hereFor, VaultContext, useVaultHere } from "./vault-context.tsx";
 import { VaultSwitcher } from "./vault-switcher.tsx";
 
 /** Everything about one vault: finds it, keeps it up to date, and shows the screen asked for. */
@@ -26,11 +25,7 @@ export function VaultFrame({ id }: { id: string }) {
   const wallet = useWallet();
   const { vault, error, retry, offline } = useVault(id);
   const address = wallet?.address ?? null;
-  const here = useMemo(() => {
-    if (!vault) return null;
-    const people = peopleOf(vault.signers, address);
-    return { vault, people, me: people.find((person) => person.isMe) ?? null };
-  }, [vault, address]);
+  const here = useMemo(() => vault && hereFor(vault, address), [vault, address]);
 
   if (!here) {
     return (
@@ -38,7 +33,7 @@ export function VaultFrame({ id }: { id: string }) {
         <Header />
         {error ? (
           <Message
-            title="This vault can't be shown"
+            title="This multisig can't be shown"
             onRetry={
               error instanceof ApiError && error.code === "Offline" ? () => void retry() : undefined
             }
@@ -47,7 +42,7 @@ export function VaultFrame({ id }: { id: string }) {
           </Message>
         ) : (
           <p className="loading" role="status">
-            Reading the vault
+            Reading the multisig
           </p>
         )}
       </>
@@ -109,7 +104,7 @@ function VaultHeader() {
   return (
     <Header {...(me && { colour: me.colour })}>
       <VaultSwitcher />
-      <nav aria-label="Vault">
+      <nav aria-label="Multisig">
         {tabs.map(([path, name]) => (
           <Tab key={path} path={path} also={path === "/" && inRequest}>
             {name}
@@ -151,13 +146,16 @@ function TrustNotice({ offline }: { offline: boolean }) {
   const wallet = useWallet();
   const { data: difference, error } = useComparison(vault.id);
   const [onRules] = useRoute("/rules");
+  const usedToSign = vault.questions.some(({ former }) =>
+    former?.signers.some((signer) => signer.wallet === wallet?.address),
+  );
   return (
     <>
       {difference && (
         <p className="note bad slim" role="alert">
           <span>
-            <b>Don't sign anything here.</b> What this page shows isn't what the vault itself says
-            on Stellar. {difference}
+            <b>Don't sign anything here.</b> What this page shows isn't what the multisig itself
+            says on Stellar. {difference}
           </span>
         </p>
       )}
@@ -172,9 +170,12 @@ function TrustNotice({ offline }: { offline: boolean }) {
       {!me && (
         <p className="note slim">
           <span>
-            {wallet
-              ? "You're looking in. This wallet isn't one of the vault's signers, so it can't answer or stop anything."
-              : "You're looking in. If you are one of the signers, connect the wallet you joined with."}
+            You're looking in.{" "}
+            {!wallet
+              ? "If you are one of the signers, connect the wallet you sign with."
+              : usedToSign
+                ? "The signers have changed, and this wallet isn't one of them any more."
+                : "This wallet isn't one of the multisig's signers, so it can't answer or stop anything."}
           </span>
         </p>
       )}

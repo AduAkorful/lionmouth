@@ -44,7 +44,7 @@ export function Choose({ game }: { game: GameView }) {
   const [to, setTo] = useState<readonly number[]>([1]);
   const [hint, setHint] = useHint();
   const showGame = useShowGame();
-  const heading = usePage("Rob a vault", "choose");
+  const heading = usePage("Rob a multisig", "choose");
   const attacking = useMutation({
     mutationFn: (request: AttackRequest) => api.attack(game.id, request),
     onSuccess: showGame,
@@ -66,7 +66,7 @@ export function Choose({ game }: { game: GameView }) {
   return (
     <form className="words" onSubmit={submit} noValidate>
       <h1 ref={heading} tabIndex={-1}>
-        {before.length === 0 ? "The vault is ready. Rob it" : "What will you try next?"}
+        {before.length === 0 ? "The multisig is ready. Rob it" : "What will you try next?"}
       </h1>
       {failed && <p className="note bad">{failed}</p>}
       <fieldset>

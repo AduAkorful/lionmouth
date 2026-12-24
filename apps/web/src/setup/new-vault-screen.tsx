@@ -95,7 +95,7 @@ export function NewVaultScreen() {
           <div className="words">
             <div className="title">
               <p className="soft">
-                New vault, step {at + 1} of {STEPS.length}
+                New multisig, step {at + 1} of {STEPS.length}
               </p>
               <h1 ref={heading} tabIndex={-1}>
                 {TITLES[step]}
@@ -114,9 +114,9 @@ export function NewVaultScreen() {
             {step === "review" && (
               <>
                 <p>
-                  Everyone you invite sees exactly this and signs it to join. Once the vault exists,
-                  nobody can change it, and that includes you and us. Invite people you trust: one
-                  signer alone can never make the vault do anything, but they can stop it.
+                  Everyone you invite sees exactly this and signs it to join. After that, the lists
+                  and the signers only change if enough of you write the same change. Invite people
+                  you trust: one signer alone can never make it do anything, but they can stop it.
                 </p>
                 <TermsTable terms={termsOf(draft)} />
               </>

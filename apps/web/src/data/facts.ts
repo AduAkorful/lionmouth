@@ -5,14 +5,12 @@
 import {
   ASSETS,
   type Contract,
-  type Key,
   type KeyView,
   seatKey,
   type SetupView,
   type VaultView,
+  viewKey,
 } from "@lionmouth/shared";
-
-import { toHex } from "./hex.ts";
 
 export interface Facts {
   name: string;
@@ -28,11 +26,6 @@ export interface Facts {
 
 /** The same text for the same key, and never for two different ones. */
 export const sayKey = ({ kind, value }: KeyView): string => `${kind} ${value}`;
-
-export const viewKey = ({ tag, values: [bytes] }: Key): KeyView => ({
-  kind: tag === "MlDsa65" ? "ml-dsa-65" : "ed25519",
-  value: toHex(bytes),
-});
 
 const listContracts = (contracts: readonly Contract[]) =>
   contracts.map(({ name, address }) => ({ name, address }));

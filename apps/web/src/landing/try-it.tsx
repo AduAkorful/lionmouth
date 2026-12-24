@@ -183,7 +183,7 @@ export function TryIt() {
             </table>
             <div className="row">
               <Link className="btn" href="/new">
-                Create a real vault
+                Create a real multisig
               </Link>
               <button type="button" className="link" onClick={restart}>
                 Try it again
@@ -301,6 +301,6 @@ function tell(question: QuestionView, fooled: boolean): [title: string, says: st
   }
   return [
     "Two of you wrote the wrong amount",
-    "You and Esi both wrote 50,000, so that is what the vault would pay. But Ama differs, so it waits a day first, and Ama alone can stop it.",
+    "You and Esi both wrote 50,000, so that is what the multisig would pay. But Ama differs, so it waits a day first, and Ama alone can stop it.",
   ];
 }

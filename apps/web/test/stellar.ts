@@ -10,7 +10,7 @@ import {
   type Question,
   type Seal,
   type Settings,
-  VAULT_RELEASES,
+  VAULT_CODE,
   VaultClient,
 } from "@lionmouth/shared";
 import {
@@ -89,10 +89,15 @@ export const invocation = (call: xdr.InvokeContractArgs, subInvocations: Invocat
   });
 
 export class FakeStellar {
-  code = VAULT_RELEASES[0]!;
+  /** The hash of the code that the vaults run. */
+  code: string = VAULT_CODE;
   settings = settings();
   payees: Payee[] = [{ name: "Acme", wallet: acme }];
   questions: Question[] = [];
+  /** Which address each name has stood for, by the name in small letters. */
+  former = new Map<string, string>();
+  /** Contracts that don't exist. */
+  missing = new Set<string>();
   /** The answers handed in, by question and wallet. */
   seals = new Map<string, Seal>();
   /** The number the vault refuses the next call with. */
@@ -111,15 +116,18 @@ export class FakeStellar {
     const server = rpc.Server.prototype;
     vi.spyOn(server, "getAccount").mockImplementation(async (id) => new Account(id, "5"));
     vi.spyOn(server, "getLatestLedger").mockResolvedValue({ closeTime: `${NOW}` } as never);
-    vi.spyOn(server, "getContractInstance").mockImplementation(
-      async () =>
-        ({
-          executable: {
-            type: "contractExecutableWasm",
-            wasmHash: { value: fromHex(this.code) },
-          },
-        }) as never,
-    );
+    vi.spyOn(server, "getContractInstance").mockImplementation(async (address) => {
+      // The library throws this very object, which isn't an error.
+      if (this.missing.has(address)) {
+        throw { code: 404, message: "Could not obtain contract instance from server" };
+      }
+      return {
+        executable: {
+          type: "contractExecutableWasm",
+          wasmHash: { value: fromHex(this.code) },
+        },
+      } as never;
+    });
     vi.spyOn(server, "simulateTransaction").mockImplementation(async (transaction) =>
       this.#simulate(transaction as Transaction),
     );
@@ -164,6 +172,8 @@ const returned = (name: string, value: unknown): xdr.ScVal => {
 const READS = {
   settings: (vault: FakeStellar) => returned("settings", vault.settings),
   payees: (vault: FakeStellar) => returned("payees", vault.payees),
+  former: (vault: FakeStellar, [name]: xdr.ScVal[]) =>
+    returned("former", vault.former.get(String(name!.value).toLowerCase())),
   latest: (vault: FakeStellar) => returned("latest", vault.questions.length),
   question: (vault: FakeStellar, [id]: xdr.ScVal[]) =>
     returned("question", vault.questions[Number(id!.value) - 1]),

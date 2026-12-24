@@ -16,7 +16,7 @@ interface Props {
 export function AnswerTable({ question, tally }: Props) {
   const { vault, people } = useVaultHere();
   const allAgree = tally.agreed.length === people.length;
-  if (onlyPays(vault, question)) {
+  if (onlyPays(question)) {
     // Where everyone wrote the same payment, the ring has said all of it already.
     return allAgree && ["done", "waiting"].includes(question.status) ? null : (
       <PaymentTable question={question} tally={tally} />
@@ -62,7 +62,9 @@ function CallTable({ question, tally }: Props) {
           <caption>
             {tally.action
               ? question.status === "done"
-                ? "What was called"
+                ? tally.action.kind === "change"
+                  ? "What was changed"
+                  : "What was called"
                 : "What they signed"
               : "What they agree on"}
           </caption>

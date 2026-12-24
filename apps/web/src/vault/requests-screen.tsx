@@ -1,4 +1,4 @@
-import type { QuestionView } from "@lionmouth/shared";
+import type { QuestionView, VaultView } from "@lionmouth/shared";
 import type { MouseEvent, ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 
@@ -11,11 +11,11 @@ import { MiniRing } from "../ui/mini-ring.tsx";
 import { Headline, sized } from "../ui/money.tsx";
 import { usePage } from "../ui/page.ts";
 import { Ring, Seats, SignerRow } from "../ui/ring.tsx";
-import { headlineOf, moneyOut, nounOf, onlyPays } from "./action.ts";
+import { deedOf, happens, headlineOf, moneyOut, nounOf, onlyPays } from "./action.ts";
 import { Holdings } from "./holdings.tsx";
 import { agreedParts, partsOf, seedOf } from "./question-parts.ts";
 import { answerOf, hasSealed, isStuck, stageOf, standingOf, tallyOf, wasOpened } from "./tally.ts";
-import { useVaultHere } from "./vault-context.tsx";
+import { hereAt, useVaultHere } from "./vault-context.tsx";
 import { cantAct, changedAt, isHeldUp, isWaiting, seatWords, tooFew } from "./words.ts";
 
 /** Within this long, a card counts down instead of naming the time. */
@@ -56,7 +56,7 @@ export function RequestsScreen() {
   const heading = usePage(toSign + waiting.length > 0 && me ? title : vault.name, "requests");
   /** Read out as it changes: what waits, and what was just settled. */
   const news = [...waiting, ...settled.slice(0, 1)].map(
-    (question) => `${question.label}: ${newsOf(question)}`,
+    (question) => `${question.label}: ${newsOf(question, vault.assets)}`,
   );
   /** A vault that can only pay is of no use without money. A call often needs none. */
   const needsMoney =
@@ -114,7 +114,7 @@ export function RequestsScreen() {
         <section className="empty">
           {needsMoney ? (
             <>
-              <h2>The vault is empty</h2>
+              <h2>The multisig is empty</h2>
               <p className="soft">Put some money in, then ask the signers for the first payment.</p>
               <Link href="/add-money" className="btn">
                 Add money
@@ -150,13 +150,11 @@ export function RequestsScreen() {
   );
 }
 
-const newsOf = ({ status, action }: QuestionView) =>
+const newsOf = ({ status, action }: QuestionView, assets: VaultView["assets"]) =>
   status === "waiting"
     ? "waiting"
     : status === "done" && action
-      ? action.kind === "pay"
-        ? `paid to ${action.payee}`
-        : `called ${action.function} on ${action.contract}`
+      ? deedOf(action, assets).done
       : status === "stopped"
         ? "stopped"
         : "nothing was done";
@@ -182,21 +180,20 @@ function OpenCard({ question, lead, mustSign, now }: OpenCardProps) {
   const matching = `${agreed.length} of ${total} match`;
   const signed = `${question.sealedBy.length} of ${total} signed`;
   const until = question.waitsUntil ?? now;
-  const paid = question.action?.kind !== "call";
+  const doing = question.action && happens(question.action);
   const [action, says]: [string, ReactNode] = heldUp
     ? ["See what's wrong", `${waiting ? matching : signed}. ${sentence(cantAct(question))}`]
     : waiting && !isWaiting(question, now)
-      ? ["Look at it", `${matching}. ${paid ? "It is being paid" : "The call is being made"} now`]
+      ? ["Look at it", `${matching}. ${doing!.now} now`]
       : waiting
         ? [
             me ? "Look at it or stop it" : "See why it waits",
             until - now < SOON ? (
               <>
-                {matching}. {paid ? "It is paid" : "The call is made"} in{" "}
-                <Countdown until={until} />
+                {matching}. {doing!.soon} in <Countdown until={until} />
               </>
             ) : (
-              `${matching}. ${paid ? "It is paid" : "The call is made"} ${whenOf(until, now)}`
+              `${matching}. ${doing!.soon} ${whenOf(until, now)}`
             ),
           ]
         : mustSign
@@ -266,25 +263,25 @@ function OpenCard({ question, lead, mustSign, now }: OpenCardProps) {
 }
 
 function SettledRow({ question }: { question: QuestionView }) {
-  const { vault, people } = useVaultHere();
+  const { vault, people } = hereAt(useVaultHere(), question);
   const { agreed } = tallyOf(question, people);
   const { action, status } = question;
   const at = changedAt(question);
   const stopper = people.find(({ wallet }) => wallet === question.stoppedBy);
   const says =
     status === "done" && action
-      ? action.kind === "pay"
-        ? action.payee
-        : `${action.function} on ${action.contract}`
+      ? deedOf(action, vault.assets).brief
       : status === "stopped"
         ? `Stopped by ${stopper?.isMe ? "you" : (stopper?.name ?? "a signer")}`
         : status === "expired"
           ? wasOpened(question)
             ? "It ran out of time"
             : "Nobody opened it in time"
-          : question.sealedBy.length < vault.needed
-            ? tooFew(question.sealedBy.length)
-            : "The answers didn't match";
+          : status === "called-off"
+            ? "Called off when the signers changed"
+            : question.sealedBy.length < vault.needed
+              ? tooFew(question.sealedBy.length)
+              : "The answers didn't match";
   return (
     <Link href={`/q/${question.id}`} className="item">
       <MiniRing
@@ -310,14 +307,16 @@ function SettledRow({ question }: { question: QuestionView }) {
       </span>
       <span className="num">
         {status !== "done" || !action
-          ? onlyPays(vault, question)
+          ? onlyPays(question)
             ? "Not paid"
             : "Not done"
           : action.kind === "pay"
             ? moneyOf(action, vault.assets)
-            : action.money.length > 0
-              ? moneyOut(action, vault.assets).replace(/ to .*/, "")
-              : "Called"}
+            : action.kind === "change"
+              ? "Changed"
+              : action.money.length > 0
+                ? moneyOut(action, vault.assets).replace(/ to .*/, "")
+                : "Called"}
       </span>
       <time className="soft" dateTime={new Date(at * 1000).toISOString()}>
         {dateOf(at)}

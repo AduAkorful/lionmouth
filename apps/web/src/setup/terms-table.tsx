@@ -13,7 +13,7 @@ export function TermsTable({ terms, signers = true }: { terms: SetupTerms; signe
         {signers && (
           <>
             <tr>
-              <th scope="row">Vault</th>
+              <th scope="row">Multisig</th>
               <td>
                 <b>{terms.name}</b>
               </td>

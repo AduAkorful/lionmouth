@@ -78,9 +78,9 @@ export function SealedScreen({ question, revealed }: { question: QuestionView; r
         </p>
         {!isOpen && !due && (
           <p className="soft wide">
-            Then the vault counts. If every signer wrote the same, it acts at once. If enough match
-            but someone differs or doesn't answer, it waits {lengthInWords(vault.wait)}, and any one
-            signer can stop it.
+            If every signer wrote the same, it happens at once. If enough match but someone differs
+            or doesn't answer, or it changes the multisig itself, it waits{" "}
+            {lengthInWords(vault.wait)}, and any one signer can stop it.
           </p>
         )}
         {late && (question.short || (stuck && me)) && (
@@ -96,7 +96,7 @@ export function SealedScreen({ question, revealed }: { question: QuestionView; r
         {lost && !isOpen && (
           <p className="note bad">
             <span>
-              You signed an answer, but it didn't reach the vault in time. It won't count.
+              You signed an answer, but it didn't reach the multisig in time. It won't count.
             </span>
           </p>
         )}
@@ -204,7 +204,7 @@ function OwnAnswer({ question, me }: { question: QuestionView; me: Person }) {
   if (held !== answer.hash) {
     return (
       <p className="soft wide">
-        The vault holds another answer of yours than the one this browser remembers.
+        The multisig holds another answer of yours than the one this browser remembers.
       </p>
     );
   }

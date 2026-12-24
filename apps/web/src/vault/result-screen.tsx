@@ -5,14 +5,16 @@ import { answers } from "../data/keep.ts";
 import { whenOf } from "../data/time.ts";
 import { explorer } from "../data/words.ts";
 import { Countdown, useNow } from "../ui/clock.tsx";
+import { CopyButton } from "../ui/copy.tsx";
 import { usePage } from "../ui/page.ts";
+import { happens } from "./action.ts";
 import { AnswerTable } from "./answer-table.tsx";
 import { outcomeOf } from "./outcome.ts";
 import { ROOM, Scene } from "./scene.tsx";
 import { StopButton } from "./stop-button.tsx";
 import { type Tally, tallyOf } from "./tally.ts";
 import { useVaultHere } from "./vault-context.tsx";
-import { changedAt, isDone, isWaiting } from "./words.ts";
+import { changedAt, isDone, isWaiting, linkToVault } from "./words.ts";
 
 /** Within this long, the page counts down to it. */
 const SOON = 86_400;
@@ -30,10 +32,13 @@ export function ResultScreen({ question }: { question: QuestionView }) {
   const until = question.waitsUntil ?? now;
   const counting = isWaiting(question, now) && until - now < SOON;
   const { title, says } = outcomeOf(vault, question, tally, now, { stop: !(counting && me) });
-  const paid = question.action?.kind !== "call";
   const heading = usePage(question.label, question.id);
   const done =
-    status === "done" ? (paid ? "paid" : "called") : status === "stopped" ? "stopped" : null;
+    status === "done" && question.action
+      ? { pay: "paid", call: "called", change: "changed" }[question.action.kind]
+      : status === "stopped"
+        ? "stopped"
+        : null;
   const lost =
     me !== null &&
     tally.missing.includes(me) &&
@@ -58,7 +63,7 @@ export function ResultScreen({ question }: { question: QuestionView }) {
           <p>{says}</p>
           {counting && (
             <p className="tally">
-              {me ? "You can still stop it for " : paid ? "It is paid in " : "The call is made in "}
+              {me ? "You can still stop it for " : `${happens(question.action!).soon} in `}
               <Countdown until={until} />
             </p>
           )}
@@ -75,7 +80,7 @@ export function ResultScreen({ question }: { question: QuestionView }) {
           {lost && (
             <p className="note bad">
               <span>
-                You signed an answer, but it didn't reach the vault in time, so it didn't count.
+                You signed an answer, but it didn't reach the multisig in time, so it didn't count.
               </span>
             </p>
           )}
@@ -84,10 +89,11 @@ export function ResultScreen({ question }: { question: QuestionView }) {
               <StopButton question={question} me={me} />
             </div>
           )}
+          {me && status === "done" && <TellNewcomer question={question} />}
           <p className="tally">{score(question, tally, people.length)}</p>
           <AnswerTable question={question} tally={tally} />
           <div className="row">
-            {me && ["no-match", "stopped", "expired"].includes(status) && (
+            {me && ["no-match", "stopped", "expired", "called-off"].includes(status) && (
               <Link className="btn" href={`/ask?label=${encodeURIComponent(question.label)}`}>
                 Ask again
               </Link>
@@ -110,6 +116,22 @@ export function ResultScreen({ question }: { question: QuestionView }) {
         <Scene question={question} tally={tally} />
       </section>
     </main>
+  );
+}
+
+/** Whoever signs from now on doesn't know that yet, or where. */
+function TellNewcomer({ question: { action } }: { question: QuestionView }) {
+  const { vault } = useVaultHere();
+  if (action?.kind !== "change" || !("signer" in action)) return null;
+  const { name, wallet } = action.signer;
+  if (!vault.signers.some((signer) => signer.wallet === wallet)) return null;
+  return (
+    <div className="note">
+      <span>Lionmouth doesn't send messages, so tell {name} that they can sign now.</span>
+      <CopyButton text={linkToVault(vault.id)} className="btn slim line">
+        Copy the link for them
+      </CopyButton>
+    </div>
   );
 }
 

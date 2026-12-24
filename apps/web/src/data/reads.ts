@@ -5,17 +5,19 @@
 import {
   actionKey,
   ASSETS,
+  type Change,
   type Payee,
   type Question,
   type QuestionView,
   type Settings,
-  VAULT_RELEASES,
+  VAULT_CODE,
   VaultClient,
   type VaultView,
   viewAction,
+  viewKey,
 } from "@lionmouth/shared";
 
-import { type Facts, factsOfView, firstDifference, sayKey, viewKey } from "./facts.ts";
+import { type Facts, factsOfView, firstDifference, sayKey } from "./facts.ts";
 import { toHex } from "./hex.ts";
 import { PASSPHRASE, RPC_URL, server, stellarTime } from "./network.ts";
 
@@ -41,14 +43,15 @@ export async function reader(vault: string): Promise<VaultClient> {
   return client(vault);
 }
 
-const trusted = new Map<string, Promise<Settings>>();
+type Assets = Settings["assets"];
+const trusted = new Map<string, Promise<Assets>>();
 
 /**
- * Reads a vault's settings, but only if it runs code that Lionmouth released and its assets are the
- * real ones. Any other contract could answer anything, and could slip a transfer of the signer's own
- * money into whatever they sign. Neither can change, so a vault is checked once.
+ * Makes sure that a vault runs Lionmouth's code and that its assets are the real ones, and returns them.
+ * Any other contract could answer anything, and could slip a transfer of the signer's own money into
+ * whatever they sign. Neither can change, so a vault is checked once.
  */
-export function trust(vault: string): Promise<Settings> {
+export function trust(vault: string): Promise<Assets> {
   const known = trusted.get(vault);
   if (known) return known;
   const checking = check(vault);
@@ -57,19 +60,17 @@ export function trust(vault: string): Promise<Settings> {
   return checking;
 }
 
-async function check(vault: string): Promise<Settings> {
-  const code = await readCode(vault);
-  if (code === null || !VAULT_RELEASES.includes(code)) {
-    throw new Distrusted("Its code isn't a version that Lionmouth released.");
-  }
-  const { result: settings } = await client(vault).settings();
+async function check(vault: string): Promise<Assets> {
+  if ((await readCode(vault)) !== VAULT_CODE)
+    throw new Distrusted("It doesn't run Lionmouth's code.");
+  const { assets } = (await client(vault).settings()).result;
   // A vault takes any token under any name, so somebody could call their own contract "USDC".
-  for (const { code, token } of settings.assets) {
+  for (const { code, token } of assets) {
     if (!ASSETS.some((asset) => asset.code === code && asset.token === token)) {
       throw new Distrusted(`Its ${code} isn't the real ${code}.`);
     }
   }
-  return settings;
+  return assets;
 }
 
 /** The hash of the code a contract runs, in hex. Null for a contract that has none of its own. */
@@ -78,17 +79,50 @@ export async function readCode(contract: string): Promise<string | null> {
   return executable.type === "contractExecutableWasm" ? toHex(executable.wasmHash.value) : null;
 }
 
+/** Who the signers are and what is on the vault's lists right now. Any of it may have changed. */
+async function readLists(vault: string): Promise<{ settings: Settings; payees: Payee[] }> {
+  const reading = await reader(vault);
+  const [settings, payees] = await Promise.all([reading.settings(), reading.payees()]);
+  return { settings: settings.result, payees: payees.result };
+}
+
 /** Everything a signer needs to answer a question, in the vault's own words. */
-export async function readQuestion(
-  vault: string,
-  id: number,
-): Promise<{ settings: Settings; question: Question; payees: Payee[] }> {
-  const settings = await trust(vault);
-  const [question, payees] = await Promise.all([
-    client(vault).question({ question: id }),
-    client(vault).payees(),
+export async function readQuestion(vault: string, id: number) {
+  const reading = await reader(vault);
+  const [lists, question] = await Promise.all([
+    readLists(vault),
+    reading.question({ question: id }),
   ]);
-  return { settings, question: question.result.unwrap(), payees: payees.result };
+  return { ...lists, vault, question: question.result.unwrap() };
+}
+
+/**
+ * Why the vault wouldn't make this change, if only Stellar can tell: a name that stood for another
+ * address before, or a contract that doesn't exist. Null if neither is the case.
+ */
+export async function findFlaw(vault: string, change: Change): Promise<string | null> {
+  if (change.tag !== "AddPayee" && change.tag !== "AddContract") return null;
+  const [added] = change.values;
+  const address = "wallet" in added ? added.wallet : added.address;
+  const { result: former } = await (await reader(vault)).former({ name: added.name });
+  if (former && former !== address) {
+    return `This multisig once knew another address as ${added.name}, and a name never gets a second one. Agree on another name.`;
+  }
+  if (change.tag === "AddContract" && !(await exists(address))) {
+    return "There is no contract at this address on Stellar's test network.";
+  }
+  return null;
+}
+
+async function exists(contract: string): Promise<boolean> {
+  try {
+    await server.getContractInstance(contract);
+    return true;
+  } catch (error) {
+    // Anything else says nothing about the contract.
+    if ((error as { code?: unknown }).code === 404) return false;
+    throw error;
+  }
 }
 
 /** The hash of the answer a signer has handed in, in hex, or null if there is none. */
@@ -131,7 +165,7 @@ const readQuestions = (vault: string, ids: readonly number[]): Promise<Question[
 
 /** Reads what a vault is from the vault itself. */
 export async function readFacts(vault: string): Promise<Facts> {
-  const [settings, { result: payees }] = await Promise.all([trust(vault), client(vault).payees()]);
+  const { settings, payees } = await readLists(vault);
   return {
     name: settings.name,
     signers: settings.signers.map(({ name, wallet, key }) => ({
@@ -178,7 +212,7 @@ async function compareQuestions(view: VaultView): Promise<string | null> {
   settled.set(view.id, known);
   const shown = new Map(view.questions.map((question) => [question.id, question]));
   const extra = view.questions.find(({ id }) => id > latest);
-  if (extra) return `The vault has no request called "${extra.label}".`;
+  if (extra) return `The multisig has no request called "${extra.label}".`;
 
   const ids = newest(latest, FURTHEST);
   for (let from = 0; from < ids.length; from += AT_ONCE) {
@@ -224,12 +258,19 @@ const STATUS = {
   NoMatch: "no-match",
   Stopped: "stopped",
   Abandoned: "stopped",
+  CalledOff: "called-off",
 } as const satisfies Record<Question["status"]["tag"], QuestionView["status"]>;
 
 function compareQuestion(question: Question, here: QuestionView, over: boolean): string | null {
   const { label, status } = question;
   if (here.label !== label) return `The request called "${here.label}" is really "${label}".`;
   if (here.opensAt !== Number(question.opens_at)) return `"${label}" opens at a different time.`;
+  // Whatever ran out of time is called off as well once the signers change, and nobody announces that.
+  // So one of us may still know it as the other. Nothing can come of either.
+  const isPast = here.status === "expired" || here.status === "called-off";
+  if (over && isPast && (isOpen(question) || status.tag === "CalledOff")) {
+    return compareAnswers(question, here);
+  }
   if (here.status !== (isOpen(question) && over ? "expired" : STATUS[status.tag])) {
     return `"${label}" isn't at the stage this page shows.`;
   }
@@ -241,14 +282,17 @@ function compareQuestion(question: Question, here: QuestionView, over: boolean):
       ? viewAction(status.values[0])
       : null;
   if (keyOf(here.action) !== keyOf(does)) return `"${label}" does something else.`;
+  return compareAnswers(question, here);
+}
 
+function compareAnswers(question: Question, here: QuestionView): string | null {
   const wrote = question.answers.map(
     ({ signer, action }) => signer + actionKey(viewAction(action)),
   );
   const shown = here.answers.map(({ signer, action }) => signer + actionKey(action));
   return wrote.sort().join() === shown.sort().join()
     ? null
-    : `The answers to "${label}" are different.`;
+    : `The answers to "${question.label}" are different.`;
 }
 
 const keyOf = (action: QuestionView["action"]) => action && actionKey(action);

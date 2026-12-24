@@ -31,7 +31,7 @@ interface SceneProps {
 export function Scene({ question, tally, headline = headlineOf }: SceneProps) {
   const { vault, people } = useVaultHere();
   const { agreed, differed, unopened, missing, action } = tally;
-  const faded = question.status === "stopped" || question.status === "expired";
+  const faded = ["stopped", "expired", "called-off"].includes(question.status);
   const place = people.length > ROOM ? "scene fade sticky" : "scene fade";
   const seats = (
     <Seats

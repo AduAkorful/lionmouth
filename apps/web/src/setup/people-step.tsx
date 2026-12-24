@@ -34,13 +34,13 @@ export function PeopleStep({ draft, onChange, wrong, wallet }: PeopleProps) {
   return (
     <>
       <p>
-        A vault is a wallet that several people sign for. Name everyone who should sign, including
-        yourself. You'll get one link to send them, and each of them joins with their own wallet.
+        Name everyone who should sign, including yourself. You'll get one link to send them, and
+        each of them joins with their own wallet.
       </p>
       <Field
         id={VAULT_NAME}
-        label="What is the vault called?"
-        placeholder="Such as Studio vault"
+        label="What is it called?"
+        placeholder="Such as Studio money"
         value={draft.name}
         wrong={wrong}
         onChange={(name) => onChange({ ...draft, name })}

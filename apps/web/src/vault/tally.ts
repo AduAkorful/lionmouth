@@ -41,9 +41,11 @@ export function tallyOf(question: QuestionView, people: readonly Person[]): Tall
 export const hasSealed = ({ sealedBy }: QuestionView, { wallet }: Person): boolean =>
   wallet !== null && sealedBy.includes(wallet);
 
-/** Whether its answers were ever shown. A request can be stopped, or run out of time, before that. */
+/** How a request can end before its answers are ever shown. */
+const EARLY: readonly QuestionView["status"][] = ["asked", "expired", "stopped", "called-off"];
+
 export const wasOpened = ({ status, answers }: QuestionView): boolean =>
-  status !== "asked" && (answers.length > 0 || (status !== "expired" && status !== "stopped"));
+  answers.length > 0 || !EARLY.includes(status);
 
 export function standingOf(question: QuestionView, person: Person): Standing {
   const sealed = hasSealed(question, person);
@@ -88,6 +90,10 @@ export function stageOf(question: QuestionView, now: number): Stage {
   return now < question.opensAt - SEALING_GAP ? "sealing" : "opening";
 }
 
+/** Whether a request's name sounds like a change to the vault itself, such as "Add Kwik Print". */
+export const isAboutChange = (label: string): boolean =>
+  /^\s*(add|allow|remove|replace)\b/i.test(label);
+
 /**
  * A request's name must not give the answer away, or everyone would copy it. Returns what to change,
  * or null if it is fine.
@@ -109,6 +115,9 @@ export function leakIn(
       .replace(/[-_/#&\s]+/g, " ")
       .trim()} `;
   const names = ({ name }: { name: string }) => words(label).includes(words(name));
+  // Everyone has to spell a name the same way, so a change may say it. What it must not say is the
+  // address behind it, and that wouldn't even fit.
+  if (isAboutChange(label)) return null;
   if (payees.some(names)) {
     return "Leave out who gets paid. Everyone should find it on their own copy.";
   }

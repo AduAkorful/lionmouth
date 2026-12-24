@@ -14,7 +14,7 @@ import { ANSWERED, writeSeal } from "../data/calls.ts";
 import { answers } from "../data/keep.ts";
 import type { Person } from "../data/people.ts";
 import { useShowVault } from "../data/queries.ts";
-import { readQuestion, sealedHash } from "../data/reads.ts";
+import { findFlaw, readQuestion, sealedHash } from "../data/reads.ts";
 import { useVaultHere } from "./vault-context.tsx";
 
 /**
@@ -39,11 +39,12 @@ export function useSeal(question: QuestionView, me: Person, say: (step: string |
 
   const sign = async (action: Action) => {
     say("Reading the question from Stellar.");
-    const { settings, question: asked, payees } = await readQuestion(vault.id, question.id);
+    const { question: asked, ...terms } = await readQuestion(vault.id, question.id);
+    const { settings } = terms;
     const signer = settings.signers.find(({ wallet }) => wallet === me.wallet);
-    if (!signer) throw new Error("This wallet isn't one of the vault's signers.");
+    if (!signer) throw new Error("This wallet isn't one of the multisig's signers.");
     if (asked.label !== question.label || Number(asked.opens_at) !== question.opensAt) {
-      throw new Error("The vault itself describes this request differently. Don't sign this.");
+      throw new Error("The multisig itself describes this request differently. Don't sign this.");
     }
     // The form was made for the contract that this page shows, so it has to be the vault's own.
     if (action.tag === "Call") {
@@ -52,21 +53,23 @@ export function useSeal(question: QuestionView, me: Person, say: (step: string |
         (list) => list.find(({ name }) => name === contract)?.address,
       );
       if (!there || here !== there) {
-        throw new Error(`The vault itself knows ${contract} by another address. Don't sign this.`);
+        throw new Error(
+          `The multisig itself knows ${contract} by another address. Don't sign this.`,
+        );
       }
     }
+    const flaw = action.tag === "Change" ? await findFlaw(vault.id, action.values[0]) : null;
+    if (flaw) throw new Error(flaw);
     if (await sealedHash(vault.id, question.id, signer.wallet)) throw new Error(ANSWERED);
     say("First, sign your answer in your wallet.");
     const answer = await sealAnswer({
-      vault: vault.id,
-      settings,
-      payees,
+      ...terms,
       question: asked,
       signer,
       action,
       sign: async (sentence) => {
         const signature = await signAnswer(sentence, signer.key, {
-          advice: adviceFor(action, signer.key.tag === "MlDsa65"),
+          advice: `${lookAt(action)} The codes at the end tie it to this multisig.`,
           signal: over.current?.signal,
         });
         say("Locking your answer in this browser.");
@@ -97,9 +100,11 @@ export function useSeal(question: QuestionView, me: Person, say: (step: string |
   };
 }
 
-function adviceFor({ tag }: Action, quantumSafe: boolean): string {
-  const look =
-    tag === "Pay" ? "Check who gets paid and how much." : "Check the function and every value.";
-  const key = quantumSafe ? " It is signed with your quantum-safe key." : "";
-  return `${look} The codes at the end tie it to this vault.${key}`;
+function lookAt(action: Action): string {
+  if (action.tag === "Pay") return "Check who gets paid and how much.";
+  if (action.tag === "Call") return "Check the function and every value.";
+  const [{ tag }] = action.values;
+  return tag.startsWith("Remove")
+    ? "Check who or what is removed."
+    : "Check the whole address, letter by letter, against what you were given.";
 }

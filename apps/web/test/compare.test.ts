@@ -1,8 +1,15 @@
-import { accountKey, type QuestionView, type VaultView, viewAction } from "@lionmouth/shared";
+import {
+  accountKey,
+  type Change,
+  type QuestionView,
+  type VaultView,
+  viewAction,
+  viewKey,
+} from "@lionmouth/shared";
+import { rpc } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { viewKey } from "../src/data/facts.ts";
-import { compare, findAsked } from "../src/data/reads.ts";
+import { compare, findAsked, findFlaw } from "../src/data/reads.ts";
 import {
   acme,
   ama,
@@ -59,6 +66,7 @@ const shown = (id: number, part: Partial<QuestionView> = {}): QuestionView => ({
   problem: null,
   short: null,
   history: [],
+  former: null,
   ...part,
 });
 const units = 50_000_000n;
@@ -109,7 +117,7 @@ describe("comparing a vault's page with the vault", () => {
 
   it("notices a vault that isn't one of ours, whatever the page says", async () => {
     stellar.code = "ab".repeat(32);
-    await expect(compare(view())).resolves.toMatch(/Lionmouth released/);
+    await expect(compare(view())).resolves.toMatch(/Lionmouth's code/);
     stellar.code = new FakeStellar().code;
   });
 
@@ -160,6 +168,34 @@ describe("comparing a vault's page with the vault", () => {
     await expect(compare(view({ questions }))).resolves.toBeNull();
   });
 
+  it("takes a request that the signers' change called off for what it is", async () => {
+    const calledOff = { tag: "CalledOff", values: undefined as never } as const;
+    stellar.questions = [
+      asked(1, { status: calledOff }),
+      asked(2, { status: calledOff, opens_at: BigInt(NOW - 3 * DAY) }),
+      asked(3, { opens_at: BigInt(NOW - 3 * DAY) }),
+    ];
+    // Nobody announces it for a request that had run out of time before, so both are true.
+    const questions = [
+      shown(1, { status: "called-off" }),
+      shown(2, { status: "expired", opensAt: NOW - 3 * DAY }),
+      shown(3, { status: "called-off", opensAt: NOW - 3 * DAY }),
+    ];
+    await expect(compare(view({ questions }))).resolves.toBeNull();
+  });
+
+  it("notices a request that is shown as called off while it can still be answered", async () => {
+    stellar.questions = [asked(1)];
+    const questions = [shown(1, { status: "called-off" })];
+    await expect(compare(view({ questions }))).resolves.toMatch(/isn't at the stage/);
+  });
+
+  it("goes by the lists as they are now, since the signers can change them", async () => {
+    await expect(compare(view())).resolves.toBeNull();
+    stellar.payees = [...stellar.payees, { name: "Kwik Print", wallet: esi.publicKey() }];
+    await expect(compare(view())).resolves.toMatch(/payees/);
+  });
+
   it("reads a request that is settled only once", async () => {
     const done = callPool("pause");
     stellar.questions = [asked(1, { status: { tag: "Done", values: [done] } }), asked(2)];
@@ -178,6 +214,37 @@ describe("comparing a vault's page with the vault", () => {
       .map(({ id }) => shown(id, { opensAt: Number(long), status: "expired" }));
     await expect(compare(view({ questions }))).resolves.toBeNull();
     expect(stellar.tried.filter((name) => name === "question")).toHaveLength(10);
+  });
+});
+
+describe("what only Stellar knows about a change", () => {
+  const kwik = esi.publicKey();
+  const addPayee = (name: string, wallet = kwik): Change => ({
+    tag: "AddPayee",
+    values: [{ name, wallet }],
+  });
+  const addContract = (address: string): Change => ({
+    tag: "AddContract",
+    values: [{ name: "Swap", address }],
+  });
+
+  it("is that a name stood for another address before", async () => {
+    stellar.former.set("kwik print", acme);
+    await expect(findFlaw(vault, addPayee("Kwik Print"))).resolves.toMatch(/once knew another/);
+    await expect(findFlaw(vault, addPayee("Kwik Print", acme))).resolves.toBeNull();
+    await expect(findFlaw(vault, addPayee("Kwik Print 2"))).resolves.toBeNull();
+  });
+
+  it("is that a contract doesn't exist", async () => {
+    stellar.missing.add(contract(9));
+    await expect(findFlaw(vault, addContract(contract(9)))).resolves.toMatch(/no contract/);
+    await expect(findFlaw(vault, addContract(contract(10)))).resolves.toBeNull();
+  });
+
+  it("isn't guessed when Stellar can't be reached", async () => {
+    await expect(findFlaw(vault, addContract(contract(10)))).resolves.toBeNull();
+    vi.spyOn(rpc.Server.prototype, "getContractInstance").mockRejectedValue(new Error("Offline"));
+    await expect(findFlaw(vault, addContract(contract(10)))).rejects.toThrow("Offline");
   });
 });
 

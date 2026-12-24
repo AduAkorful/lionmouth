@@ -1,9 +1,9 @@
 import type { SetupView, VaultView } from "@lionmouth/shared";
-import { accountKey, ASSETS } from "@lionmouth/shared";
+import { accountKey, ASSETS, viewKey } from "@lionmouth/shared";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 
-import { factsOfSetup, factsOfView, firstDifference, viewKey } from "../src/data/facts.ts";
+import { factsOfSetup, factsOfView, firstDifference } from "../src/data/facts.ts";
 import {
   checkStep,
   emptyDraft,
@@ -37,7 +37,7 @@ describe("filling in a new vault", () => {
   it("asks for the first thing that is missing", () => {
     const nameless = { ...filled(), signers: [person("Ama"), person(), person()] };
     expect(checkStep("people", emptyDraft())).toEqual({
-      says: "Give the vault a name.",
+      says: "Give the multisig a name.",
       field: VAULT_NAME,
     });
     expect(checkStep("people", nameless)).toEqual({

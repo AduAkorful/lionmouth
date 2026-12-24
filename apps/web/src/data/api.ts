@@ -66,13 +66,13 @@ async function call<T>(method: string, path: string, body?: unknown, code?: stri
 /** Why a vault can't be the one that was asked for, or null if it can. */
 export function flawIn(id: string, vault: VaultView): string | null {
   if (vault.id !== id) {
-    return "Lionmouth's server answered with a different vault. Don't sign anything for now.";
+    return "Lionmouth's server answered with a different multisig. Don't sign anything for now.";
   }
   const isReal = ({ code, token, decimals }: VaultView["assets"][number]) =>
     ASSETS.some((a) => a.code === code && a.token === token && a.decimals === decimals);
   return vault.assets.every(isReal)
     ? null
-    : "This vault holds an asset that isn't the real one, so don't use it.";
+    : "This multisig holds an asset that isn't the real one, so don't use it.";
 }
 
 function checkVault(id: string, vault: VaultView): VaultView {

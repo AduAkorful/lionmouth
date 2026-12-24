@@ -7,14 +7,15 @@ import { screen } from "../ui/screen.tsx";
 import { ResultScreen } from "./result-screen.tsx";
 import { SealedScreen } from "./sealed-screen.tsx";
 import { hasSealed, stageOf, wasOpened } from "./tally.ts";
-import { useVaultHere } from "./vault-context.tsx";
+import { hereAt, useVaultHere, VaultContext } from "./vault-context.tsx";
 
 /** Writing an answer takes Stellar's library and the encryption. Looking at a request doesn't. */
 export const AnswerScreen = screen(async () => (await import("./answer-screen.tsx")).AnswerScreen);
 
 /** One request, from the first answer to the result. It follows along as things happen. */
 export function QuestionScreen({ id }: { id: number }) {
-  const { vault, me } = useVaultHere();
+  const here = useVaultHere();
+  const { vault, me } = here;
   const now = useNow();
   const question = vault.questions.find((question) => question.id === id);
   const { shown, revealed } = useReveal(question, vault.signers.length);
@@ -22,11 +23,17 @@ export function QuestionScreen({ id }: { id: number }) {
   if (!question || !shown) {
     return (
       <Message title="This request isn't here">
-        The vault has no request with this number, or it is older than the newest 50.
+        The multisig has no request with this number, or it is older than the newest 50.
       </Message>
     );
   }
-  if (shown === "result") return <ResultScreen question={question} />;
+  if (shown === "result") {
+    return (
+      <VaultContext value={hereAt(here, question)}>
+        <ResultScreen question={question} />
+      </VaultContext>
+    );
+  }
   const mustAnswer =
     me !== null && stageOf(question, now) === "sealing" && !hasSealed(question, me);
   return mustAnswer ? (

@@ -36,6 +36,13 @@ export async function makeTestWallet(name: string, quantumSafe = false): Promise
   return choose(await tests.make(name, quantumSafe));
 }
 
+/** The same without switching to it, for someone who isn't a signer yet. */
+export async function makeSpareWallet(name: string): Promise<{ name: string; address: string }> {
+  const { address } = await tests.make(name, false);
+  changed();
+  return { name, address };
+}
+
 /** Switches to a test wallet made earlier. This isn't a React hook, whatever its name suggests. */
 export function useTestWallet(address: string): Wallet {
   const wallet = tests.find(address);

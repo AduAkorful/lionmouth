@@ -190,13 +190,15 @@ export interface NewVault {
   keys?: Record<string, Key>;
   /** What it calls XLM. */
   code?: string;
+  /** How long it waits, in seconds. An hour, unless this says otherwise. */
+  wait?: bigint;
 }
 
 /** Creates a vault that holds XLM and needs two matching answers. */
 export async function createVault(
   from: Keypair,
   wasmHash: string,
-  { signers, payees, contracts = {}, keys = {}, code = "XLM" }: NewVault,
+  { signers, payees, contracts = {}, keys = {}, code = "XLM", wait = 3_600n }: NewVault,
 ): Promise<{ vault: string; hash: string }> {
   const tx = await VaultClient.deploy(
     {
@@ -206,7 +208,7 @@ export async function createVault(
         wallet: wallet.publicKey(),
         key: keys[name] ?? accountKey(wallet.publicKey()),
       })),
-      rules: { needed: 2, wait: 3_600n },
+      rules: { needed: 2, wait },
       assets: [{ code, token: XLM }],
       payees: Object.entries(payees).map(([name, key]) => ({ name, wallet: key.publicKey() })),
       contracts: Object.entries(contracts).map(([name, address]) => ({ name, address })),

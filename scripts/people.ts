@@ -1,0 +1,162 @@
+/** People who use the real app, each in a browser of their own, on Stellar's test network. */
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { type Browser, chromium, type Page } from "playwright-core";
+
+import { type Backend, killBackend, startBackend } from "./backend.ts";
+import { expect, say, step } from "./report.ts";
+import { contractLink, xlmBalance } from "./testnet.ts";
+
+export const UNIT = 10_000_000n;
+/** Creating a vault waits for two transactions, and the network can be slow. */
+export const PATIENCE = 60_000;
+/** The questions open three minutes after they are asked. */
+export const UNTIL_OPEN = 5 * 60_000;
+export const SIGNERS = ["Ama", "Kofi", "Esi"] as const;
+
+/** Where people meet: a backend with the app on it, and a browser. */
+export interface App {
+  origin: string;
+  /** Someone with a computer of their own: nothing is shared between two of them. */
+  newPerson(name: string): Promise<Page>;
+}
+
+/**
+ * Starts the app with an empty database, lets `use` do something with it, and cleans up. It fails if
+ * anything went wrong in anyone's browser.
+ */
+export async function withApp(use: (app: App) => Promise<void>): Promise<void> {
+  const started = Date.now();
+  const folder = await mkdtemp(join(tmpdir(), "lionmouth-"));
+  const errors: string[] = [];
+  let backend: Backend | null = null;
+  let browser: Browser | null = null;
+  try {
+    backend = await startBackend({ database: join(folder, "copy.db") });
+    browser = await chromium.launch({ channel: "chrome" });
+    await use({ origin: backend.origin, newPerson: newPersonIn(browser, errors) });
+    expect(
+      errors.length === 0,
+      `no errors in any browser${errors.map((e) => `\n    ${e}`).join("")}`,
+    );
+    say(`\nDone in ${Math.round((Date.now() - started) / 1000)} seconds.`);
+  } finally {
+    await browser?.close();
+    if (backend) await killBackend(backend);
+    await rm(folder, { recursive: true });
+  }
+}
+
+const newPersonIn =
+  (browser: Browser, errors: string[]) =>
+  async (name: string): Promise<Page> => {
+    const context = await browser.newContext({ reducedMotion: "reduce" });
+    const page = await context.newPage();
+    page.setDefaultTimeout(PATIENCE);
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(`${name}: ${message.text()}`);
+    });
+    page.on("pageerror", (error) => errors.push(`${name}: ${error.message}`));
+    return page;
+  };
+
+/** Ama, Kofi and Esi create a vault together and put 1,000 XLM into it. It waits for a minute. */
+export async function createTogether(
+  origin: string,
+  people: Record<(typeof SIGNERS)[number], Page>,
+  { contract = false } = {},
+): Promise<string> {
+  const { Ama: ama } = people;
+  step("Ama writes the terms of a new multisig");
+  await ama.goto(`${origin}/new`);
+  await ama.getByLabel("What is it called?").fill("Studio money");
+  for (const [i, name] of SIGNERS.entries()) {
+    await ama.getByLabel(i === 0 ? "Your name" : `Signer ${i + 1}`, { exact: true }).fill(name);
+  }
+  await press(ama, "Continue");
+  await ama.getByLabel("2 of 3").check();
+  await ama.getByLabel("1 minute").check();
+  await press(ama, "Continue");
+  await press(ama, "Make a test payee");
+  // It exists on Stellar once its address is filled in.
+  await ama.locator('input[value="Acme"]').waitFor({ timeout: PATIENCE });
+  if (contract) await press(ama, "Add a test contract");
+  await press(ama, "Continue");
+  await press(ama, "Make the invite link");
+  await ama.waitForURL(/\/join\//);
+  const invite = ama.url();
+
+  step("Everyone opens the link, makes a test wallet and joins with it. Esi's is quantum-safe");
+  for (const name of SIGNERS) {
+    const page = people[name];
+    await page.goto(invite);
+    await page.getByRole("button", { name: new RegExp(`That's me.*${name}`) }).click();
+    await page.getByRole("button", { name: "Test wallet" }).click();
+    await page.getByLabel(name === "Esi" ? "A quantum-safe key" : "An ordinary key").check();
+    // The app suggests the name they picked, and goes on with joining once there is a wallet.
+    await press(page, "Make it");
+    await sign(page);
+    await page.getByRole("heading", { name: /You're in|Everyone is in/ }).waitFor();
+    say(`  ${name} is in`);
+  }
+
+  step("Ama creates the multisig and pays 1,000 XLM into it");
+  await press(ama, "Create the multisig");
+  await ama.getByText("It is exactly what everyone signed").waitFor({ timeout: PATIENCE });
+  await ama.getByRole("link", { name: "Add money" }).click();
+  const vault = /\/v\/(C\w+)/.exec(ama.url())![1]!;
+  say(`  Vault    ${contractLink(vault)}`);
+  await ama.getByLabel("Amount").fill("1000");
+  await press(ama, "Send to the multisig");
+  await sign(ama);
+  await ama.getByText("Sent. 1,000 XLM went into").waitFor({ timeout: PATIENCE });
+  expect((await xlmBalance(vault)) === 1_000n * UNIT, "the vault holds 1,000 XLM");
+
+  return vault;
+}
+
+export function press(page: Page, name: string): Promise<void> {
+  return page.getByRole("button", { name, exact: true }).click();
+}
+
+/** Approves what the test wallet asks. */
+export function sign(page: Page): Promise<void> {
+  return page.getByRole("dialog").getByRole("button", { name: "Sign", exact: true }).click();
+}
+
+/** Asks the signers something, from the screen for that. Returns where it can be answered. */
+export async function ask(page: Page, label: string, opens = "In 3 minutes"): Promise<string> {
+  await page.getByLabel(/^What (needs doing|should change|needs paying)/).fill(label);
+  await page.getByLabel(opens).check();
+  await press(page, "Ask the signers");
+  await sign(page);
+  await page.waitForURL(/\/q\/\d+$/, { timeout: PATIENCE });
+  return page.url();
+}
+
+/** Says that someone gets this much XLM. */
+export async function pay(
+  page: Page,
+  question: string,
+  payee: string,
+  amount: number,
+): Promise<void> {
+  await page.goto(question);
+  await page.getByLabel("Pay someone").check();
+  await page.getByLabel(payee).check();
+  await page.getByLabel("Amount").fill(String(amount));
+  await seal(page, `pay ${payee} ${amount} XLM`);
+}
+
+/** Signs what was filled in, and then approves handing it in. */
+export async function seal(page: Page, words: string): Promise<void> {
+  await press(page, "Sign and seal");
+  await page.getByRole("dialog").getByText(words).waitFor();
+  await sign(page);
+  await page.getByRole("dialog").getByText("Hand in your locked answer").waitFor();
+  await sign(page);
+  await press(page, "Show what you signed");
+  await page.getByText(`You signed: ${words}`).waitFor();
+}

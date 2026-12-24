@@ -1,0 +1,145 @@
+/**
+ * Four people use the real app, each in their own browser, on Stellar's test network. Three of them
+ * share a vault. They let it pay someone new, and give the place of one of them to the fourth, who then
+ * signs a payment.
+ *
+ * It needs Chrome, and the app has to be built first. Their test wallets are made by the app, and are
+ * gone when the browser closes.
+ */
+import type { VaultView } from "@lionmouth/shared";
+import type { Page } from "playwright-core";
+
+import {
+  ask,
+  createTogether,
+  PATIENCE,
+  pay,
+  press,
+  seal,
+  SIGNERS,
+  UNIT,
+  UNTIL_OPEN,
+  withApp,
+} from "./people.ts";
+import { expect, say, step } from "./report.ts";
+import { newAccount, txLink, xlmBalance } from "./testnet.ts";
+
+say("Changing a multisig in four browsers, on Stellar testnet. This takes about ten minutes.");
+
+await withApp(async ({ origin, newPerson }) => {
+  const [ama, kofi, esi, yaw] = await Promise.all(["Ama", "Kofi", "Esi", "Yaw"].map(newPerson));
+  const people = { Ama: ama!, Kofi: kofi!, Esi: esi!, Yaw: yaw! };
+  const vault = await createTogether(origin, people);
+  const home = `${origin}/v/${vault}`;
+  const kwik = (await newAccount()).publicKey();
+
+  step("Yaw makes a wallet with a quantum-safe key, and tells Ama and Kofi both of its codes");
+  await people.Yaw.goto(`${origin}/vaults`);
+  await people.Yaw.getByRole("button", { name: "Connect a wallet" }).first().click();
+  await people.Yaw.getByRole("button", { name: "Test wallet" }).click();
+  await people.Yaw.getByLabel("Give it a name").fill("Yaw");
+  await people.Yaw.getByLabel("A quantum-safe key").check();
+  await press(people.Yaw, "Make it");
+  const wallet = await codesOf(people.Yaw);
+
+  step("Ama and Kofi each ask for a change, from the list it is about");
+  const add = await askFor(people.Ama, `${home}/allowed`, "Add Kwik Print");
+  const replace = await askFor(people.Kofi, `${home}/signers`, "Replace Esi");
+  await people.Esi.goto(`${home}/ask`);
+  const refund = await ask(people.Esi, "Lamps", "In an hour");
+
+  step("Each of them writes the changes down alone");
+  await Promise.all(
+    SIGNERS.map(async (name) => {
+      const page = people[name];
+      await page.goto(add);
+      await page.getByLabel("Which change?").selectOption("Add a payee");
+      await page.getByLabel("What are they called?").fill("Kwik Print");
+      await page.getByLabel("Stellar address of Kwik Print").fill(kwik);
+      await seal(page, `allow payments to Kwik Print at ${kwik}`);
+      if (name === "Esi") return;
+      await page.goto(replace);
+      await page.getByLabel("Which change?").selectOption("Replace a signer");
+      await page.getByRole("radio", { name: "Esi" }).check();
+      await page.getByLabel("Who takes it?").fill("Yaw");
+      await page.getByLabel("The address of Yaw's wallet").fill(wallet.address);
+      await press(page, "They sign with a quantum-safe key");
+      await page.getByLabel("Their quantum-safe key").fill(wallet.key);
+      await seal(page, `replace signer Esi, new signer Yaw at ${wallet.address}`);
+    }),
+  );
+
+  step("The answers open. Both changes wait, even the one that everyone agreed on");
+  await Promise.all([people.Ama.goto(add), people.Kofi.goto(replace), people.Esi.goto(replace)]);
+  await heading(people.Ama, /^Kwik Print will be added to the payees /);
+  await people.Ama.getByText("A change always waits").waitFor();
+  await heading(people.Kofi, /^Esi will be replaced by Yaw /);
+  await people.Esi.getByRole("button", { name: "Stop this change" }).waitFor();
+  say("  Any of the three could stop them now. Nobody does");
+  await heading(people.Ama, "Kwik Print was added to the payees");
+  await heading(people.Kofi, "Esi was replaced by Yaw");
+  await people.Kofi.getByRole("button", { name: "Copy the link for them" }).waitFor();
+
+  step("Esi doesn't sign any more, and what was still open is called off");
+  await people.Esi.goto(refund);
+  await heading(people.Esi, "Called off, so nothing happened");
+  await people.Yaw.goto(`${home}/signers`);
+  await people.Yaw.getByRole("rowheader", { name: "Yaw you" }).waitFor();
+  expect(
+    (await people.Esi.getByRole("link", { name: "Ask the signers" }).count()) === 0,
+    "Esi can't ask for anything",
+  );
+
+  step("Yaw asks for a payment to Kwik Print, and signs it with the others");
+  await people.Yaw.goto(`${home}/ask`);
+  const invoice = await ask(people.Yaw, "Invoice 7");
+  await Promise.all(
+    [people.Ama, people.Kofi, people.Yaw].map((page) => pay(page, invoice, "Kwik Print", 250)),
+  );
+  const before = await xlmBalance(kwik);
+  await people.Yaw.goto(invoice);
+  await heading(people.Yaw, "Kwik Print was paid 250 XLM");
+  expect((await xlmBalance(kwik)) - before === 250n * UNIT, "Kwik Print received 250 XLM");
+
+  step("Their browsers compare the page with the contract");
+  await people.Yaw.getByRole("link", { name: "Rules" }).click();
+  await people.Yaw.getByText("It says the same").waitFor({ timeout: PATIENCE });
+  for (const page of Object.values(people)) {
+    expect((await page.getByRole("alert").count()) === 0, "nobody is warned about anything");
+  }
+  const view = (await (await fetch(`${origin}/api/vaults/${vault}`)).json()) as VaultView;
+  for (const { label, history } of view.questions) {
+    for (const { kind, transaction } of history) {
+      say(`  ${`${label}, ${kind}`.padEnd(24)} ${txLink(transaction)}`);
+    }
+  }
+});
+
+/** What Yaw reads out to the others, copied from their own wallet's window. */
+async function codesOf(page: Page): Promise<{ address: string; key: string }> {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("banner").getByRole("button", { name: "Yaw" }).click();
+  const copies = page.getByRole("dialog").getByRole("button", { name: /^Copy/ });
+  const copied: string[] = [];
+  for (const button of [copies.first(), copies.last()]) {
+    await button.click();
+    copied.push(await page.evaluate(() => navigator.clipboard.readText()));
+  }
+  const [address, key] = copied as [string, string];
+  expect(/^G[A-Z2-7]{55}$/.test(address), "one is an address");
+  expect(/^[0-9a-f]{64}$/.test(key), "and the other a key");
+  return { address, key };
+}
+
+async function askFor(page: Page, from: string, label: string): Promise<string> {
+  await page.goto(from);
+  await page.getByRole("link", { name: "Ask for a change" }).click();
+  const question = await ask(page, label);
+  say(`  "${label}"`);
+  return question;
+}
+
+async function heading(page: Page, name: string | RegExp): Promise<void> {
+  await page.getByRole("heading", { name }).waitFor({ timeout: UNTIL_OPEN });
+  say(`  ${await page.getByRole("heading", { level: 1 }).innerText()}`);
+}

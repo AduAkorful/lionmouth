@@ -8,8 +8,10 @@
     "check": "tsc --noEmit",
     "first-payment": "node first-payment.ts",
     "first-call": "node first-call.ts",
+    "first-change": "node first-change.ts",
     "backend-payment": "node backend-payment.ts",
-    "app-payment": "node app-payment.ts"
+    "app-payment": "node app-payment.ts",
+    "app-change": "node app-change.ts"
   },
   "dependencies": {
     "@lionmouth/shared": "workspace:*",

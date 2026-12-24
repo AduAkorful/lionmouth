@@ -201,7 +201,13 @@ async function unlock(id: number) {
     const found = (await reader.sealed({ question: id, signer: wallet })).result;
     if (found) seals.set(wallet, found);
   }
-  const opened = await openAnswers({ vault: vaultId, settings, payees, question, seals });
+  const opened = await openAnswers({
+    vault: vaultId,
+    settings,
+    payees,
+    question,
+    seals,
+  });
   expect(opened.unusable.length === 0, "every sealed answer opened with drand's public key");
   return opened;
 }

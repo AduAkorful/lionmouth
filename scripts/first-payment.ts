@@ -265,7 +265,13 @@ async function readFromChain(id: number, hidden: Name[] = []): Promise<Answer[]>
     const found = (await reader.sealed({ question: id, signer: wallet })).result;
     if (found) seals.set(wallet, found);
   }
-  const opened = await openAnswers({ vault: vaultId, settings, payees, question, seals });
+  const opened = await openAnswers({
+    vault: vaultId,
+    settings,
+    payees,
+    question,
+    seals,
+  });
   const locked = hidden.map((name) => people[name].publicKey());
   expect(
     String(opened.unusable) === String(locked),

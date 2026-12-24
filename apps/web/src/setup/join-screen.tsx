@@ -21,6 +21,7 @@ import { Header } from "../ui/header.tsx";
 import { Needed } from "../ui/needed.tsx";
 import { Message } from "../ui/not-found.tsx";
 import { usePage } from "../ui/page.ts";
+import { QrCode } from "../ui/qr.tsx";
 import { Ring, Seats } from "../ui/ring.tsx";
 import { vaultParts } from "../vault/question-parts.ts";
 import { current, makeTestWallet, type Wallet } from "../wallet/index.ts";
@@ -321,12 +322,21 @@ function SeatAction(props: {
 
 function Invite({ id }: { id: string }) {
   const link = `${location.origin}/join/${id}`;
+  const onlyHere = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
   return (
-    <div className="note">
-      <span className="mono whole">{link}</span>
-      <CopyButton text={link} className="btn slim">
-        Copy the invite link
-      </CopyButton>
+    <div className="note invite">
+      <QrCode text={link} label="The invite link as a code to scan" />
+      <div>
+        <span className="mono whole">{link}</span>
+        <CopyButton text={link} className="btn slim">
+          Copy the invite link
+        </CopyButton>
+        {onlyHere && (
+          <span className="small soft">
+            Lionmouth runs on this computer now, so this only opens here.
+          </span>
+        )}
+      </div>
     </div>
   );
 }

@@ -817,6 +817,17 @@ a.item:hover b {
   fill: #18133c;
 }
 
+.invite > .qr {
+  flex: none;
+}
+
+.invite > div {
+  flex: 1 1 20ch;
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
 /* Your vaults */
 .vaults {
   display: grid;

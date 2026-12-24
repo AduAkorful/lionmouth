@@ -1,13 +1,15 @@
 /**
- * The wallet this browser signs with: a browser extension, or a test wallet.
+ * The wallet this browser signs with: a browser extension, a wallet on a phone, or a test wallet.
  */
 import * as extensions from "./extensions.ts";
+import * as phones from "./phones.ts";
 import { slot } from "./slot.ts";
 import * as tests from "./test-wallets.ts";
 import type { Wallet } from "./wallet.ts";
 
 export { WalletError, type WalletErrorCode } from "./error.ts";
 export type { WalletOption } from "./extensions.ts";
+export type { Pairing } from "./phones.ts";
 export { signerFor, type Wallet } from "./wallet.ts";
 
 /**
@@ -19,8 +21,9 @@ const chosen = slot("sessionStorage", "lionmouth.wallet");
 if (chosen.read() === null) chosen.write(latest.read());
 
 const listeners = new Set<() => void>();
+phones.onGone(changed);
 
-/** Browser extensions only, those already installed first. */
+/** Browser extensions only, those already installed first. See there for how long that takes. */
 export const listWallets = extensions.list;
 
 /** Test wallets made in this browser, oldest first. */
@@ -29,6 +32,30 @@ export const testWallets = tests.list;
 /** Asks an extension for access, and remembers it. */
 export async function connect(id: string): Promise<Wallet> {
   return choose(await extensions.connect(id));
+}
+
+/** Whether this server lets people use a wallet on their phone. */
+export const canUsePhones = phones.available;
+
+/** Phone wallets that this browser is still connected to, the latest first. */
+export const phoneWallets = phones.list;
+
+/**
+ * Waits until a wallet on a phone accepts, and remembers it. `show` gets the link that the phone has to
+ * open or scan.
+ */
+export async function connectPhone(
+  show: (link: string) => void,
+  pairing: phones.Pairing,
+): Promise<Wallet> {
+  return choose(await phones.connect(show, pairing));
+}
+
+/** Switches to a phone wallet that is still connected. */
+export function backToPhone(address: string): Wallet {
+  const wallet = phones.find(address);
+  if (!wallet) throw new RangeError("This phone wallet isn't connected any more.");
+  return choose(wallet);
 }
 
 /** Makes a wallet with a new key and test XLM, and switches to it. It takes a few seconds. */
@@ -69,11 +96,17 @@ export function current(): Wallet | null {
   const choice = read(chosen.read());
   if (!choice) return null;
   const { kind, address } = choice;
-  return kind === tests.TEST ? tests.find(address) : extensions.find(kind, address);
+  if (kind === tests.TEST) return tests.find(address);
+  return kind === phones.PHONE ? phones.find(address) : extensions.find(kind, address);
 }
 
-/** Stops using the wallet. A test wallet's key is kept, so it can be used again. */
+/**
+ * Stops using the wallet. A test wallet's key is kept, so it can be used again. A phone is told that the
+ * connection is over.
+ */
 export function disconnect(): void {
+  const wallet = current();
+  if (wallet?.kind === phones.PHONE) phones.forget(wallet.address);
   chosen.write(null);
   latest.write(null);
   changed();

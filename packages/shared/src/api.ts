@@ -229,6 +229,20 @@ export interface AttackView {
   failed: string | null;
 }
 
+/** How the app reaches wallets on a phone, through WalletConnect. */
+export interface PhoneLinkView {
+  /** Says whose app is asking. It isn't a secret: every visitor's browser sends it. */
+  projectId: string;
+  /** The server that passes the sealed messages on. */
+  relay: string;
+}
+
+/** What the app has to know about the server it came from. */
+export interface SettingsView {
+  /** Null if this server has no project ID, and then the app offers no phone wallets. */
+  phones: PhoneLinkView | null;
+}
+
 /** One visitor's go at robbing a vault. Whoever knows its `id` can play it. */
 export interface GameView {
   id: string;

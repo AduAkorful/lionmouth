@@ -3,12 +3,13 @@
  * Stellar Wallets Kit, which is only fetched once someone needs it.
  *
  * Every answer needs a SEP-53 signature by the account's own key, and all of this runs on the test
- * network. So this list only has wallets whose own code or documentation shows that they do both.
+ * network. We only send people to wallets whose own code or documentation shows that they do both. Any
+ * other wallet is there for those who have it already. If it signs something else, `checked` notices.
  */
 import type { ModuleInterface } from "@creit.tech/stellar-wallets-kit/types";
 import { Networks, StrKey } from "@stellar/stellar-sdk";
 
-import { short } from "../data/words.ts";
+import { ask, wrongAccount } from "./ask.ts";
 import { WalletError } from "./error.ts";
 import { load } from "./load.ts";
 import { checked, type Wallet } from "./wallet.ts";
@@ -19,17 +20,29 @@ export interface WalletOption {
   /** The address of a picture, or null if there is none. */
   icon: string | null;
   installed: boolean;
-  installUrl: string;
+  /** Null if we don't send anyone there. */
+  installUrl: string | null;
+  /** Why it can't sign for a vault, in a few words. Null if we know of no reason. */
+  lacks: string | null;
+  /** What a link starts with that opens its app on a phone, or null if we know of no such app. */
+  phoneApp: string | null;
 }
 
 interface Extension {
   id: string;
   label: string;
-  installUrl: string;
+  /** Null for a wallet that is only shown to someone who has it. */
+  installUrl: string | null;
   /** How its owner gets to the test network, in the wallet's own words, after "In Varial, ". */
-  testNetwork: string;
+  testNetwork?: string;
   /** Fetches the kit's code for it. */
   open: () => Promise<ModuleInterface>;
+  /** See `WalletOption`. The app has to sign the same two things through WalletConnect. */
+  phoneApp?: string;
+  /** See `WalletOption`. */
+  lacks?: string;
+  /** Whether it left any trace on the page. If not, its code isn't fetched only to hear that. */
+  isWorthAsking?: () => boolean;
   /** For when the kit's own answer isn't the one we need. */
   isInstalled?: () => boolean;
   /** For when the extension can tell its network but the kit doesn't ask. */
@@ -40,6 +53,14 @@ interface Extension {
 interface Page {
   xBullSDK?: unknown;
   $onekey?: { stellar?: { getNetwork?: () => Promise<unknown> } };
+  hanaWallet?: { stellar?: unknown };
+  kleverWallet?: { stellar?: unknown };
+  bitkeep?: { stellar?: unknown };
+  dcentStellarProvider?: unknown;
+  FordefiProviders?: { StellarProvider?: unknown };
+  cactuslink_stellar?: unknown;
+  ethereum?: unknown;
+  rabet?: unknown;
 }
 const page = () => window as unknown as Page;
 
@@ -52,6 +73,8 @@ const EXTENSIONS: readonly Extension[] = [
     testNetwork: "click your account name, then the settings icon, then Network, and pick Test Net",
     open: async () =>
       new (await import("@creit.tech/stellar-wallets-kit/modules/varial")).VarialModule(),
+    // From its source: github.com/stellar/freighter-mobile, docs/walletconnect-rpc-methods.md.
+    phoneApp: "freighterwallet://",
   },
   {
     id: "xbull",
@@ -81,32 +104,115 @@ const EXTENSIONS: readonly Extension[] = [
     open: async () =>
       new (await import("@creit.tech/stellar-wallets-kit/modules/scopuly")).ScopulyModule(),
   },
+  {
+    id: "lobstr",
+    label: "LOBSTR",
+    installUrl: null,
+    open: async () =>
+      new (await import("@creit.tech/stellar-wallets-kit/modules/lobstr")).LobstrModule(),
+  },
+  {
+    id: "hana",
+    label: "Hana",
+    installUrl: null,
+    open: async () =>
+      new (await import("@creit.tech/stellar-wallets-kit/modules/hana")).HanaModule(),
+    isWorthAsking: () => page().hanaWallet?.stellar !== undefined,
+  },
+  {
+    id: "klever",
+    label: "Klever",
+    installUrl: null,
+    open: async () =>
+      new (await import("@creit.tech/stellar-wallets-kit/modules/klever")).KleverModule(),
+    isWorthAsking: () => page().kleverWallet?.stellar !== undefined,
+  },
+  {
+    id: "bitget",
+    label: "Bitget",
+    installUrl: null,
+    open: async () =>
+      new (await import("@creit.tech/stellar-wallets-kit/modules/bitget")).BitgetModule(),
+    isWorthAsking: () => page().bitkeep?.stellar !== undefined,
+  },
+  {
+    id: "dcent",
+    label: "D'CENT",
+    installUrl: null,
+    open: async () =>
+      new (await import("@creit.tech/stellar-wallets-kit/modules/dcent")).DcentModule(),
+    isWorthAsking: () => page().dcentStellarProvider !== undefined,
+  },
+  {
+    id: "fordefi",
+    label: "Fordefi",
+    installUrl: null,
+    open: async () =>
+      new (await import("@creit.tech/stellar-wallets-kit/modules/fordefi")).FordefiModule(),
+    isWorthAsking: () => page().FordefiProviders?.StellarProvider !== undefined,
+  },
+  {
+    id: "cactuslink",
+    label: "Cactus Link",
+    installUrl: null,
+    open: async () =>
+      new (await import("@creit.tech/stellar-wallets-kit/modules/cactuslink")).CactusLinkModule(),
+    isWorthAsking: () => page().cactuslink_stellar !== undefined,
+  },
+  {
+    id: "metamask",
+    label: "MetaMask",
+    installUrl: null,
+    open: async () =>
+      new (await import("@creit.tech/stellar-wallets-kit/modules/metamask")).MetaMaskModule(),
+    isWorthAsking: () => page().ethereum !== undefined,
+    lacks: "No test network",
+  },
+  {
+    id: "rabet",
+    label: "Rabet",
+    installUrl: null,
+    open: async () =>
+      new (await import("@creit.tech/stellar-wallets-kit/modules/rabet")).RabetModule(),
+    isWorthAsking: () => page().rabet !== undefined,
+    lacks: "Can't sign text",
+  },
 ];
 
 const wallets = new Map<string, Wallet>();
 
-/** Every wallet we can work with, those in this browser first. */
-export async function list(): Promise<WalletOption[]> {
-  const options = await Promise.all(
-    EXTENSIONS.map(async (extension) => {
-      const { id, label, installUrl } = extension;
-      const module = await load(extension.open());
-      const installed = await isInstalled(extension, module);
-      return { id, label, icon: module.productIcon, installed, installUrl };
-    }),
-  );
-  return options.sort((a, b) => Number(b.installed) - Number(a.installed));
+/**
+ * Every wallet in this browser, then those that someone could get. Some only know that they are missing
+ * after waiting for two seconds. `patience` says how many milliseconds each may take, and one that needs
+ * longer counts as missing.
+ */
+export async function list(patience = Infinity): Promise<WalletOption[]> {
+  const options = await Promise.all(EXTENSIONS.map((extension) => lookFor(extension, patience)));
+  const place = ({ installed, lacks }: WalletOption) => (lacks ? 2 : installed ? 0 : 1);
+  return options.filter((option) => option !== null).sort((a, b) => place(a) - place(b));
+}
+
+async function lookFor(extension: Extension, patience: number): Promise<WalletOption | null> {
+  const { id, label, installUrl, lacks = null, phoneApp = null } = extension;
+  if (extension.isWorthAsking?.() === false) return null;
+  const module = await load(extension.open());
+  const installed = await Promise.race([
+    isInstalled(extension, module),
+    ...(patience < Infinity ? [after(patience, false)] : []),
+  ]);
+  if (!installed && installUrl === null) return null;
+  return { id, label, icon: module.productIcon, installed, installUrl, lacks, phoneApp };
 }
 
 /** Asks an extension to share its address. Its owner may have to allow that first. */
 export async function connect(id: string): Promise<Wallet> {
-  const extension = EXTENSIONS.find((extension) => extension.id === id);
-  if (!extension) throw new WalletError("failed", "Lionmouth doesn't know this wallet.");
+  const extension = EXTENSIONS.find((extension) => extension.id === id && !extension.lacks);
+  if (!extension) throw new WalletError("failed", "Lionmouth can't use this wallet.");
   const { address } = await ready(extension);
   if (!StrKey.isValidEd25519PublicKey(address)) {
     throw new WalletError(
       "failed",
-      `This ${extension.label} account can't sign for a vault. Pick another account in it, then try again.`,
+      `This ${extension.label} account can't sign for a multisig. Pick another account in it, then try again.`,
     );
   }
   return open(extension, address);
@@ -157,7 +263,7 @@ function open(extension: Extension, address: string): Wallet {
  * every signature, and notices when they have switched since the last one.
  */
 async function ready(extension: Extension): Promise<{ module: ModuleInterface; address: string }> {
-  const { label, testNetwork } = extension;
+  const { label, testNetwork = "pick the test network" } = extension;
   const module = await load(extension.open());
   if (!(await isInstalled(extension, module))) {
     throw new WalletError(
@@ -176,6 +282,9 @@ async function ready(extension: Extension): Promise<{ module: ModuleInterface; a
   return { module, address };
 }
 
+const after = <T>(milliseconds: number, value: T) =>
+  new Promise<T>((resolve) => setTimeout(() => resolve(value), milliseconds));
+
 function isInstalled(extension: Extension, module: ModuleInterface): boolean | Promise<boolean> {
   return extension.isInstalled?.() ?? module.isAvailable().catch(() => false);
 }
@@ -193,35 +302,3 @@ async function networkOf(extension: Extension, module: ModuleInterface): Promise
     return null;
   }
 }
-
-/** Passes a request on, and turns whatever the extension throws into words its owner can use. */
-async function ask<T>(label: string, request: () => Promise<T>): Promise<T> {
-  try {
-    return await request();
-  } catch (cause) {
-    const { code, message } = (cause ?? {}) as { code?: unknown; message?: unknown };
-    const words = String(message);
-    // SEP-43 gives a refusal the code -4 and most other browser wallets 4001. xBull has only words.
-    if (code === -4 || code === 4001 || /\b(reject|den[iy]|declin|cancel)/i.test(words)) {
-      throw new WalletError(
-        "declined",
-        `The request was closed or declined in ${label}. Nothing was signed.`,
-        { cause },
-      );
-    }
-    if (/\block(ed)?\b/i.test(words)) {
-      throw new WalletError("failed", `${label} is locked. Unlock it, then try again.`, { cause });
-    }
-    throw new WalletError(
-      "failed",
-      `${label} couldn't do this. Open it and check that it is unlocked and up to date, then try again.`,
-      { cause },
-    );
-  }
-}
-
-const wrongAccount = (label: string, address: string) =>
-  new WalletError(
-    "wrong-account",
-    `${label} is using a different account now. Switch it back to ${short(address)}, or connect ${label} again to use the new one.`,
-  );

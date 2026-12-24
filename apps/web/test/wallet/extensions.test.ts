@@ -33,6 +33,14 @@ vi.mock("@creit.tech/stellar-wallets-kit/modules/varial", () => ({
   },
 }));
 
+// Node can't load the code that LOBSTR wrote for this, though browsers get it through Vite.
+vi.mock("@creit.tech/stellar-wallets-kit/modules/lobstr", () => ({
+  LobstrModule: class {
+    productIcon = "https://example.test/lobstr.png";
+    isAvailable = async () => "lobstr" in window;
+  },
+}));
+
 beforeEach(() => {
   varial = working();
 });
@@ -53,6 +61,57 @@ describe("the list of wallets", () => {
       ["scopuly", false],
     ]);
     for (const { installUrl } of wallets) expect(installUrl).toMatch(/^https:/);
+  });
+
+  it("shows any other wallet to someone who has it, and to nobody else", async () => {
+    varial.isAvailable = async () => false;
+    const { listWallets, connect } = await openPage(
+      {},
+      { hanaWallet: { stellar: {} }, lobstr: {}, bitkeep: {}, rabet: {} },
+    );
+    const wallets = await listWallets();
+    expect(wallets.map(({ id, installed, lacks }) => [id, installed, lacks])).toEqual([
+      ["lobstr", true, null],
+      ["hana", true, null],
+      ["varial", false, null],
+      ["xbull", false, null],
+      ["onekey", false, null],
+      ["scopuly", false, null],
+      // It is there, but it can't sign what every answer needs.
+      ["rabet", true, "Can't sign text"],
+    ]);
+    await expect(connect("rabet")).rejects.toMatchObject({ code: "failed" });
+  });
+
+  it("checks what a wallet we know little about signs", async () => {
+    const signs = { text: "I approve payment 18 from Studio money." };
+    const { connect } = await openPage(
+      {},
+      {
+        hanaWallet: {
+          stellar: {
+            getPublicKey: async () => ama.publicKey(),
+            signMessage: async () => base64(ama.signMessage(signs.text)),
+          },
+        },
+      },
+    );
+    const wallet = await connect("hana");
+    await expect(wallet.signMessage(SENTENCE)).rejects.toMatchObject({ code: "wrong-signature" });
+    signs.text = SENTENCE;
+    expect(ama.verifyMessage(SENTENCE, await wallet.signMessage(SENTENCE))).toBe(true);
+  });
+
+  it("doesn't wait for a wallet that is slow to say that it isn't here", async () => {
+    const answers: ((there: boolean) => void)[] = [];
+    varial.isAvailable = () => new Promise<boolean>((resolve) => answers.push(resolve));
+    const { listWallets } = await openPage({}, { xBullSDK: {} });
+    const everything = listWallets();
+    const quick = await listWallets(10);
+    expect(quick.map(({ id, installed }) => [id, installed])).toContainEqual(["varial", false]);
+    expect(quick[0]).toMatchObject({ id: "xbull", installed: true });
+    for (const answer of answers) answer(true);
+    expect((await everything)[0]).toMatchObject({ id: "varial", installed: true });
   });
 
   it("doesn't take the kit's word for it that xBull is there", async () => {

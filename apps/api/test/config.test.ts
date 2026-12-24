@@ -15,6 +15,8 @@ describe("readConfig", () => {
       MAX_FEE: 50_000_000_000n,
       WEB: fileURLToPath(new URL("../../web/dist", import.meta.url)),
       THIEF_VAULTS: 1,
+      WALLETCONNECT_PROJECT_ID: "",
+      WALLETCONNECT_RELAY: "wss://relay.walletconnect.org",
       BEHIND_PROXY: false,
     });
   });
@@ -22,6 +24,11 @@ describe("readConfig", () => {
   it("reads the highest fee in XLM", () => {
     expect(readConfig({ MAX_FEE: "0.1" }).MAX_FEE).toBe(1_000_000n);
     expect(readConfig({ MAX_FEE: "30" }).MAX_FEE).toBe(300_000_000n);
+  });
+
+  it("names WalletConnect's server as a page may connect to it, without a slash", () => {
+    const { WALLETCONNECT_RELAY } = readConfig({ WALLETCONNECT_RELAY: "ws://127.0.0.1:4000/" });
+    expect(WALLETCONNECT_RELAY).toBe("ws://127.0.0.1:4000");
   });
 
   it.each([
@@ -33,6 +40,8 @@ describe("readConfig", () => {
     ["MAX_FEE", "9001"],
     ["THIEF_VAULTS", "-1"],
     ["THIEF_VAULTS", "11"],
+    ["WALLETCONNECT_PROJECT_ID", "my project"],
+    ["WALLETCONNECT_RELAY", "https://relay.walletconnect.org"],
   ])("refuses to start with %s set to %s", (name, value) => {
     expect(() => readConfig({ [name]: value })).toThrow("Wrong settings");
   });

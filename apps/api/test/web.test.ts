@@ -11,11 +11,13 @@ import { startBackend } from "./backend.ts";
 import { FakeStellar } from "./stellar.ts";
 
 let folder: string;
+let web: string;
+let backend: ReturnType<typeof startBackend>;
 let app: Hono;
 
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), "lionmouth-"));
-  const web = join(folder, "dist");
+  web = join(folder, "dist");
   mkdirSync(join(web, "assets"), { recursive: true });
   for (const page of ["index", "thief", "game", "app"]) {
     writeFileSync(join(web, `${page}.html`), `<title>${page}</title>`);
@@ -23,7 +25,8 @@ beforeEach(() => {
   writeFileSync(join(web, "mark.svg"), "<svg/>");
   writeFileSync(join(web, "assets", "index-abc123.js"), "start()");
   writeFileSync(join(folder, "secret.txt"), "secret");
-  const { vaults, setups, games, live } = startBackend(new FakeStellar());
+  backend = startBackend(new FakeStellar());
+  const { vaults, setups, games, live } = backend;
   app = createApp(vaults, setups, games, live, () => "someone", serveWeb(web));
 });
 afterEach(() => rmSync(folder, { recursive: true }));
@@ -142,6 +145,23 @@ describe("the app's own files", () => {
       expect(headers.get("X-Content-Type-Options")).toBe("nosniff");
       expect(headers.get("Referrer-Policy")).toBe("no-referrer");
     }
+  });
+
+  it("lets a page reach phone wallets only if this server has a project ID", async () => {
+    const phones = { projectId: "0123456789abcdef0123456789abcdef", relay: "wss://relay.test" };
+    const { vaults, setups, games, live } = backend;
+    const policyOf = async (app: Hono) =>
+      (await app.request("/")).headers.get("Content-Security-Policy")!;
+    const settingsOf = async (app: Hono) => (await app.request("/api/settings")).json();
+
+    const without = createApp(vaults, setups, games, live, () => "someone", serveWeb(web));
+    expect(await settingsOf(without)).toEqual({ phones: null });
+    expect(await policyOf(without)).toContain("frame-src 'none'");
+
+    const having = createApp(vaults, setups, games, live, () => "someone", serveWeb(web), phones);
+    expect(await settingsOf(having)).toEqual({ phones });
+    expect(await policyOf(having)).toMatch(/connect-src [^;]* wss:\/\/relay\.test /);
+    expect(await policyOf(having)).toContain("frame-src https://verify.walletconnect.org");
   });
 
   it("does without the app if it isn't built", () => {

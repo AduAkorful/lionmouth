@@ -8,13 +8,15 @@ import { readSignature } from "./signature.ts";
 
 /** Whatever signs for the person using the app. Lionmouth never holds a real signer's key. */
 export interface Wallet {
-  /** "test" for a test wallet, or the id of a browser extension. */
+  /** "test" for a test wallet, "phone" for one on a phone, or the id of a browser extension. */
   kind: string;
   /** "Test wallet", "xBull" and so on. */
   label: string;
   address: string;
   /** The person's own name for it. Only test wallets have one. */
   name?: string;
+  /** A link that opens the wallet's app, if it is on the phone that shows this page. */
+  app?: string;
   /** Signs some words as SEP-53 describes. The 64 bytes are already checked against the address. */
   signMessage(text: string): Promise<Uint8Array>;
   /** Signs a transaction for the test network and returns it with the signature, both as base64. */
@@ -102,7 +104,7 @@ export function checked(who: Omit<Wallet, keyof Signer>, signer: Signer): Wallet
         throw new WalletError(
           "wrong-network",
           `${label} signed this for Stellar's main network, so it can't be used. ` +
-            `Switch ${label} to the test network and try again.`,
+            `Switch ${label} to the test network, or use another wallet.`,
         );
       }
       throw wrongSignature();

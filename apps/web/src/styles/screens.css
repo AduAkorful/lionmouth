@@ -226,24 +226,9 @@ main > .how {
   flex: 0 0 auto !important;
 }
 
-.pick.away {
-  text-decoration: none;
-}
-
-button.pick {
-  text-align: left;
-}
-
-button.pick:hover b,
-.pick.away:hover b,
 .switch:hover b {
   text-decoration: underline;
   text-underline-offset: 4px;
-}
-
-.pick img {
-  border-radius: 7px;
-  flex: none;
 }
 
 .pick .switch {
@@ -253,6 +238,261 @@ button.pick:hover b,
 
 .pick .switch b {
   flex: none;
+}
+
+/* Connecting a wallet: a small window with one row for each */
+.popup {
+  width: min(392px, calc(100vw - 32px));
+  padding: 14px 24px 28px;
+}
+
+.popup .stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.popup .stack > :is(h2, p) {
+  text-align: center;
+  text-wrap: balance;
+}
+
+.popup .hint {
+  min-height: 0;
+}
+
+/* Still there for a screen reader, but without a gap of its own. */
+.popup .stack > .hint:has(span:empty) {
+  margin-top: -14px;
+}
+
+.popup-bar {
+  display: flex;
+  justify-content: space-between;
+  width: calc(100% + 20px);
+  margin-bottom: -20px;
+}
+
+.popup-bar button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--soft);
+}
+
+.popup-bar button:last-child {
+  margin-left: auto;
+}
+
+.popup-bar button:hover {
+  color: var(--ink);
+}
+
+.popup-bar svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.popup .logo {
+  width: 64px;
+  height: 64px;
+}
+
+.popup form {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.popup form .pick {
+  border: 0;
+  justify-content: flex-start;
+  padding-block: 6px;
+  gap: 12px;
+}
+
+.popup fieldset {
+  margin-top: 10px;
+}
+
+.btn.wide {
+  width: 100%;
+}
+
+.choices {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.choices > p {
+  text-align: center;
+  text-wrap: balance;
+  padding-top: 6px;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 0 16px;
+  border-radius: 16px;
+  background: #f1eff80f;
+  text-decoration: none;
+  transition: background 0.15s;
+}
+
+.choice:is(a, button):hover {
+  background: #f1eff824;
+}
+
+.choice:focus-visible {
+  border-radius: 16px;
+}
+
+.choice b {
+  flex: 1 0 auto;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.choice .small {
+  text-align: right;
+}
+
+.choice[aria-disabled] {
+  background: none;
+  box-shadow: inset 0 0 0 1px #f1eff80f;
+}
+
+.choice[aria-disabled] :is(img, b) {
+  opacity: 0.6;
+}
+
+.choice img,
+.choice .face {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  flex: none;
+}
+
+:is(.choice, .waiting) .phone {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  fill: none;
+  stroke: var(--soft);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+/* The code for a phone. Its place is there before the code is. */
+.scan {
+  width: min(240px, 100%);
+  aspect-ratio: 1;
+  border-radius: 14px;
+  background: #f1eff80f;
+}
+
+.not-yet {
+  visibility: hidden;
+}
+
+.scan .qr {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The wallet that was asked, with a light going round it until it answers. */
+.waiting {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+}
+
+.waiting img {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+}
+
+.waiting .phone {
+  width: 52px;
+  height: 52px;
+  stroke-width: 1.4;
+}
+
+/* In place of a logo that can't be loaded. */
+.initial {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 8px;
+  background: #f1eff824;
+  font-weight: 700;
+}
+
+.waiting .initial {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  font-size: 1.5rem;
+}
+
+.waiting::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2.5px solid var(--line);
+  border-radius: 50%;
+}
+
+.waiting.busy::before {
+  border-top-color: var(--me);
+  animation: turn 0.9s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@media (max-width: 380px) {
+  .choice {
+    gap: 10px;
+    padding: 0 12px;
+  }
+}
+
+@media (max-height: 640px) {
+  .popup .logo {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+@media (forced-colors: active) {
+  .choice {
+    border: 1.5px solid;
+  }
 }
 
 /* Lists of requests */

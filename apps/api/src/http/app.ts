@@ -1,3 +1,4 @@
+import type { PhoneLinkView, SettingsView } from "@lionmouth/shared";
 import { type Context, Hono } from "hono";
 import { every } from "hono/combine";
 import { compress } from "hono/compress";
@@ -34,7 +35,7 @@ const ATTACKS_PER_HOUR = 40;
 
 /**
  * The web server. `visitor` tells visitors apart, so nobody can use up everyone's share. `web` is the
- * built app, for every path that isn't ours.
+ * built app, for every path that isn't ours. `phones` is how the app reaches wallets on a phone.
  */
 export function createApp(
   vaults: Vaults,
@@ -43,6 +44,7 @@ export function createApp(
   live: Live,
   visitor: (c: Context) => string,
   web: Hono | null = null,
+  phones: PhoneLinkView | null = null,
 ): Hono {
   const limit = (most: number, period: number) => rateLimit(most, period, visitor);
   const changes = limit(CHANGES_PER_MINUTE, MINUTE);
@@ -54,6 +56,7 @@ export function createApp(
   api.use(compress());
   api.get("/health", (c) => c.json({ ok: true }));
   api.use(limit(READS_PER_MINUTE, MINUTE));
+  api.get("/settings", (c) => c.json({ phones } satisfies SettingsView));
   api.route("/", vaultRoutes(vaults, live, every(changes, limit(CALLS_PER_HOUR, HOUR))));
   api.route(
     "/",
@@ -73,7 +76,7 @@ export function createApp(
   api.all("*", nothingHere);
 
   const app = new Hono();
-  app.use(guard);
+  app.use(guard(phones));
   app.route("/api", api);
   if (web) app.route("/", web);
   app.notFound(nothingHere);

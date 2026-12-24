@@ -8,6 +8,7 @@ import {
   type GameView,
   type JoinRequest,
   type SetupReply,
+  type SettingsView,
   type SetupTerms,
   type SetupView,
   type VaultView,
@@ -98,6 +99,7 @@ function checkSetup(id: string, setup: SetupView): SetupView {
 
 /** Everything the app asks the backend. None of it is trusted with a key or an unlocked answer. */
 export const api = {
+  settings: () => call<SettingsView>("GET", "/settings"),
   vault: async (id: string) => checkVault(id, await call("GET", `/vaults/${id}`)),
   send: async (id: string, request: CallRequest) => {
     const reply = await call<CallReply>("POST", `/vaults/${id}/calls`, request);

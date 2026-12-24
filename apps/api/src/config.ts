@@ -41,6 +41,18 @@ const Settings = z.object({
    * 1,000 of the test XLM that is free. With 0, there is no demo.
    */
   THIEF_VAULTS: z.coerce.number().int().min(0).max(10).default(1),
+  /**
+   * Lets signers use a wallet on their phone. Get a project ID at https://dashboard.walletconnect.com and allow
+   * the app's address there. Without one, the app offers the wallets in the browser only.
+   */
+  WALLETCONNECT_PROJECT_ID: z
+    .union([z.literal(""), z.string().regex(/^[0-9a-f]{32}$/, "The ID must be 32 hex characters.")])
+    .default(""),
+  /** The server that passes messages between the app and a phone. Only a test needs another one. */
+  WALLETCONNECT_RELAY: z
+    .url({ protocol: /^wss?$/ })
+    .default("wss://relay.walletconnect.org")
+    .transform((url) => url.replace(/\/$/, "")),
   /** Set to true only behind a proxy that adds each visitor's address to X-Forwarded-For. */
   BEHIND_PROXY: z.stringbool().default(false),
 });

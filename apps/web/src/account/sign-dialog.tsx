@@ -10,7 +10,7 @@ export interface SigningRequest {
   advice: string | undefined;
   /** Whether a quantum-safe key signs them. */
   quantumSafe: boolean;
-  /** Null while a browser extension is asking in its own window. */
+  /** Null while an extension or a phone is asking in its own window. */
   onSign: (() => void) | null;
   onCancel: () => void;
 }
@@ -28,8 +28,8 @@ export function SignDialog({ request }: { request: SigningRequest }) {
       {!onSign && (
         <p>
           {exact
-            ? "Its window should show exactly these words:"
-            : "Its window is asking you to sign a transaction that does this:"}
+            ? "It should show exactly these words:"
+            : "It is asking you to sign a transaction that does this:"}
         </p>
       )}
       <blockquote>
@@ -39,6 +39,11 @@ export function SignDialog({ request }: { request: SigningRequest }) {
       {quantumSafe && <span className="badge">Quantum-safe signature</span>}
       <p className="small soft">{advice ?? "Lionmouth can't change it after you sign."}</p>
       <div className="row">
+        {wallet.app && (
+          <a className="btn" href={wallet.app}>
+            Open {wallet.label}
+          </a>
+        )}
         {onSign && (
           <button type="button" className="btn" onClick={onSign}>
             Sign

@@ -4,11 +4,14 @@ interface DialogProps {
   title: string;
   /** Null while it can't be closed, because something is under way. */
   onClose: (() => void) | null;
+  className?: string;
+  /** Comes before the title. */
+  above?: ReactNode;
   children: ReactNode;
 }
 
 /** A window over the page. Escape, and a click outside it, close it. */
-export function Dialog({ title, onClose, children }: DialogProps) {
+export function Dialog({ title, onClose, className, above, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => {
@@ -26,9 +29,15 @@ export function Dialog({ title, onClose, children }: DialogProps) {
       next?.focus({ preventScroll: true });
     };
   }, []);
+  // The button that led to a new title may be gone by now, and the focus with it.
+  useEffect(() => {
+    const dialog = ref.current!;
+    if (!dialog.contains(document.activeElement)) dialog.focus();
+  }, [title]);
   return (
     <dialog
       ref={ref}
+      className={className}
       tabIndex={-1}
       aria-labelledby={id}
       onCancel={(event) => {
@@ -40,6 +49,7 @@ export function Dialog({ title, onClose, children }: DialogProps) {
       }}
     >
       <div className="stack">
+        {above}
         <h2 id={id}>{title}</h2>
         {children}
       </div>

@@ -6,8 +6,8 @@
   "description": "Sends calls to vaults and pays their fees, opens answers on time, and serves history and live updates.",
   "type": "module",
   "scripts": {
-    "start": "node --disable-warning=ExperimentalWarning src/main.ts",
-    "dev": "node --disable-warning=ExperimentalWarning --watch src/main.ts",
+    "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=../../.env src/main.ts",
+    "dev": "node --disable-warning=ExperimentalWarning --env-file-if-exists=../../.env --watch src/main.ts",
     "check": "tsc --noEmit",
     "test": "vitest run"
   },

@@ -73,7 +73,10 @@ accounts.prepare().catch((error: unknown) => log("No fee accounts yet", error));
 
 const web = serveWeb(config.WEB);
 if (!web) log(`There is no built app in ${config.WEB}, so only the API is served`);
-const app = createApp(vaults, setups, games, live, visitor, web);
+const phones = config.WALLETCONNECT_PROJECT_ID
+  ? { projectId: config.WALLETCONNECT_PROJECT_ID, relay: config.WALLETCONNECT_RELAY }
+  : null;
+const app = createApp(vaults, setups, games, live, visitor, web, phones);
 const server = serve({ fetch: app.fetch, port: config.PORT }, ({ port }) => {
   log(`Listening on http://localhost:${port}`);
 });

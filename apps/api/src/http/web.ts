@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join, sep } from "node:path";
 
 import { serveStatic } from "@hono/node-server/serve-static";
+import type { PhoneLinkView } from "@lionmouth/shared";
 import { type Context, Hono } from "hono";
 import { except } from "hono/combine";
 import { etag } from "hono/etag";
@@ -15,30 +16,40 @@ const ASKED_BY_THE_APP = [
   "https://api.drand.sh",
 ];
 
+/** Asked before and after a phone wallet signs anything. The first time, that is in a hidden frame. */
+const VOUCHES_FOR_US = "https://verify.walletconnect.org";
+
 /**
  * What a page of ours may load and who may show it. If someone slips a script into a page, the
  * browser doesn't run it, and it has nowhere to send anything.
  */
-export const guard = secureHeaders({
-  contentSecurityPolicy: {
-    defaultSrc: ["'self'"],
-    scriptSrc: ["'self'"],
-    styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-    fontSrc: ["'self'", "https://fonts.gstatic.com"],
-    // Wallets bring their own logos.
-    imgSrc: ["'self'", "data:", "https:"],
-    connectSrc: ["'self'", ...ASKED_BY_THE_APP],
-    objectSrc: ["'none'"],
-    baseUri: ["'none'"],
-    formAction: ["'self'"],
-    // Nobody may put our pages in a frame and trick someone into clicking on them.
-    frameAncestors: ["'none'"],
-  },
-  xFrameOptions: "DENY",
-  // Some wallets open in a window of their own, and have to be able to answer.
-  crossOriginOpenerPolicy: "same-origin-allow-popups",
-  strictTransportSecurity: "max-age=15552000",
-});
+export const guard = (phones: PhoneLinkView | null) =>
+  secureHeaders({
+    contentSecurityPolicy: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+      fontSrc: ["'self'", "https://fonts.gstatic.com"],
+      // Wallets bring their own logos.
+      imgSrc: ["'self'", "data:", "https:"],
+      connectSrc: [
+        "'self'",
+        ...ASKED_BY_THE_APP,
+        ...(phones ? [phones.relay, VOUCHES_FOR_US] : []),
+      ],
+      // WalletConnect's proof for the wallet that a request really comes from our address.
+      frameSrc: phones ? [VOUCHES_FOR_US] : ["'none'"],
+      objectSrc: ["'none'"],
+      baseUri: ["'none'"],
+      formAction: ["'self'"],
+      // Nobody may put our pages in a frame and trick someone into clicking on them.
+      frameAncestors: ["'none'"],
+    },
+    xFrameOptions: "DENY",
+    // Some wallets open in a window of their own, and have to be able to answer.
+    crossOriginOpenerPolicy: "same-origin-allow-popups",
+    strictTransportSecurity: "max-age=15552000",
+  });
 
 /**
  * The built page for a path. Each one starts with what is on that screen, so there is something to read

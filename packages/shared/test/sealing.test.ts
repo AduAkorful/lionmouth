@@ -7,6 +7,7 @@ import {
   accountKey,
   type Action,
   type Call,
+  type Change,
   fetchKey,
   lock,
   NotYet,
@@ -70,6 +71,8 @@ const call = (change: Partial<Call> = {}): Action => ({
   values: [{ contract: "Pool", function: "set_fee", names: ["bps"], args, money: [], ...change }],
 });
 
+const change = (change: Change): Action => ({ tag: "Change", values: [change] });
+
 let drand: ReturnType<typeof offlineDrand>;
 beforeEach(() => {
   drand = offlineDrand();
@@ -108,7 +111,8 @@ describe("lock", () => {
   const secret = new Uint8Array(16).fill(9);
 
   it("opens with the key published at the opening time", async () => {
-    for (const action of [pay(), call(), call({ money: [payment], names: [] })]) {
+    const remove = change({ tag: "RemovePayee", values: ["Acme"] });
+    for (const action of [pay(), call(), call({ money: [payment], names: [] }), remove]) {
       drand.asked.length = 0;
       const locked = await lock({ action, secret }, PUBLISHED_AT, drand);
       expect(await unlock(locked, drand)).toEqual({ action, secret });
@@ -281,6 +285,14 @@ describe("openAnswers", () => {
     });
   });
 
+  it("passes on a change that nobody should ask for, because the vault only looks at it if it wins", async () => {
+    const impossible = change({ tag: "RemovePayee", values: ["Nobody"] });
+    await expect(seal("Ama", { action: impossible })).rejects.toThrow("doesn't know");
+    const more = [...payees, { name: "Nobody", wallet: VAULT }];
+    const ama = await seal("Ama", { action: impossible, payees: more });
+    expect(await open({ Ama: ama })).toEqual({ answers: [ama.answer], unusable: [] });
+  });
+
   it("treats an answer locked for another time as unusable", async () => {
     const early = await lock(
       { action: pay(), secret: new Uint8Array(16) },
@@ -309,7 +321,14 @@ describe("openAnswers", () => {
     const opensAt = PUBLISHED_AT - 1;
     const early = { ...question, opens_at: BigInt(opensAt) };
     const seals = new Map([[keys.Ama.publicKey(), await seal("Ama")]]);
-    const input = { vault: VAULT, settings, payees: [], seals, question: early, drand };
+    const input = {
+      vault: VAULT,
+      settings,
+      payees: [],
+      seals,
+      question: early,
+      drand,
+    };
     vi.useFakeTimers({ toFake: ["Date"], now: PUBLISHED_AT * 1000 - 500 });
     try {
       await expect(openAnswers(input)).rejects.toThrow(NotYet);

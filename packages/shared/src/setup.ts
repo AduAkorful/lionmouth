@@ -6,7 +6,7 @@ import { StrKey } from "@stellar/stellar-sdk";
 import type { SetupTerms } from "./api.js";
 import { isAssetCode } from "./assets.js";
 import { accountKey } from "./keys.js";
-import { isName } from "./sentence.js";
+import { isName, NAME_RULE } from "./names.js";
 import type { Key } from "./vault/index.js";
 
 /** The contract's own limits, so people hear about a mistake before anyone signs. */
@@ -14,7 +14,9 @@ export const LIMITS = {
   signers: { min: 3, max: 15 },
   /** In seconds: a minute to 14 days. */
   wait: { min: 60, max: 14 * 86_400 },
-  /** The contract sets no limits. These keep the lists readable and the first transaction small. */
+  /** The most payees a vault can have, and the most contracts. */
+  listed: 50,
+  /** For a new vault. This keeps its first transaction small. */
   payees: { max: 20 },
   contracts: { max: 20 },
 } as const;
@@ -27,9 +29,14 @@ export function neededRange(signers: number): { min: number; max: number } {
   return { min: Math.max(2, Math.floor(signers / 2) + 1), max: signers - 1 };
 }
 
-/** What a name can be made of, for people whose own name doesn't fit. */
-export const NAME_RULE =
-  "Names can have up to 32 of the letters A to Z without accents, digits, spaces and - _ ' & / #.";
+/** Why a vault with this many signers can't need this many answers, or null if it can. */
+export function flawInNeeded(signers: number, needed: number): string | null {
+  const { min, max } = neededRange(signers);
+  if (Number.isInteger(needed) && needed >= min && needed <= max) return null;
+  return min === max
+    ? `With ${signers} signers, ${min} signatures are needed, no more and no fewer.`
+    : `With ${signers} signers, between ${min} and ${max} signatures can be needed.`;
+}
 
 /** Something the vault wouldn't accept, and where it is. */
 export interface Flaw {
@@ -59,27 +66,25 @@ export function flawInTerms(terms: SetupTerms): Flaw | null {
 
 function flawInRules(terms: SetupTerms): string | null {
   const { name, signers, needed, wait, assets, payees, contracts } = terms;
-  if (!isName(name)) return `The vault can't be called "${name}". ${NAME_RULE}`;
+  if (!isName(name)) return `The multisig can't be called "${name}". ${NAME_RULE}`;
   if (signers.length < LIMITS.signers.min || signers.length > LIMITS.signers.max) {
-    return `A vault needs between ${LIMITS.signers.min} and ${LIMITS.signers.max} signers.`;
+    return `A multisig needs between ${LIMITS.signers.min} and ${LIMITS.signers.max} signers.`;
   }
-  const { min, max } = neededRange(signers.length);
-  if (!Number.isInteger(needed) || needed < min || needed > max) {
-    return `With ${signers.length} signers, between ${min} and ${max} signatures can be needed.`;
-  }
+  const flaw = flawInNeeded(signers.length, needed);
+  if (flaw) return flaw;
   if (!Number.isInteger(wait) || wait < LIMITS.wait.min || wait > LIMITS.wait.max) {
     return "The wait must be between one minute and 14 days.";
   }
   if (assets.length === 0 || !assets.every(isAssetCode)) return "Pick at least one asset.";
   if (new Set(assets).size < assets.length) return "The same asset is listed twice.";
   if (payees.length + contracts.length === 0) {
-    return "A vault needs someone it can pay or a contract it can call.";
+    return "A multisig needs someone it can pay or a contract it can call.";
   }
   if (payees.length > LIMITS.payees.max) {
-    return `A vault can have up to ${LIMITS.payees.max} payees.`;
+    return `A multisig can have up to ${LIMITS.payees.max} payees.`;
   }
   if (contracts.length > LIMITS.contracts.max) {
-    return `A vault can have up to ${LIMITS.contracts.max} contracts.`;
+    return `A multisig can have up to ${LIMITS.contracts.max} contracts.`;
   }
   return null;
 }
@@ -167,7 +172,7 @@ export function writeJoin(
   const key = quantumSafe === null ? "" : ` with quantum-safe key ${quantumSafe}`;
   return (
     `Join ${terms.name} as ${signer.name}${key}. ` +
-    `The vault acts when ${terms.needed} of ${terms.signers.length} signers match. ` +
+    `It acts when ${terms.needed} of ${terms.signers.length} signers match. ` +
     `Setup ${setup}, terms ${hashTerms(terms)}`
   );
 }

@@ -1,6 +1,6 @@
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 
-import { flawInAction } from "./actions.js";
+import { flawInAction, flawInAnswer } from "./actions.js";
 import { DRAND, fetchKey, lock, unlock, type DrandClient } from "./lock.js";
 import { hashSentence, writeSentence } from "./sentence.js";
 import { hasSigned } from "./signatures.js";
@@ -40,8 +40,8 @@ export async function sealAnswer(input: {
   sign: SignSentence;
   drand?: DrandClient;
 }): Promise<SealedAnswer> {
-  const { vault, settings, payees, question, signer, action, sign, drand = DRAND } = input;
-  const flaw = flawInAction({ settings, payees }, action);
+  const { vault, settings, question, signer, action, sign, drand = DRAND } = input;
+  const flaw = flawInAction(input, action);
   if (flaw) throw new RangeError(flaw);
   const secret = randomBytes(16);
   const sentence = sentenceFor(vault, settings, question, signer, { action, secret });
@@ -76,7 +76,7 @@ export async function openAnswers(input: {
   seals: ReadonlyMap<string, Seal>;
   drand?: DrandClient;
 }): Promise<{ answers: Answer[]; unusable: string[] }> {
-  const { vault, settings, payees, question, seals, drand = DRAND } = input;
+  const { vault, settings, question, seals, drand = DRAND } = input;
   const key = await fetchKey(Number(question.opens_at), drand);
   const answers: Answer[] = [];
   const unusable: string[] = [];
@@ -85,7 +85,7 @@ export async function openAnswers(input: {
     if (!seal) continue;
     try {
       const { action, secret } = await unlock(seal.locked, key);
-      const flaw = flawInAction({ settings, payees }, action);
+      const flaw = flawInAnswer(input, action);
       if (flaw) throw new Error(flaw);
       const sentence = sentenceFor(vault, settings, question, signer, { action, secret });
       if (bytesToHex(hashSentence(sentence)) !== bytesToHex(seal.hash))

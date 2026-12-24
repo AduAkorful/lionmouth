@@ -72,14 +72,14 @@ describe("checkTerms", () => {
   const [ama, kofi, esi] = TERMS.signers as [Named, Named, Named];
   type Named = SetupTerms["signers"][number];
   it.each<[string, Partial<SetupTerms>, string]>([
-    ["no name", { name: "" }, "The vault can't be called"],
+    ["no name", { name: "" }, "The multisig can't be called"],
     ["a name with a colon", { name: "Rent: pay" }, '"Rent: pay"'],
     ["a name with an accent", { name: "José" }, "without accents"],
     ["two signers", { signers: people(2) }, "between 3 and 15 signers"],
     ["16 signers", { signers: people(16), needed: 9 }, "between 3 and 15 signers"],
-    ["one signature", { needed: 1 }, "signatures can be needed"],
-    ["every signature", { needed: 3 }, "signatures can be needed"],
-    ["half the signers", { signers: people(4), needed: 2 }, "signatures can be needed"],
+    ["one signature", { needed: 1 }, "signatures are needed"],
+    ["every signature", { needed: 3 }, "signatures are needed"],
+    ["half the signers", { signers: people(4), needed: 2 }, "signatures are needed"],
     ["part of a signature", { signers: people(5), needed: 3.5 }, "signatures can be needed"],
     ["too short a wait", { wait: 59 }, "The wait"],
     ["too long a wait", { wait: 14 * 86_400 + 1 }, "The wait"],
@@ -201,7 +201,7 @@ describe("joining", () => {
     });
 
   it("is one plain sentence that can't be mistaken for an answer", () => {
-    const end = `The vault acts when 2 of 3 signers match. Setup ${SETUP}, terms ${hashTerms(TERMS)}`;
+    const end = `It acts when 2 of 3 signers match. Setup ${SETUP}, terms ${hashTerms(TERMS)}`;
     expect(words()).toBe(`Join Studio money as Kofi. ${end}`);
     expect(words({ quantumSafe })).toBe(
       `Join Studio money as Kofi with quantum-safe key ${quantumSafe}. ${end}`,

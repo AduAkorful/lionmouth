@@ -2,6 +2,8 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, concatBytes, utf8ToBytes } from "@noble/hashes/utils.js";
 
 import { formatAmount } from "./amount.js";
+import { sayChange } from "./changes.js";
+import { isCode, isName } from "./names.js";
 import type { Action, Asset, Call, Payment } from "./vault/index.js";
 import { sayCall } from "./words.js";
 
@@ -23,22 +25,14 @@ export interface Sentence {
   secret: Uint8Array;
 }
 
-/** A name or label the vault accepts: up to 32 plain characters, with single spaces between words. */
-export function isName(text: string): boolean {
-  return text.length <= 32 && /^[A-Za-z0-9\-_'&/#]+(?: [A-Za-z0-9\-_'&/#]+)*$/.test(text);
-}
-
-/** An asset code: up to 12 letters and digits. */
-export function isCode(text: string): boolean {
-  return /^[A-Za-z0-9]{1,12}$/.test(text);
-}
-
 /**
  * Writes the exact words a signer's wallet shows:
  *
  *     Invoice 1042: pay Acme 5,000 USDC. Signer Ama, question 17, vault CA3W..., secret ace0...
  *     Lower fees: on Pool, call set_fee with bps 200. Money out: none. Signer Ama, question 18,
  *     vault CA3W..., code 91bc...
+ *     New printer: allow payments to Kwik Print at GBZX.... Signer Ama, question 19, vault CA3W...,
+ *     secret 77d1...
  *
  * The vault writes the same words from the opened answer, so any difference between the two makes the
  * answer worthless. Both are tested against `tests/vectors`.
@@ -48,9 +42,9 @@ export function writeSentence(sentence: Sentence): string {
   if (secret.length !== SECRET_BYTES) throw new RangeError("A secret must be 16 bytes.");
   // The values of a call can read the same and still differ in kind, so the code stands for them too.
   const proof =
-    action.tag === "Pay"
-      ? `secret ${bytesToHex(secret)}`
-      : `code ${codeFor(secret, action.values[0].args)}`;
+    action.tag === "Call"
+      ? `code ${codeFor(secret, action.values[0].args)}`
+      : `secret ${bytesToHex(secret)}`;
   return (
     `${name(label)}: ${sayAction(action, assets)}. ` +
     `Signer ${name(signer)}, question ${question}, vault ${vault}, ${proof}`
@@ -59,9 +53,14 @@ export function writeSentence(sentence: Sentence): string {
 
 /** What an answer asks the vault to do, in the words of its sentence. */
 export function sayAction(action: Action, assets: Sentence["assets"]): string {
-  return action.tag === "Pay"
-    ? `pay ${name(action.values[0].payee)} ${money(action.values[0], assets)}`
-    : sayAll(action.values[0], assets);
+  switch (action.tag) {
+    case "Pay":
+      return `pay ${name(action.values[0].payee)} ${money(action.values[0], assets)}`;
+    case "Call":
+      return sayAll(action.values[0], assets);
+    case "Change":
+      return sayChange(action.values[0]);
+  }
 }
 
 function codeFor(secret: Uint8Array, args: Uint8Array): string {
@@ -81,14 +80,14 @@ function sayAll(
 
 function money({ asset: code, amount }: Payment, assets: Sentence["assets"]): string {
   const asset = assets.find((asset) => asset.code === code);
-  if (!asset || !isCode(code)) throw new RangeError("This vault doesn't hold that asset.");
+  if (!asset || !isCode(code)) throw new RangeError("This multisig doesn't hold that asset.");
   if (amount <= 0n) throw new RangeError("An amount must be more than zero.");
   return `${formatAmount(amount, asset.decimals)} ${code}`;
 }
 
 function name(text: string): string {
   if (!isName(text))
-    throw new RangeError("A name or label has characters the vault doesn't accept.");
+    throw new RangeError("A name or label has characters the multisig doesn't accept.");
   return text;
 }
 

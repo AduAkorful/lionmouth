@@ -1,7 +1,8 @@
-/** What a signer can want the vault to do: pay someone, or call a contract. */
+/** What a signer can want the vault to do: pay someone, call a contract, or change itself. */
 import type { Action, Payee, Payment, Settings } from "./vault/index.js";
-import type { ActionView, PaymentView } from "./api.js";
+import type { ActionView, PaymentView, SignerView, VaultChangeView } from "./api.js";
 import { base64ToBytes, bytesToBase64 } from "./base64.js";
+import { flawInChange, readChange, viewChange } from "./changes.js";
 
 /** The largest amount the vault can hold. */
 const MAX_AMOUNT = 2n ** 127n - 1n;
@@ -15,24 +16,34 @@ const SPENDING: ReadonlySet<string> = new Set([
   "transfer_from",
 ]);
 
-/** Everything an action is checked against. None of it can change. */
+/** Everything an action is checked against, as it stands now. */
 export interface Terms {
-  settings: Pick<Settings, "assets" | "contracts">;
-  payees: readonly Pick<Payee, "name">[];
+  vault: string;
+  settings: Omit<Settings, "name">;
+  payees: readonly Payee[];
 }
 
 /**
- * The first reason the vault would never take this action, in words, or null if there is none. These
- * are its own rules, but it only says no when the answers open, and then it is too late to answer
- * again.
+ * The first reason why nobody should sign this, in words, or null if there is none. These are the
+ * vault's own rules, but it only says no when the answers open, and then it is too late to answer again.
  */
-export function flawInAction({ settings, payees }: Terms, action: Action): string | null {
+export function flawInAction(terms: Terms, action: Action): string | null {
+  const flaw = flawInAnswer(terms, action);
+  return flaw ?? (action.tag === "Change" ? flawInChange(terms, action.values[0]) : null);
+}
+
+/**
+ * The first reason why the vault would refuse to open an answer that says this. It only looks at a
+ * change once enough signers want it, so an impossible one gets in nobody's way.
+ */
+export function flawInAnswer({ settings, payees }: Terms, action: Action): string | null {
+  if (action.tag === "Change") return null;
   const isPayee = (name: string) => payees.some((payee) => payee.name === name);
   const isContract = (name: string) => settings.contracts.some((one) => one.name === name);
   const flawInMoney = ({ payee, asset, amount }: Payment, known: boolean): string | null => {
-    if (!known) return `This vault doesn't know "${payee}".`;
+    if (!known) return `This multisig doesn't know "${payee}".`;
     if (!settings.assets.some(({ code }) => code === asset)) {
-      return `This vault doesn't hold ${asset}.`;
+      return `This multisig doesn't hold ${asset}.`;
     }
     return amount > 0n && amount <= MAX_AMOUNT ? null : "An amount must be more than zero.";
   };
@@ -42,9 +53,9 @@ export function flawInAction({ settings, payees }: Terms, action: Action): strin
   }
   const [call] = action.values;
   const contract = settings.contracts.find((one) => one.name === call.contract);
-  if (!contract) return `"${call.contract}" isn't a contract this vault can call.`;
+  if (!contract) return `"${call.contract}" isn't a contract this multisig can call.`;
   if (isSpending(settings, contract.address, call.function)) {
-    return `To send ${call.contract} out of the vault, pay someone instead of calling it.`;
+    return `To send ${call.contract} out of the multisig, pay someone instead of calling it.`;
   }
   for (const payment of call.money) {
     const flaw = flawInMoney(payment, isContract(payment.payee) || isPayee(payment.payee));
@@ -65,6 +76,7 @@ export function isSpending(
 /** An action as the app and the backend pass it on. */
 export function viewAction(action: Action): ActionView {
   if (action.tag === "Pay") return { kind: "pay", ...viewPayment(action.values[0]) };
+  if (action.tag === "Change") return { kind: "change", ...viewChange(action.values[0]) };
   const { contract, function: name, names, args, money } = action.values[0];
   return {
     kind: "call",
@@ -80,6 +92,7 @@ export function viewAction(action: Action): ActionView {
 export function readAction(view: unknown): Action {
   if (!isRecord(view)) throw new TypeError("This isn't an action.");
   if (view["kind"] === "pay") return { tag: "Pay", values: [readPayment(view)] };
+  if (view["kind"] === "change") return { tag: "Change", values: [readChange(view)] };
   const { kind, contract, function: name, names, args, money } = view;
   if (
     kind !== "call" ||
@@ -103,11 +116,39 @@ export function readAction(view: unknown): Action {
 /** The same text for the same action, and never for two different ones. */
 export function actionKey(view: ActionView): string {
   const money = ({ payee, asset, amount }: PaymentView) => [payee, asset, amount];
-  return JSON.stringify(
-    view.kind === "pay"
-      ? money(view)
-      : [view.contract, view.function, view.names, view.args, view.money.map(money)],
-  );
+  switch (view.kind) {
+    case "pay":
+      return JSON.stringify(money(view));
+    case "call":
+      return JSON.stringify([
+        view.contract,
+        view.function,
+        view.names,
+        view.args,
+        view.money.map(money),
+      ]);
+    case "change":
+      // A list inside a list, so it can't be taken for one of the others.
+      return JSON.stringify([changeParts(view)]);
+  }
+}
+
+function changeParts(view: VaultChangeView): unknown[] {
+  const signer = ({ name, wallet, key }: SignerView) => [name, wallet, key.kind, key.value];
+  switch (view.change) {
+    case "add-payee":
+    case "add-contract":
+      return [view.change, view.name, view.address];
+    case "remove-payee":
+    case "remove-contract":
+      return [view.change, view.name];
+    case "add-signer":
+      return [view.change, signer(view.signer), view.needed];
+    case "remove-signer":
+      return [view.change, view.name, view.needed];
+    case "replace-signer":
+      return [view.change, view.name, signer(view.signer)];
+  }
 }
 
 function viewPayment({ payee, asset, amount }: Payment): PaymentView {

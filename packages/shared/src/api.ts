@@ -3,10 +3,14 @@
  * written as text, because JSON can't hold large numbers exactly. Times are in seconds since 1970.
  */
 
-/** "expired" means nobody opened the question, or ran what it decided, in time. Nothing moved. */
-export type QuestionStatus = "asked" | "waiting" | "done" | "stopped" | "no-match" | "expired";
+/**
+ * "expired" means nobody opened the question, or ran what it decided, in time. "called-off" means that
+ * the signers changed before it was settled. Either way, nothing happened.
+ */
+export type QuestionStatus =
+  "asked" | "waiting" | "done" | "stopped" | "no-match" | "expired" | "called-off";
 export type ChangeKind =
-  "asked" | "sealed" | "waiting" | "paid" | "called" | "stopped" | "no-match";
+  "asked" | "sealed" | "waiting" | "paid" | "called" | "changed" | "stopped" | "no-match";
 
 export interface PaymentView {
   payee: string;
@@ -27,7 +31,20 @@ export interface CallView {
   money: PaymentView[];
 }
 
-export type ActionView = ({ kind: "pay" } & PaymentView) | ({ kind: "call" } & CallView);
+/** A change to the vault itself. */
+export type VaultChangeView =
+  | { change: "add-payee" | "add-contract"; name: string; address: string }
+  | { change: "remove-payee" | "remove-contract"; name: string }
+  /** `needed` is how many answers must match from then on. */
+  | { change: "add-signer"; signer: SignerView; needed: number }
+  | { change: "remove-signer"; name: string; needed: number }
+  /** `name` is the signer who gives up their place. */
+  | { change: "replace-signer"; name: string; signer: SignerView };
+
+export type ActionView =
+  | ({ kind: "pay" } & PaymentView)
+  | ({ kind: "call" } & CallView)
+  | ({ kind: "change" } & VaultChangeView);
 
 /** Something that happened to a question, and the transaction that proves it. */
 export interface ChangeView {
@@ -60,6 +77,8 @@ export interface QuestionView {
   short: { asset: string; amount: string } | null;
   /** Oldest first. Stellar keeps a week of these, so older ones can be missing. */
   history: ChangeView[];
+  /** Who could answer it, and how many had to match, if the signers have changed since. */
+  former: (Pick<VaultView, "needed"> & { signers: { name: string; wallet: string }[] }) | null;
 }
 
 /** A signer's key. Of a quantum-safe one, the vault keeps the SHA-256. */
@@ -69,10 +88,16 @@ export interface KeyView {
   value: string;
 }
 
+export interface SignerView {
+  name: string;
+  wallet: string;
+  key: KeyView;
+}
+
 export interface VaultView {
   id: string;
   name: string;
-  signers: { name: string; wallet: string; key: KeyView }[];
+  signers: SignerView[];
   /** How many answers must match. */
   needed: number;
   /** How long an unusual decision waits, in seconds. */

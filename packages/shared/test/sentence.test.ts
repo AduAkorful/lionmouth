@@ -3,15 +3,20 @@ import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 
 import {
+  type ActionView,
+  actionKey,
   type Call,
   hashSentence,
   isCode,
   isName,
   type Payment,
+  readAction,
   type Sentence,
+  viewAction,
   writeSentence,
 } from "../src/index.js";
 import calls from "../../../tests/vectors/calls.json" with { type: "json" };
+import changes from "../../../tests/vectors/changes.json" with { type: "json" };
 import examples from "../../../tests/vectors/sentences.json" with { type: "json" };
 
 function sentence(example: (typeof examples.cases)[number]): Sentence {
@@ -62,6 +67,28 @@ describe("writeSentence", () => {
     const written = writeSentence(callSentence(example));
     expect(written).toBe(example.sentence);
     expect(bytesToHex(hashSentence(written))).toBe(example.hash);
+  });
+
+  it.each(changes.cases)("matches the contract: $sentence", (example) => {
+    const { label, signer, question, secret } = example;
+    const { kind, ...rest } = example.change;
+    const view = { kind: "change", change: kind, ...rest } as unknown as ActionView;
+    const action = readAction(view);
+    const { vault } = changes;
+    const written = writeSentence({
+      ...{ label, signer, question, vault, action, assets: [] },
+      secret: hexToBytes(secret),
+    });
+    expect(written).toBe(example.sentence);
+    expect(bytesToHex(hashSentence(written))).toBe(example.hash);
+    expect(viewAction(action)).toEqual(view);
+  });
+
+  it("tells every two changes apart", () => {
+    const keys = changes.cases.map(({ change: { kind, ...rest } }) =>
+      actionKey({ kind: "change", change: kind, ...rest } as unknown as ActionView),
+    );
+    expect(new Set(keys).size).toBe(keys.length);
   });
 
   const good = sentence(examples.cases[0]!);

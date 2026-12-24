@@ -130,6 +130,61 @@
   font-weight: 680;
 }
 
+.quantum {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px clamp(24px, 6vw, 96px);
+}
+
+.quantum > div {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+  justify-items: start;
+}
+
+.quantum h2 {
+  margin: 0;
+}
+
+.quantum p:not(.hint, .note) {
+  font-size: clamp(18px, 1.45vw, 21px);
+  max-width: 50ch;
+}
+
+.quantum blockquote {
+  margin: 0;
+  font-size: clamp(24px, 2.3vw, 32px);
+  font-weight: 620;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.quantum mark {
+  margin-inline: 0;
+}
+
+.quantum .note {
+  width: 100%;
+}
+
+/* Fixed, or a long number would make it wider than the page. */
+.sizes {
+  table-layout: fixed;
+}
+
+.sizes th {
+  width: 32%;
+}
+
+/* One line of a long number, cut where the room ends. */
+.bytes {
+  display: block;
+  overflow: hidden;
+  margin-top: 6px;
+  mask-image: linear-gradient(to right, #000 60%, transparent);
+}
+
 .pick.lone {
   border: 0;
   justify-content: flex-start;
@@ -255,6 +310,7 @@
   }
 
   .problem,
+  .quantum,
   .last {
     grid-template-columns: minmax(0, 1fr);
   }

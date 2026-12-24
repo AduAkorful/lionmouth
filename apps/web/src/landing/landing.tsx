@@ -8,6 +8,7 @@ import { partsOf, vaultParts } from "../vault/question-parts.ts";
 import { decide, demoQuestion, usdc } from "./demo-question.ts";
 import { FrontBar } from "./front-bar.tsx";
 import { NOBODY, TEAM } from "./people.ts";
+import { QuantumKey } from "./quantum-key.tsx";
 import { TryIt } from "./try-it.tsx";
 
 const SOURCE = "https://github.com/AduAkorful/lionmouth";
@@ -85,6 +86,8 @@ export function Landing() {
             <p>If you don't know what should change, there is nothing for you to sign.</p>
           </div>
         </section>
+
+        <QuantumKey />
 
         <section className="compare">
           <h2>What changes for the people who sign</h2>
@@ -275,11 +278,7 @@ const KNOW = [
   ],
   [
     "What it can't do",
-    "If enough signers are fooled in the same way, or work together, their answers match. Even then the vault only reaches the payees and contracts on its lists. One signer alone can never make it do anything, but they could keep stopping whatever waits.",
-  ],
-  [
-    "Quantum-safe keys",
-    "A signer can answer with a key that a quantum computer couldn't work out (ML-DSA-65), and the vault checks it. Wallet apps don't have such keys yet, so for now only our test wallets do. The rest of Stellar isn't quantum-safe yet either.",
+    "If enough signers are fooled in the same way, or work together, their answers match. Even then it only reaches the payees and contracts on its lists. One signer alone can never make it do anything, but they could keep stopping whatever waits.",
   ],
   [
     "What isn't there yet",

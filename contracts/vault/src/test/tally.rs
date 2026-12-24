@@ -88,7 +88,7 @@ proptest! {
             // A winner can't be closed away by hiding answers.
             Verdict::NoMatch => prop_assert!(winner.is_none()),
             Verdict::Undecided => prop_assert!(opened.len() < sealed.len()),
-            Verdict::Agreed(Action::Call(_)) | Verdict::Unusual(Action::Call(_)) => unreachable!(),
+            Verdict::Agreed(_) | Verdict::Unusual(_) => unreachable!(),
         }
 
         let mut reversed = opened;

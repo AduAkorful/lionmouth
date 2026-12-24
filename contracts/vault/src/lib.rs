@@ -8,7 +8,11 @@
 //! - The vault pays or calls only what at least `needed` different signers signed, word for word.
 //! - It only pays payees in its book, and only calls contracts on its list.
 //! - During a call, only the money the signers named can leave, and only to where they said.
-//! - One signer can stop a decision that hasn't been carried out, but can never cause one.
+//! - One signer can stop a decision that hasn't been carried out, but can never cause one. The only
+//!   one they can't keep stopping is a change that takes away a signer's place, so nobody can hold on
+//!   to a stolen key.
+//! - What the vault can pay and call, and who its signers are, only changes if enough signers sign that
+//!   change, and only after a wait. A name never stands for two addresses.
 //! - A question ends once. What was done can't happen again, and what was stopped can never happen.
 //! - Nobody can change this code or act for the vault: it has no owner and no upgrade function.
 #![no_std]
@@ -20,6 +24,7 @@ use soroban_sdk::{contract, contractimpl, Address, Bytes, BytesN, Env, String, V
 
 mod book;
 mod calls;
+mod changes;
 mod errors;
 mod events;
 mod questions;
@@ -32,8 +37,8 @@ mod words;
 
 pub use errors::Error;
 pub use types::{
-    Action, Answer, Asset, Call, Contract, Key, NewAsset, Payee, Payment, Question, Rules, Seal,
-    Settings, Signature, Signer, Status,
+    Action, Answer, Asset, Call, Change, Contract, Key, NewAsset, Payee, Payment, Question, Rules,
+    Seal, Settings, Signature, Signer, Status,
 };
 
 #[contract]
@@ -41,11 +46,11 @@ pub struct Vault;
 
 #[contractimpl]
 impl Vault {
-    /// Creates a vault. Whoever creates it gets no special rights over it, and nothing given here
-    /// can be changed later.
+    /// Creates a vault. Whoever creates it gets no special rights over it. From then on only its
+    /// signers can change who they are and what it can pay and call, and nobody can change its name,
+    /// its wait or its assets.
     ///
-    /// The payees and contracts are the only addresses ever typed in, so the signers should check them
-    /// before any money goes in.
+    /// The signers should check every address given here before any money goes in.
     pub fn __constructor(
         env: Env,
         name: String,
@@ -64,9 +69,14 @@ impl Vault {
             return Err(Error::NothingToDo);
         }
         for payee in payees.iter() {
-            book::add_payee(&env, &payee)?;
+            book::check_payee(&env, &Vec::new(&env), &payee)?;
+            book::add_payee(&env, &payee);
         }
-        book::check_contracts(&env, &contracts)?;
+        let mut listed = Vec::new(&env);
+        for contract in contracts.iter() {
+            book::check_contract(&env, &listed, &contract)?;
+            listed.push_back(contract);
+        }
         let assets = treasury::read_assets(&env, &assets)?;
         storage::save_settings(
             &env,
@@ -136,7 +146,9 @@ impl Vault {
     }
 
     /// Ends a question for good, so nothing can come of it. Any one signer can do this while its
-    /// decision waits, or once it has gone ten minutes without being settled.
+    /// decision waits, or once it has gone ten minutes without being settled. A change
+    /// that takes away a signer's place is different: whoever stops one can't stop another that is
+    /// asked for in the 30 days after.
     pub fn stop(env: Env, signer: Address, question: u32) -> Result<(), Error> {
         signer.require_auth();
         let status = questions::stop(&env, &signer, question)?.status;
@@ -152,13 +164,19 @@ impl Vault {
         book::payees(&env)
     }
 
+    /// The address a name stood for before its payee or contract was removed. No other address can have
+    /// that name.
+    pub fn former(env: Env, name: String) -> Option<Address> {
+        book::former(&env, &name)
+    }
+
     /// The number of the newest question. Questions are numbered from 1.
     pub fn latest(env: Env) -> u32 {
         storage::latest_question(&env)
     }
 
     pub fn question(env: Env, question: u32) -> Result<Question, Error> {
-        storage::question(&env, question).ok_or(Error::NoSuchQuestion)
+        questions::find(&env, question)
     }
 
     /// A signer's sealed answer, if they have given one and it hasn't expired.

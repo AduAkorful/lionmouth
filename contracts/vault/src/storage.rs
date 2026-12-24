@@ -20,8 +20,21 @@ enum Key {
     Latest,
     PayeeNames,
     Payee(String),
+    /// The address a removed payee or contract had.
+    Former(String),
     Question(u32),
+    /// Questions up to this number that weren't settled are called off.
+    CalledOff,
     Seal(u32, Address),
+    Objection(Address),
+}
+
+/// A signer stopped a change that would have taken a signer's place away.
+#[contracttype]
+pub struct Objection {
+    pub at: u64,
+    /// The newest question at that moment. Those after it were asked by people who could know.
+    pub latest: u32,
 }
 
 pub fn save_settings(env: &Env, settings: &Settings) {
@@ -50,6 +63,27 @@ pub fn save_question(env: &Env, question: &Question) {
     env.storage().persistent().set(&key, question);
 }
 
+/// The newest question that is over if it wasn't settled in time.
+pub fn called_off(env: &Env) -> u32 {
+    env.storage().instance().get(&Key::CalledOff).unwrap_or(0)
+}
+
+pub fn call_off_open_questions(env: &Env) {
+    let latest = latest_question(env);
+    env.storage().instance().set(&Key::CalledOff, &latest);
+}
+
+pub fn objection(env: &Env, signer: &Address) -> Option<Objection> {
+    env.storage()
+        .persistent()
+        .get(&Key::Objection(signer.clone()))
+}
+
+pub fn save_objection(env: &Env, signer: &Address, objection: &Objection) {
+    let key = Key::Objection(signer.clone());
+    env.storage().persistent().set(&key, objection);
+}
+
 /// Looks a payee up by a lower-case name, so "Acme" and "ACME" can't both exist.
 pub fn payee(env: &Env, lower_name: &String) -> Option<Payee> {
     env.storage()
@@ -63,6 +97,30 @@ pub fn save_payee(env: &Env, lower_name: &String, payee: &Payee) {
     let records = env.storage().persistent();
     records.set(&Key::PayeeNames, &names);
     records.set(&Key::Payee(lower_name.clone()), payee);
+}
+
+pub fn remove_payee(env: &Env, lower_name: &String) {
+    let mut names = Vec::new(env);
+    for name in payee_names(env).iter() {
+        if name != *lower_name {
+            names.push_back(name);
+        }
+    }
+    let records = env.storage().persistent();
+    records.set(&Key::PayeeNames, &names);
+    records.remove(&Key::Payee(lower_name.clone()));
+}
+
+/// The address a name stood for before its payee or contract was removed.
+pub fn former(env: &Env, lower_name: &String) -> Option<Address> {
+    env.storage()
+        .persistent()
+        .get(&Key::Former(lower_name.clone()))
+}
+
+pub fn save_former(env: &Env, lower_name: &String, address: &Address) {
+    let key = Key::Former(lower_name.clone());
+    env.storage().persistent().set(&key, address);
 }
 
 pub fn payee_names(env: &Env) -> Vec<String> {

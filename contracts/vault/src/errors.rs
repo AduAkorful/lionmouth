@@ -20,10 +20,15 @@ pub enum Error {
     AssetNotSupported = 6,
     /// A vault can't be its own payee.
     PayeeNotAllowed = 7,
-    /// A vault needs at least one payee or contract, or it could never do anything.
+    /// A new vault needs at least one payee or contract. A change has to change something.
     NothingToDo = 8,
     /// A contract on the list doesn't exist, or is the vault itself.
     ContractNotAllowed = 9,
+    /// This name stood for another address before. A new address needs a new name, so nobody can mix
+    /// them up.
+    NameTaken = 10,
+    /// A vault can have at most 50 payees and 50 contracts.
+    ListFull = 11,
 
     // Asking and sealing
     /// Only a signer of this vault can do this.
@@ -32,7 +37,7 @@ pub enum Error {
     WrongOpeningTime = 21,
     /// There is no question with this number.
     NoSuchQuestion = 22,
-    /// Answers close 30 seconds before they open.
+    /// Answers close 30 seconds before they open, or when the signers change.
     SealingClosed = 23,
     /// This signer has already answered. An answer can't be changed.
     AlreadySealed = 24,
@@ -44,7 +49,7 @@ pub enum Error {
     // Opening
     /// It isn't time to open the answers yet, or to give up on them.
     TooEarly = 40,
-    /// This question has already been decided.
+    /// This question has already been decided, or it was called off.
     AlreadyDecided = 41,
     /// The same signer's answer was passed twice.
     AnswerRepeated = 42,
@@ -82,4 +87,7 @@ pub enum Error {
     NotWaiting = 60,
     /// The wait isn't over yet, so any signer can still stop this.
     StillWaiting = 61,
+    /// This signer has already stopped a change that takes away a signer's place. The others have
+    /// asked again since, so now it is for someone else to stop.
+    CantStopAgain = 62,
 }

@@ -36,7 +36,8 @@ pub struct Signer {
 pub struct Rules {
     /// How many answers must match before the vault does anything.
     pub needed: u32,
-    /// How long, in seconds, a decision waits when something about it is unusual.
+    /// How long, in seconds, a decision waits when something about it is unusual. A change to the
+    /// vault itself always waits.
     pub wait: u64,
 }
 
@@ -110,6 +111,22 @@ pub struct Call {
     pub money: Vec<Payment>,
 }
 
+/// A change to the vault itself. The name of a payee, a contract or a signer is as the vault has it.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Change {
+    AddPayee(Payee),
+    RemovePayee(String),
+    AddContract(Contract),
+    RemoveContract(String),
+    /// Someone new, and how many answers must match from then on.
+    AddSigner(Signer, u32),
+    /// The signer who leaves, and how many answers must match from then on.
+    RemoveSigner(String, u32),
+    /// Puts someone else, or the same person with another wallet or key, in this signer's place.
+    ReplaceSigner(String, Signer),
+}
+
 /// What a signer wants the vault to do.
 // A type that crosses into Stellar can't put its larger parts elsewhere.
 #[allow(clippy::large_enum_variant)]
@@ -118,6 +135,7 @@ pub struct Call {
 pub enum Action {
     Pay(Payment),
     Call(Call),
+    Change(Change),
 }
 
 /// A signer's answer once it is opened.
@@ -148,7 +166,7 @@ pub enum Status {
     /// Enough answers matched, but something was unusual. Holds the time the wait ends. From then
     /// on anyone can run it, and until someone does, any signer can still stop it.
     Waiting(Action, u64),
-    /// It was paid, or the call was made.
+    /// It was paid, or the call or the change was made.
     Done(Action),
     /// Too few answers matched. Nothing moved.
     NoMatch,
@@ -156,6 +174,8 @@ pub enum Status {
     Stopped(Action, Address),
     /// A signer gave up on it before anything was decided. Holds who did. Nothing moved.
     Abandoned(Address),
+    /// The signers changed before it was settled, so it is over. Nothing moved.
+    CalledOff,
 }
 
 #[contracttype]

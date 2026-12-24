@@ -5,6 +5,10 @@
 //! Invoice 1042: pay Acme 5,000 USDC. Signer Ama, question 17, vault CA3W..., secret ace0...
 //! Lower fees: on Pool, call set_fee with bps 200. Money out: none. Signer Ama, question 18,
 //! vault CA3W..., code 91bc...
+//! New printer: allow payments to Kwik Print at GBZX.... Signer Ama, question 19, vault CA3W...,
+//! secret 77d1...
+//! New partner: add signer Yaw at GDQP..., then 3 answers must match. Signer Ama, question 20,
+//! vault CA3W..., secret 0be4...
 //! ```
 //!
 //! INVARIANT: two different answers never read as the same sentence. That is why names and labels
@@ -15,7 +19,7 @@
 use soroban_sdk::xdr::ToXdr;
 use soroban_sdk::{Address, Bytes, BytesN, Env, String, Vec};
 
-use crate::types::{Action, Asset, Call, Payment};
+use crate::types::{Action, Asset, Call, Change, Key, Payment, Signer};
 use crate::{treasury, words};
 
 /// What SEP-53 wallets put in front of a message before hashing and signing it.
@@ -67,6 +71,7 @@ pub fn write(env: &Env, context: &Context, action: &Action, secret: &BytesN<16>)
             push_money(&mut out, context.assets, payment)?;
         }
         Action::Call(call) => push_call(env, &mut out, context.assets, call)?,
+        Action::Change(change) => push_change(env, &mut out, change),
     }
     out.extend_from_slice(b". Signer ");
     push_text::<MAX_NAME>(&mut out, context.signer);
@@ -75,7 +80,7 @@ pub fn write(env: &Env, context: &Context, action: &Action, secret: &BytesN<16>)
     out.extend_from_slice(b", vault ");
     push_text::<ADDRESS>(&mut out, &context.vault.to_string());
     match action {
-        Action::Pay(_) => {
+        Action::Pay(_) | Action::Change(_) => {
             out.extend_from_slice(b", secret ");
             push_hex(&mut out, &secret.to_array());
         }
@@ -110,6 +115,77 @@ fn push_call(env: &Env, out: &mut Bytes, assets: &Vec<Asset>, call: &Call) -> Op
         push_text::<MAX_NAME>(out, &payment.payee);
     }
     Some(())
+}
+
+/// Every address and key is written in full.
+fn push_change(env: &Env, out: &mut Bytes, change: &Change) {
+    match change {
+        Change::AddPayee(payee) => {
+            out.extend_from_slice(b": allow payments to ");
+            push_place(out, &payee.name, &payee.wallet);
+        }
+        Change::RemovePayee(name) => {
+            out.extend_from_slice(b": allow no more payments to ");
+            push_text::<MAX_NAME>(out, name);
+        }
+        Change::AddContract(contract) => {
+            out.extend_from_slice(b": allow calls to ");
+            push_place(out, &contract.name, &contract.address);
+        }
+        Change::RemoveContract(name) => {
+            out.extend_from_slice(b": allow no more calls to ");
+            push_text::<MAX_NAME>(out, name);
+        }
+        Change::AddSigner(signer, needed) => {
+            out.extend_from_slice(b": add signer ");
+            push_signer(env, out, signer);
+            push_needed(out, *needed);
+        }
+        Change::RemoveSigner(name, needed) => {
+            out.extend_from_slice(b": remove signer ");
+            push_text::<MAX_NAME>(out, name);
+            push_needed(out, *needed);
+        }
+        Change::ReplaceSigner(name, signer) => {
+            out.extend_from_slice(b": replace signer ");
+            push_text::<MAX_NAME>(out, name);
+            out.extend_from_slice(b", new signer ");
+            push_signer(env, out, signer);
+        }
+    }
+}
+
+fn push_place(out: &mut Bytes, name: &String, address: &Address) {
+    push_text::<MAX_NAME>(out, name);
+    out.extend_from_slice(b" at ");
+    push_text::<ADDRESS>(out, &address.to_string());
+}
+
+fn push_needed(out: &mut Bytes, needed: u32) {
+    out.extend_from_slice(b", then ");
+    push_number(out, needed.into(), 0, false);
+    out.extend_from_slice(b" answers must match");
+}
+
+/// The key a new signer answers with follows their wallet, unless its address already spells it out.
+fn push_signer(env: &Env, out: &mut Bytes, signer: &Signer) {
+    push_place(out, &signer.name, &signer.wallet);
+    let (kind, key): (&[u8], _) = match &signer.key {
+        Key::Ed25519(key) if is_own_key(env, &signer.wallet, key) => return,
+        Key::Ed25519(key) => (b", key ", key),
+        Key::MlDsa65(key) => (b", quantum-safe key ", key),
+    };
+    out.extend_from_slice(kind);
+    push_hex(out, &key.to_array());
+}
+
+/// Whether an account's address was made from this key.
+fn is_own_key(env: &Env, wallet: &Address, key: &BytesN<32>) -> bool {
+    // Stellar's own format says with three numbers that an account follows, and then gives its key.
+    const ACCOUNT: [u8; 12] = [0, 0, 0, 18, 0, 0, 0, 0, 0, 0, 0, 0];
+    let mut account = Bytes::from_array(env, &ACCOUNT);
+    account.append(&key.clone().into());
+    wallet.clone().to_xdr(env) == account
 }
 
 /// An amount and its asset, such as "5,000 USDC".

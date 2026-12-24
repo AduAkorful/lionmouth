@@ -1,0 +1,215 @@
+{
+  "about": "Changes to a vault and the sentences they are signed as. They were written by a separate program. The Rust contract and the TypeScript library must both reproduce them exactly.",
+  "vault": "CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD",
+  "cases": [
+    {
+      "sentence": "New printer: allow payments to Kwik Print at GDHJKOQOWCBEMYL3P6CJJBWEWJVHV436TUXI6DQTWOXBX4G2RJYKEJGD. Signer Ama, question 1, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, secret 5485cb5d03981cc3bd989290a6be33ca",
+      "label": "New printer",
+      "signer": "Ama",
+      "question": 1,
+      "change": {
+        "kind": "add-payee",
+        "name": "Kwik Print",
+        "address": "GDHJKOQOWCBEMYL3P6CJJBWEWJVHV436TUXI6DQTWOXBX4G2RJYKEJGD"
+      },
+      "secret": "5485cb5d03981cc3bd989290a6be33ca",
+      "hash": "694f0837720936d55f6fa3a482668532d04a12d4fe018022b832ec1c3b21ec58"
+    },
+    {
+      "sentence": "A till: allow payments to Till #2 at CCTE5GH7DCUDACPBL32364KHEK772CTGTWOCOAGPPTGZ5ZRF3RLTGGXB. Signer Ama, question 2, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, secret ded6c02a4bc1fb712f3b71efcb883ad5",
+      "label": "A till",
+      "signer": "Ama",
+      "question": 2,
+      "change": {
+        "kind": "add-payee",
+        "name": "Till #2",
+        "address": "CCTE5GH7DCUDACPBL32364KHEK772CTGTWOCOAGPPTGZ5ZRF3RLTGGXB"
+      },
+      "secret": "ded6c02a4bc1fb712f3b71efcb883ad5",
+      "hash": "5f8d8f866ef44f9d98a436304ca3d4f8fbfe0e849688345227748f847f7539d2"
+    },
+    {
+      "sentence": "An odd name: allow payments to Yaw at GABC at GCMQZOHL2CX3OFINURJ2EEYDNKJPFQC6BEO7BWAD4YWSK7VHPFWCPMOE. Signer Esi, question 3, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, secret 57bb17f3f5f52ee8b9737be34ae152fd",
+      "label": "An odd name",
+      "signer": "Esi",
+      "question": 3,
+      "change": {
+        "kind": "add-payee",
+        "name": "Yaw at GABC",
+        "address": "GCMQZOHL2CX3OFINURJ2EEYDNKJPFQC6BEO7BWAD4YWSK7VHPFWCPMOE"
+      },
+      "secret": "57bb17f3f5f52ee8b9737be34ae152fd",
+      "hash": "e774fff23c9875671d439e2a963042f9489bb12594e7a9da54b900917773b624"
+    },
+    {
+      "sentence": "Left the landlord: allow no more payments to Osu Landlord. Signer Esi Mensah, question 4, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, secret c8ce10bdf3f64984a2bb9e3b0535ce13",
+      "label": "Left the landlord",
+      "signer": "Esi Mensah",
+      "question": 4,
+      "change": {
+        "kind": "remove-payee",
+        "name": "Osu Landlord"
+      },
+      "secret": "c8ce10bdf3f64984a2bb9e3b0535ce13",
+      "hash": "2214880397676df08dc9df4e47c4c2efaa83771352a5976cdd9a11491fcbab61"
+    },
+    {
+      "sentence": "Staking: allow calls to Fee Vault at CCOKSOBRY3ZRNFNR26A54N7HYNPYY3552Q77R7VEBBZIZ2YF3NYTPJ4A. Signer Kofi, question 5, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, secret 51a449a0fd6d4608bf5497ec8ad79887",
+      "label": "Staking",
+      "signer": "Kofi",
+      "question": 5,
+      "change": {
+        "kind": "add-contract",
+        "name": "Fee Vault",
+        "address": "CCOKSOBRY3ZRNFNR26A54N7HYNPYY3552Q77R7VEBBZIZ2YF3NYTPJ4A"
+      },
+      "secret": "51a449a0fd6d4608bf5497ec8ad79887",
+      "hash": "265b61f9f20ace42267af4b7ceec8cd20f5871a1935d9040a5d03e06238ec022"
+    },
+    {
+      "sentence": "Old pool: allow no more calls to xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx. Signer Kofi, question 6, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, secret 0597fc12cf47b596c5a5ab3744cc8f00",
+      "label": "Old pool",
+      "signer": "Kofi",
+      "question": 6,
+      "change": {
+        "kind": "remove-contract",
+        "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "secret": "0597fc12cf47b596c5a5ab3744cc8f00",
+      "hash": "83ef09dbefb75bf3b8e9602b0a920d8600c8c5764d70d35af892ce95cd24be30"
+    },
+    {
+      "sentence": "New partner: add signer Yaw at GDY6GCRDF6GOV7CD3XJHUKMSOML6TYJCYK7J3CNRISPOP6T3S5PU6WCG, then 3 answers must match. Signer Ama, question 7, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, secret 8f8cc8df1cf0c4f596b61f64cf7265ab",
+      "label": "New partner",
+      "signer": "Ama",
+      "question": 7,
+      "change": {
+        "kind": "add-signer",
+        "signer": {
+          "name": "Yaw",
+          "wallet": "GDY6GCRDF6GOV7CD3XJHUKMSOML6TYJCYK7J3CNRISPOP6T3S5PU6WCG",
+          "key": {
+            "kind": "ed25519",
+            "value": "f1e30a232f8ceafc43ddd27a29927317e9e122c2be9d89b1449ee7fa7b975f4f"
+          }
+        },
+        "needed": 3
+      },
+      "secret": "8f8cc8df1cf0c4f596b61f64cf7265ab",
+      "hash": "080d132c620764d87513918a8f19888e1e2563dd50931e07b86bfdea740e985d"
+    },
+    {
+      "sentence": "New partner: add signer Kofi at GDRQWAMNU32UCFAXAHGCJGPQTD5E24WBOKX6LEHCFI5N2YHTNLY7SKKC, quantum-safe key fef6381f5e1594e5cca30fe7001b8a002503e6969dbada1cd85798bf68e6478a, then 14 answers must match. Signer Ama, question 8, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, secret 64a459da021e18aa80a972ca856e6f14",
+      "label": "New partner",
+      "signer": "Ama",
+      "question": 8,
+      "change": {
+        "kind": "add-signer",
+        "signer": {
+          "name": "Kofi",
+          "wallet": "GDRQWAMNU32UCFAXAHGCJGPQTD5E24WBOKX6LEHCFI5N2YHTNLY7SKKC",
+          "key": {
+            "kind": "ml-dsa-65",
+            "value": "fef6381f5e1594e5cca30fe7001b8a002503e6969dbada1cd85798bf68e6478a"
+          }
+        },
+        "needed": 14
+      },
+      "secret": "64a459da021e18aa80a972ca856e6f14",
+      "hash": "58a286b6b305bade898e9ba94b432317ee0cf7cb4a7a93fda3499c1328aea7ba"
+    },
+    {
+      "sentence": "Kofi left: remove signer Kofi, then 2 answers must match. Signer Esi, question 9, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, secret df060c0693ab0d2a20cb0c5e7401509a",
+      "label": "Kofi left",
+      "signer": "Esi",
+      "question": 9,
+      "change": {
+        "kind": "remove-signer",
+        "name": "Kofi",
+        "needed": 2
+      },
+      "secret": "df060c0693ab0d2a20cb0c5e7401509a",
+      "hash": "ec3971a57254cbfa68f45a03a52e8a8e1530bc5a7bf110466536849334f5ed2d"
+    },
+    {
+      "sentence": "New phone: replace signer Kofi, new signer Kofi at GDRQWAMNU32UCFAXAHGCJGPQTD5E24WBOKX6LEHCFI5N2YHTNLY7SKKC. Signer Ama, question 10, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, secret 6cce0a8c87195cc42ef2fda274f9bbf7",
+      "label": "New phone",
+      "signer": "Ama",
+      "question": 10,
+      "change": {
+        "kind": "replace-signer",
+        "name": "Kofi",
+        "signer": {
+          "name": "Kofi",
+          "wallet": "GDRQWAMNU32UCFAXAHGCJGPQTD5E24WBOKX6LEHCFI5N2YHTNLY7SKKC",
+          "key": {
+            "kind": "ed25519",
+            "value": "e30b018da6f541141701cc2499f098fa4d72c172afe590e22a3add60f36af1f9"
+          }
+        }
+      },
+      "secret": "6cce0a8c87195cc42ef2fda274f9bbf7",
+      "hash": "7fc318a5d94f755c5cbf27fcb8897b056ce2f6420d15204f48d8c52295320a5c"
+    },
+    {
+      "sentence": "New phone: replace signer Kofi, new signer Kofi at GDRQWAMNU32UCFAXAHGCJGPQTD5E24WBOKX6LEHCFI5N2YHTNLY7SKKC, quantum-safe key fef6381f5e1594e5cca30fe7001b8a002503e6969dbada1cd85798bf68e6478a. Signer Ama, question 4294967295, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, secret 0fd1987b3f082925cd22f6c650891c01",
+      "label": "New phone",
+      "signer": "Ama",
+      "question": 4294967295,
+      "change": {
+        "kind": "replace-signer",
+        "name": "Kofi",
+        "signer": {
+          "name": "Kofi",
+          "wallet": "GDRQWAMNU32UCFAXAHGCJGPQTD5E24WBOKX6LEHCFI5N2YHTNLY7SKKC",
+          "key": {
+            "kind": "ml-dsa-65",
+            "value": "fef6381f5e1594e5cca30fe7001b8a002503e6969dbada1cd85798bf68e6478a"
+          }
+        }
+      },
+      "secret": "0fd1987b3f082925cd22f6c650891c01",
+      "hash": "77603ccc7c50e2ae6f0f5bee16a2916dc2cccf60fff3a15f4fe90c027927f1bc"
+    },
+    {
+      "sentence": "Another key: replace signer Kofi Annan, new signer Kofi at GDRQWAMNU32UCFAXAHGCJGPQTD5E24WBOKX6LEHCFI5N2YHTNLY7SKKC, key 2aa50b47c92342ddda1dccb774e50e497d759632db2c3a8b86b31a9d737f8151. Signer Ama, question 12, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, secret 0e28db29d53516aec18bd23a5f068c06",
+      "label": "Another key",
+      "signer": "Ama",
+      "question": 12,
+      "change": {
+        "kind": "replace-signer",
+        "name": "Kofi Annan",
+        "signer": {
+          "name": "Kofi",
+          "wallet": "GDRQWAMNU32UCFAXAHGCJGPQTD5E24WBOKX6LEHCFI5N2YHTNLY7SKKC",
+          "key": {
+            "kind": "ed25519",
+            "value": "2aa50b47c92342ddda1dccb774e50e497d759632db2c3a8b86b31a9d737f8151"
+          }
+        }
+      },
+      "secret": "0e28db29d53516aec18bd23a5f068c06",
+      "hash": "964bfaf707de573c08960c0b0085e17ae3c388226dbaaeed102d68972e37fd30"
+    },
+    {
+      "sentence": "A wallet with rules: replace signer Kofi, new signer Kofi at CDUNIQCQQ463VBS2U7AXBK2MZZSNSCBZUNG47VWPOHIU4AQFIQ5RXTAE, key e30b018da6f541141701cc2499f098fa4d72c172afe590e22a3add60f36af1f9. Signer Ama, question 13, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, secret c90ca1b8d318ccf0b04deb3eb1e135d6",
+      "label": "A wallet with rules",
+      "signer": "Ama",
+      "question": 13,
+      "change": {
+        "kind": "replace-signer",
+        "name": "Kofi",
+        "signer": {
+          "name": "Kofi",
+          "wallet": "CDUNIQCQQ463VBS2U7AXBK2MZZSNSCBZUNG47VWPOHIU4AQFIQ5RXTAE",
+          "key": {
+            "kind": "ed25519",
+            "value": "e30b018da6f541141701cc2499f098fa4d72c172afe590e22a3add60f36af1f9"
+          }
+        }
+      },
+      "secret": "c90ca1b8d318ccf0b04deb3eb1e135d6",
+      "hash": "49c679db407c8d322ad5b11843bfa39b13431d525c12c2b150e79b47f8afb2d0"
+    }
+  ]
+}

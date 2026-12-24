@@ -6,7 +6,7 @@ use soroban_sdk::{Address, Bytes, BytesN, Env, String, Symbol, Vec};
 
 use super::quiet_env;
 use crate::sentence::{hash, is_code, is_name, lower, write, Context};
-use crate::{Action, Asset, Call, Payment};
+use crate::{Action, Asset, Call, Change, Contract, Key, Payee, Payment, Signer};
 
 /// Example sentences that the TypeScript library is tested against too.
 #[derive(Deserialize)]
@@ -183,6 +183,130 @@ fn refuses_calls_it_cannot_say_in_full() {
         let secret = BytesN::from_array(&env, &[7; 16]);
         let written = write(&env, &context, &action, &secret);
         assert!(written.is_none(), "{}", refused.why);
+    }
+}
+
+/// Example changes that the TypeScript library is tested against too.
+#[derive(Deserialize)]
+struct Changes {
+    vault: std::string::String,
+    cases: std::vec::Vec<ExampleChange>,
+}
+
+#[derive(Deserialize)]
+struct ExampleChange {
+    sentence: std::string::String,
+    label: std::string::String,
+    signer: std::string::String,
+    question: u32,
+    change: Changed,
+    secret: std::string::String,
+    hash: std::string::String,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+enum Changed {
+    AddPayee {
+        name: std::string::String,
+        address: std::string::String,
+    },
+    RemovePayee {
+        name: std::string::String,
+    },
+    AddContract {
+        name: std::string::String,
+        address: std::string::String,
+    },
+    RemoveContract {
+        name: std::string::String,
+    },
+    AddSigner {
+        signer: ExampleSigner,
+        needed: u32,
+    },
+    RemoveSigner {
+        name: std::string::String,
+        needed: u32,
+    },
+    ReplaceSigner {
+        name: std::string::String,
+        signer: ExampleSigner,
+    },
+}
+
+#[derive(Deserialize)]
+struct ExampleSigner {
+    name: std::string::String,
+    wallet: std::string::String,
+    key: ExampleKey,
+}
+
+#[derive(Deserialize)]
+struct ExampleKey {
+    kind: std::string::String,
+    value: std::string::String,
+}
+
+impl Changed {
+    fn read(&self, env: &Env) -> Change {
+        let text = |text: &str| String::from_str(env, text);
+        let address = |address: &str| Address::from_str(env, address);
+        let signer = |signer: &ExampleSigner| {
+            let key = BytesN::from_array(env, &hex(&signer.key.value));
+            Signer {
+                name: text(&signer.name),
+                wallet: address(&signer.wallet),
+                key: match signer.key.kind.as_str() {
+                    "ed25519" => Key::Ed25519(key),
+                    _ => Key::MlDsa65(key),
+                },
+            }
+        };
+        match self {
+            Changed::AddPayee { name, address: at } => Change::AddPayee(Payee {
+                name: text(name),
+                wallet: address(at),
+            }),
+            Changed::RemovePayee { name } => Change::RemovePayee(text(name)),
+            Changed::AddContract { name, address: at } => Change::AddContract(Contract {
+                name: text(name),
+                address: address(at),
+            }),
+            Changed::RemoveContract { name } => Change::RemoveContract(text(name)),
+            Changed::AddSigner {
+                signer: new,
+                needed,
+            } => Change::AddSigner(signer(new), *needed),
+            Changed::RemoveSigner { name, needed } => Change::RemoveSigner(text(name), *needed),
+            Changed::ReplaceSigner { name, signer: new } => {
+                Change::ReplaceSigner(text(name), signer(new))
+            }
+        }
+    }
+}
+
+#[test]
+fn writes_changes_as_the_app_does() {
+    let env = quiet_env();
+    let changes: Changes =
+        serde_json::from_str(include_str!("../../../../tests/vectors/changes.json")).unwrap();
+    assert!(changes.cases.len() > 10);
+    for example in &changes.cases {
+        let context = Context {
+            label: &String::from_str(&env, &example.label),
+            signer: &String::from_str(&env, &example.signer),
+            question: example.question,
+            vault: &Address::from_str(&env, &changes.vault),
+            assets: &Vec::new(&env),
+        };
+        let action = Action::Change(example.change.read(&env));
+        let secret = BytesN::from_array(&env, &hex(&example.secret));
+        let written = write(&env, &context, &action, &secret).unwrap();
+        let written: std::vec::Vec<u8> = written.iter().collect();
+        assert_eq!(std::str::from_utf8(&written).unwrap(), example.sentence);
+        let hash = hash(&env, &context, &action, &secret).unwrap();
+        assert_eq!(hash.to_array(), hex(&example.hash));
     }
 }
 

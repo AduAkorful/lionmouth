@@ -59,7 +59,7 @@ impl World {
     }
 
     /// Everyone signs the same thing, and it is opened with nobody's approval beyond the answers.
-    fn agree(&self, action: &Action) -> (u32, Result<Status, Error>) {
+    pub fn agree(&self, action: &Action) -> (u32, Result<Status, Error>) {
         self.env.mock_all_auths();
         let id = self.ask();
         let answers = [0, 1, 2].map(|who| self.seal(id, who, action));
@@ -74,7 +74,7 @@ impl World {
     }
 
     /// Two of three sign this, and it waits.
-    fn waits(&self, action: &Action) -> u32 {
+    pub fn waits(&self, action: &Action) -> u32 {
         let id = self.ask();
         let answers = [0, 1].map(|who| self.seal(id, who, action));
         self.open_time(id);
@@ -83,7 +83,7 @@ impl World {
         id
     }
 
-    fn pass(&self, seconds: u64) {
+    pub fn pass(&self, seconds: u64) {
         self.env.ledger().set_timestamp(self.now() + seconds);
     }
 }

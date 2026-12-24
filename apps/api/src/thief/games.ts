@@ -98,7 +98,7 @@ export class Games {
     }
     if (this.#ready.length === 0 && this.#waiting().length >= LONGEST_QUEUE) {
       throw new Unavailable(
-        "Too many thieves are waiting for a vault. Try again in a few minutes.",
+        "Too many thieves are waiting for a multisig. Try again in a few minutes.",
       );
     }
     const now = this.#stage.now();
@@ -134,9 +134,9 @@ export class Games {
     const game = this.#games.get(id);
     if (!game) throw new NoGame();
     const { crew, attacks } = game;
-    if (!crew) throw new Refused("NotReady", "Your vault isn't ready yet.");
+    if (!crew) throw new Refused("NotReady", "Your multisig isn't ready yet.");
     if (this.#endOf(game)) {
-      throw new Refused("GameOver", "This vault has been through enough. Start with a new one.");
+      throw new Refused("GameOver", "This multisig has been through enough. Start with a new one.");
     }
     const last = attacks.at(-1);
     if (last && !this.#isOver(crew, last)) {
@@ -304,7 +304,7 @@ export class Games {
     } catch (error) {
       log(`An attack on demo vault ${vault} broke off`, error);
       if (attack.question === null) {
-        attack.failed = "Stellar was too slow, so this never got to the vault. Try it again.";
+        attack.failed = "Stellar was too slow, so this never got to the multisig. Try it again.";
       }
     }
   }

@@ -63,9 +63,10 @@ export class Runner {
 
   /**
    * Anyone can open a question and leave answers out. The signers should see all of them before they
-   * decide whether to stop it, and if every signer agreed after all, it goes through at once.
+   * decide whether to stop it, and if every signer agreed after all, it goes through at once. A change
+   * waits all the same.
    *
-   * It warns if answers that nobody can unlock yet could still do the same.
+   * It warns if answers that nobody can use yet could still do the same.
    */
   async #addMissing(vault: string, id: number, until: number): Promise<Later> {
     const found = await unlockAnswers(this.#reader, this.#drand, vault, id);
@@ -85,14 +86,14 @@ export class Runner {
     }
     const hidden = unusable.filter((wallet) => !shown.has(wallet));
     const everyone = all.length + hidden.length === settings.signers.length;
-    if (hidden.length === 0 || !everyone || mostAlike(all).count < all.length) {
-      return { at: until, problem: null };
-    }
+    const { action, count: alike } = mostAlike(all);
+    const canHurry = everyone && alike === all.length && action?.tag !== "Change";
+    if (hidden.length === 0 || !canHurry) return { at: until, problem: null };
     const appears = hidden.length === 1 ? "it turns up and agrees" : "they turn up and agree";
     return {
       at: until,
       problem:
-        `${answersOf(settings, hidden)} can't be unlocked. If ${appears} with the others, this is ` +
+        `${answersOf(settings, hidden)} can't be used. If ${appears} with the others, this is ` +
         "done at once, without waiting any longer. Until then, any signer can stop it.",
     };
   }

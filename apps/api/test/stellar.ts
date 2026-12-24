@@ -4,7 +4,9 @@ import {
   type Answer,
   ASSETS,
   type Call,
+  type Change as VaultChange,
   flawInAction,
+  flawInAnswer,
   hashSentence,
   type Payee,
   type Payment,
@@ -14,6 +16,7 @@ import {
   type Seal,
   type SealedAnswer,
   type Settings,
+  type Signer,
   type SignSentence,
   type Status,
   writeSentence,
@@ -49,7 +52,13 @@ export const [XLM, USDC] = ASSETS.map(({ code, token }) => ({ code, token })) as
   { code: string; token: string },
   { code: string; token: string },
 ];
-export const keys = { Ama: Keypair.random(), Kofi: Keypair.random(), Esi: Keypair.random() };
+/** Yaw isn't a signer, but can become one. */
+export const keys = {
+  Ama: Keypair.random(),
+  Kofi: Keypair.random(),
+  Esi: Keypair.random(),
+  Yaw: Keypair.random(),
+};
 export type Name = keyof typeof keys;
 export const EVERYONE: Name[] = ["Ama", "Kofi", "Esi"];
 export const PAYMENT: Payment = { payee: "Acme", asset: "USDC", amount: 50_000_000_000n };
@@ -72,6 +81,12 @@ export const call = (change: Partial<Call> = {}): Action => ({
     },
   ],
 });
+export const change = (change: VaultChange): Action => ({ tag: "Change", values: [change] });
+export const signerOf = (name: Name): Signer => ({
+  name,
+  wallet: keys[name].publicKey(),
+  key: accountKey(keys[name].publicKey()),
+});
 /** Esi answers with a quantum-safe key, and the others with that of their wallet. */
 export const quantum = quantumSafePair(new Uint8Array(32).fill(5));
 const signs = (name: Name): SignSentence =>
@@ -81,10 +96,9 @@ const signs = (name: Name): SignSentence =>
 
 const settings: Settings = {
   name: "Studio money",
-  signers: Object.entries(keys).map(([name, key]) => ({
-    name,
-    wallet: key.publicKey(),
-    key: name === "Esi" ? quantum.key : accountKey(key.publicKey()),
+  signers: EVERYONE.map((name) => ({
+    ...signerOf(name),
+    ...(name === "Esi" && { key: quantum.key }),
   })),
   rules: { needed: 2, wait: BigInt(WAIT) },
   assets: [{ ...USDC, decimals: 7 }],
@@ -97,7 +111,7 @@ const refusal = (code: string) => new Refused(code, `The vault said ${code}.`);
 
 type Questions = Map<number, Omit<QuestionState, "ledger">>;
 
-interface FakeVault extends VaultTerms {
+interface FakeVault extends Omit<VaultTerms, "ledger"> {
   balance: bigint;
   questions: Questions;
 }
@@ -105,7 +119,7 @@ interface FakeVault extends VaultTerms {
 /** What a reader sees of one moment. */
 interface Moment {
   ledger: number;
-  vaults: Map<string, Pick<FakeVault, "balance" | "questions">>;
+  vaults: Map<string, FakeVault>;
 }
 
 /** An address that no vault has yet. */
@@ -113,7 +127,7 @@ export const newAddress = () => StrKey.encodeContract(Keypair.random().rawPublic
 
 /**
  * Stands in for Stellar. Its vaults follow the rules in the contract's `questions.rs`, in the same
- * order. Most tests only use the first one, `VAULT`. It can be told to fail at any moment.
+ * order, but signers can object as often as they like. Most tests only use the first one, `VAULT`. It can be told to fail at any moment.
  */
 export class FakeStellar implements Reader, Sender, Changes {
   now_ = OPENS_AT - 600;
@@ -202,6 +216,11 @@ export class FakeStellar implements Reader, Sender, Changes {
   set balance(balance: bigint) {
     this.#first.balance = balance;
   }
+  /** The settings and payees of the first vault, as they are now. */
+  get lists(): Omit<VaultTerms, "ledger"> {
+    const { settings, payees } = this.#first;
+    return { settings, payees };
+  }
 
   #at(vault: string): FakeVault {
     const found = vault === VAULT ? this.#first : this.others.get(vault);
@@ -235,10 +254,9 @@ export class FakeStellar implements Reader, Sender, Changes {
   async prepare(id: number, name: Name, action = pay()): Promise<Seal> {
     const { hash, locked } = await sealAnswer({
       vault: VAULT,
-      settings,
-      payees,
+      ...this.lists,
       question: this.questions.get(id)!.question,
-      signer: settings.signers.find((signer) => signer.name === name)!,
+      signer: this.lists.settings.signers.find((signer) => signer.name === name)!,
       action,
       sign: signs(name),
       drand: this.drand,
@@ -257,7 +275,9 @@ export class FakeStellar implements Reader, Sender, Changes {
 
   #seal(vault: string, id: number, signer: string, seal: Seal): string {
     const { question, seals } = this.#at(vault).questions.get(id)!;
-    if (this.now_ + 30 >= Number(question.opens_at)) throw refusal("SealingClosed");
+    if (question.status.tag !== "Asked" || this.now_ + 30 >= Number(question.opens_at)) {
+      throw refusal("SealingClosed");
+    }
     if (seals.has(signer)) throw refusal("AlreadySealed");
     seals.set(signer, seal);
     return this.#announce(vault, id, "sealed", signer);
@@ -284,8 +304,7 @@ export class FakeStellar implements Reader, Sender, Changes {
   /** From now on the server we read from is behind, until it catches up. */
   fallBehind(): void {
     const all = [[VAULT, this.#first], ...this.others] as const;
-    const vaults = all.map(([id, { balance, questions }]) => [id, { balance, questions }] as const);
-    this.#stuck = structuredClone({ ledger: this.ledger, vaults: new Map(vaults) });
+    this.#stuck = structuredClone({ ledger: this.ledger, vaults: new Map(all) });
   }
 
   catchUp(): void {
@@ -305,8 +324,9 @@ export class FakeStellar implements Reader, Sender, Changes {
 
   async terms(vault = VAULT): Promise<VaultTerms> {
     this.#read("terms");
-    const { settings, payees } = this.#at(vault);
-    return { settings, payees };
+    const { ledger } = this.#stuck ?? this;
+    const { settings, payees } = this.#stuck?.vaults.get(vault) ?? this.#at(vault);
+    return { settings, payees, ledger };
   }
 
   async standing(vault: string, tokens: readonly string[]): Promise<VaultStanding> {
@@ -340,7 +360,7 @@ export class FakeStellar implements Reader, Sender, Changes {
       check(vault, terms, question, seals, answer);
     }
 
-    const status = this.#decide(terms.settings, question, answers, seals.size);
+    const status = this.#decide(vault, question, answers, seals.size);
     const kind =
       status.tag === "Done"
         ? this.#act(terms, status.values[0])
@@ -422,9 +442,16 @@ export class FakeStellar implements Reader, Sender, Changes {
     }
   }
 
-  #act(vault: FakeVault, action: Action): "paid" | "called" {
+  #act(vault: FakeVault, action: Action): "paid" | "called" | "changed" {
+    if (action.tag === "Change") {
+      // Checked again, because the lists may have changed while it waited.
+      if (flawInAction({ vault: VAULT, ...vault }, action)) throw refusal("Duplicate");
+      make(vault, action.values[0]);
+      return "changed";
+    }
     if (action.tag === "Pay") {
       const [payment] = action.values;
+      if (!vault.payees.some(({ name }) => name === payment.payee)) throw refusal("UnknownPayee");
       if (payment.amount > vault.balance) throw refusal("PaymentFailed");
       vault.balance -= payment.amount;
       this.paid.push(payment);
@@ -451,19 +478,28 @@ export class FakeStellar implements Reader, Sender, Changes {
   }
 
   #decide(
-    { rules, signers }: Settings,
+    vault: string,
     { status, answers: shown, opens_at }: Question,
     answers: readonly Answer[],
     sealed: number,
   ): Extract<Status, { tag: "Done" | "Waiting" | "NoMatch" }> {
+    const lists = this.#at(vault);
+    const { rules, signers } = lists.settings;
     const verdict = decide(rules.needed, signers.length, sealed, answers);
     const hidden = answers.length < sealed;
-    if (verdict.tag === "Agreed") return { tag: "Done", values: [verdict.action] };
+    const action = "action" in verdict ? verdict.action : null;
+    if (verdict.tag === "Agreed" && verdict.action.tag !== "Change") {
+      return { tag: "Done", values: [verdict.action] };
+    }
     if (status.tag === "Waiting") {
-      if (verdict.tag === "Unusual" && addsTo(shown, answers)) return status;
+      if (action && addsTo(shown, answers)) return status;
       throw refusal("AlreadyDecided");
     }
     if (verdict.tag === "Undecided") throw refusal("AnswersMissing");
+    if (action?.tag === "Change") {
+      if (flawInAction({ vault, ...lists }, action)) throw refusal("Duplicate");
+      return { tag: "Waiting", values: [action, BigInt(this.now_) + rules.wait] };
+    }
     if (hidden && this.now_ < Number(opens_at) + HEAD_START) throw refusal("AnswersMissing");
     if (verdict.tag === "NoMatch") return { tag: "NoMatch", values: undefined };
     return { tag: "Waiting", values: [verdict.action, BigInt(this.now_) + rules.wait] };
@@ -491,8 +527,54 @@ export class FakeStellar implements Reader, Sender, Changes {
   }
 }
 
+/** What the contract's `changes.rs` does. */
+function make(vault: FakeVault, change: VaultChange): void {
+  const { settings, payees, questions } = vault;
+  const [first, second] = change.values;
+  switch (change.tag) {
+    case "AddPayee":
+      vault.payees = [...payees, change.values[0]];
+      return;
+    case "RemovePayee":
+      vault.payees = payees.filter(({ name }) => name !== first);
+      return;
+    case "AddContract":
+      vault.settings = { ...settings, contracts: [...settings.contracts, change.values[0]] };
+      return;
+    case "RemoveContract":
+      vault.settings = {
+        ...settings,
+        contracts: settings.contracts.filter(({ name }) => name !== first),
+      };
+      return;
+    case "AddSigner":
+      vault.settings = { ...settings, signers: [...settings.signers, change.values[0]] };
+      break;
+    case "RemoveSigner":
+      vault.settings = {
+        ...settings,
+        signers: settings.signers.filter(({ name }) => name !== first),
+      };
+      break;
+    case "ReplaceSigner":
+      vault.settings = {
+        ...settings,
+        signers: settings.signers.map((one) => (one.name === first ? change.values[1] : one)),
+      };
+  }
+  if (typeof second === "number") {
+    vault.settings.rules = { ...settings.rules, needed: second };
+  }
+  for (const { question } of questions.values()) {
+    const { tag } = question.status;
+    if (tag === "Asked" || tag === "Waiting") {
+      question.status = { tag: "CalledOff", values: undefined };
+    }
+  }
+}
+
 /** The vault's constructor. It takes any token under any code. */
-function construct({ assets, payees, ...rest }: NewVault): VaultTerms {
+function construct({ assets, payees, ...rest }: NewVault): Omit<VaultTerms, "ledger"> {
   if (payees.length + rest.contracts.length === 0) throw refusal("NothingToDo");
   return {
     settings: { ...rest, assets: assets.map((asset) => ({ ...asset, decimals: 7 })) },
@@ -526,16 +608,17 @@ function decide(
 /** Whether an answer is one the vault could act on, and the one that its signer sealed. */
 function check(
   vault: string,
-  { settings, payees }: VaultTerms,
+  lists: FakeVault,
   { id, label }: Question,
   seals: ReadonlyMap<string, Seal>,
   answer: Answer,
 ): void {
+  const { settings } = lists;
   const signer = settings.signers.find(({ wallet }) => wallet === answer.signer);
   if (!signer) throw refusal("NotASigner");
   const seal = seals.get(answer.signer);
   if (!seal) throw refusal("NothingSealed");
-  if (flawInAction({ settings, payees }, answer.action)) throw refusal("UnknownPayee");
+  if (flawInAnswer({ vault, ...lists }, answer.action)) throw refusal("UnknownPayee");
   const sentence = writeSentence({
     label,
     signer: signer.name,

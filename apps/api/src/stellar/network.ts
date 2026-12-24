@@ -31,7 +31,7 @@ const RESERVE = 10_000_000n;
 /** How long one request to Stellar may take, in milliseconds. */
 const PATIENCE = 10_000;
 
-/** What a vault is created with. None of it can be changed later. */
+/** What a vault is created with. Its name, wait and assets stay as they are. */
 export interface NewVault {
   name: string;
   signers: Signer[];

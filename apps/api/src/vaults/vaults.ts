@@ -1,7 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 import {
-  type Asset,
   ASSETS,
   type CallReply,
   type CallRequest,
@@ -15,7 +14,7 @@ import type { QuestionState, Reader } from "../stellar/reader.ts";
 import type { Sender } from "../stellar/sender.ts";
 import { Latest } from "./latest.ts";
 import type { Live } from "./live.ts";
-import { type SavedTerms, savedTerms, SHOWN, type Store } from "./store.ts";
+import { sameSigners, type SavedTerms, savedTerms, SHOWN, type Store } from "./store.ts";
 
 /** A copy older than this is read again before it is shown. Vaults don't announce deposits. */
 const FRESH = 15;
@@ -150,28 +149,40 @@ export class Vaults {
   }
 
   async #read(vault: string): Promise<void> {
-    const terms = this.#store.terms(vault) ?? (await this.#meet(vault));
-    const tokens = terms.assets.map(({ token }) => token);
-    const standing = await this.#reader.standing(vault, tokens);
+    const reading = this.#reader.terms(vault);
+    const before = this.#store.terms(vault);
+    // Its assets can't change, so they are checked once.
+    const { assets } = before ?? checkAssets(savedTerms(await reading));
+    const [read, standing] = await Promise.all([
+      reading,
+      this.#reader.standing(
+        vault,
+        assets.map(({ token }) => token),
+      ),
+    ]);
+    const terms = savedTerms(read);
+    // The server may be behind and still name the signers of a moment ago, so ask for the answers of
+    // both. Questions are read after the signers, so none can have an answer by someone newer.
+    const wallets = [...new Set([...walletsOf(terms), ...(before ? walletsOf(before) : [])])];
+    const newSigners = before !== null && !sameSigners(before, terms);
     const questions = [
-      ...(await this.#readAgain(vault, terms)),
-      ...(await this.#readNew(vault, terms, standing.latest)),
+      ...(await this.#readAgain(vault, wallets, newSigners)),
+      ...(await this.#readNew(vault, wallets, terms.wait, standing.latest)),
     ];
-    this.#store.save(vault, terms, standing, questions, this.#now());
+    const ledger = Math.min(read.ledger, standing.ledger);
+    this.#store.save(vault, terms, { ...standing, ledger }, questions, this.#now());
     this.#live.changed(vault);
   }
 
-  async #meet(vault: string): Promise<SavedTerms> {
-    const terms = savedTerms(await this.#reader.terms(vault));
-    checkAssets(terms.assets);
-    return terms;
-  }
-
-  /** The questions we have that changed, or that may have because we weren't listening. */
-  #readAgain(vault: string, terms: SavedTerms): Promise<QuestionState[]> {
+  /**
+   * The questions we have that changed, or that may have because we weren't listening. New signers call
+   * off every open question, and the vault announces that only once.
+   */
+  #readAgain(vault: string, wallets: string[], newSigners: boolean): Promise<QuestionState[]> {
     const now = this.#now();
     const listening = now - this.#heardAt <= HEARD_LATELY;
-    return this.#questions(vault, terms, this.#store.outdated(vault, now, !listening));
+    const ids = this.#store.outdated(vault, now, newSigners || !listening);
+    return this.#questions(vault, wallets, ids);
   }
 
   /**
@@ -179,18 +190,23 @@ export class Vaults {
    * numbered in the order they were asked, so one that opened long enough ago says that all before it
    * are over too.
    */
-  async #readNew(vault: string, terms: SavedTerms, latest: number): Promise<QuestionState[]> {
-    const over = this.#now() - LONGEST_NOTICE - terms.wait - LONGEST_LIFE;
+  async #readNew(
+    vault: string,
+    wallets: string[],
+    wait: number,
+    latest: number,
+  ): Promise<QuestionState[]> {
+    const over = this.#now() - LONGEST_NOTICE - wait - LONGEST_LIFE;
     const seen = this.#store.seen(vault);
     const found: QuestionState[] = [];
     for (let id = latest; id > seen; id -= AT_ONCE) {
       const ids = Array.from({ length: Math.min(AT_ONCE, id - seen) }, (_, i) => id - i);
-      const some = await this.#questions(vault, terms, ids);
+      const some = await this.#questions(vault, wallets, ids);
       found.push(...some);
       const longOver = some.some(({ question }) => Number(question.opens_at) < over);
       if (found.length >= SHOWN && longOver) break;
       if (found.length >= MOST) {
-        log(`Vault ${vault} has more than ${MOST} recent questions, so older ones are left out`);
+        log(`Multisig ${vault} has more than ${MOST} recent questions, so older ones are left out`);
         break;
       }
     }
@@ -199,10 +215,9 @@ export class Vaults {
 
   async #questions(
     vault: string,
-    { signers }: SavedTerms,
+    wallets: readonly string[],
     ids: readonly number[],
   ): Promise<QuestionState[]> {
-    const wallets = signers.map(({ wallet }) => wallet);
     const found: QuestionState[] = [];
     for (let i = 0; i < ids.length; i += AT_ONCE) {
       const some = ids.slice(i, i + AT_ONCE);
@@ -214,12 +229,15 @@ export class Vaults {
   }
 }
 
+const walletsOf = ({ signers }: SavedTerms) => signers.map(({ wallet }) => wallet);
+
 /** A vault takes any token under any code, so someone could make one with a worthless "USDC". */
-function checkAssets(assets: readonly Pick<Asset, "code" | "token">[]): void {
-  for (const { code, token } of assets) {
+function checkAssets(terms: SavedTerms): SavedTerms {
+  for (const { code, token } of terms.assets) {
     if (ASSETS.some((known) => known.code === code && known.token === token)) continue;
     throw new NotAVault(
-      `What this vault calls ${code} isn't an asset that Lionmouth knows. Don't put any money in this vault.`,
+      `What this multisig calls ${code} isn't an asset that Lionmouth knows. Don't put any money in this multisig.`,
     );
   }
+  return terms;
 }

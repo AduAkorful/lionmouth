@@ -19,7 +19,7 @@ export class Unavailable extends Error {}
 
 /** There is no vault at this address that we work with. */
 export class NotAVault extends Error {
-  constructor(message = "There is no Lionmouth vault at this address.") {
+  constructor(message = "There is no Lionmouth multisig at this address.") {
     super(message);
   }
 }
@@ -36,7 +36,7 @@ export class NoSetup extends Error {
 /** The owner code is missing or wrong. */
 export class NotYours extends Error {
   constructor() {
-    super("Only the browser that started this vault can do this.");
+    super("Only the browser that started this multisig can do this.");
   }
 }
 

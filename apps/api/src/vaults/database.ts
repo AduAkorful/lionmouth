@@ -6,12 +6,7 @@ import { DatabaseSync } from "node:sqlite";
  * Raise this when the copy's tables change, or the rules for what may be in them. The old copy is then
  * thrown away and rebuilt.
  */
-const VERSION = 6;
-/**
- * Files from before this version belong to vaults with other terms, which the code no longer knows. They
- * are refused and left as they are, because the setups in them exist nowhere else.
- */
-const OLDEST = 6;
+const VERSION = 8;
 /** Marks the file as ours ("LION"), so we never clear a database that belongs to something else. */
 const APPLICATION = 0x4c494f4e;
 
@@ -19,7 +14,8 @@ const APPLICATION = 0x4c494f4e;
  * What the vaults say. All of it can be read from Stellar again.
  *
  * `ledger` is the ledger a row was read from. `seen` is the newest question when the vault was last
- * read. `unread` holds the questions that changed in a ledger we haven't read yet.
+ * read. `unread` holds the questions that changed in a ledger we haven't read yet. `former` is who
+ * could answer a question, if that isn't who the signers are now. Stellar can't tell that afterwards.
  */
 const COPY = `
   CREATE TABLE vaults (
@@ -50,6 +46,7 @@ const COPY = `
     tries INTEGER NOT NULL DEFAULT 0,
     problem TEXT,
     short TEXT,
+    former TEXT,
     PRIMARY KEY (vault, id)
   ) STRICT;
   CREATE INDEX due ON questions (status, next_try);
@@ -117,10 +114,6 @@ export function openDatabase(path: string): DatabaseSync {
   if (tables.length > 0 && read("application_id") !== APPLICATION) {
     db.close();
     throw new Error(`${path} belongs to another program. Set DATABASE to a different file.`);
-  }
-  if (tables.length > 0 && read("user_version") < OLDEST) {
-    db.close();
-    throw new Error(`${path} was made for an older vault. Set DATABASE to a new file.`);
   }
   if (tables.length === 0 || read("user_version") !== VERSION) {
     db.exec("PRAGMA foreign_keys = OFF");

@@ -98,7 +98,7 @@ function joiningSafely(id: string, seat: number, key: Keypair, pair = quantum): 
     quantumSafe: { key: toHex(publicKey), signature: toHex(signature) },
   };
 }
-const take = (id: string, name: Name) => {
+const take = (id: string, name: (typeof NAMES)[number]) => {
   const join = name === "Esi" ? joiningSafely : joining;
   return result(ask("POST", `/setups/${id}/seats`, join(id, NAMES.indexOf(name), keys[name])));
 };

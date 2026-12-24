@@ -3,10 +3,12 @@ import type { Payee, Question, Seal, Settings } from "@lionmouth/shared";
 import { NotAVault } from "../errors.ts";
 import type { Network } from "./network.ts";
 
-/** What a vault was made with. None of it can change. */
+/** Who a vault's signers are, whom it can pay and what it can call. */
 export interface VaultTerms {
   settings: Settings;
   payees: Payee[];
+  /** The ledger this was read from. */
+  ledger: number;
 }
 
 /** What a vault is at now. */
@@ -31,7 +33,7 @@ export interface QuestionState {
 
 /** Reads vaults straight from Stellar. */
 export interface Reader {
-  /** Throws `NotAVault` unless the vault runs code that Lionmouth released. */
+  /** Throws `NotAVault` unless the vault runs our code. */
   check(vault: string): Promise<void>;
   terms(vault: string): Promise<VaultTerms>;
   /** `tokens` are the vault's own. */
@@ -41,14 +43,17 @@ export interface Reader {
 
 export class StellarReader implements Reader {
   readonly #network: Network;
-  readonly #code: ReadonlySet<string>;
+  readonly #code: string;
+  /** The vaults we checked. Their code can't change. */
+  readonly #checked = new Set<string>();
 
-  constructor(network: Network, code: readonly string[]) {
+  constructor(network: Network, code: string) {
     this.#network = network;
-    this.#code = new Set(code);
+    this.#code = code;
   }
 
   async check(vault: string): Promise<void> {
+    if (this.#checked.has(vault)) return;
     const { executable } = await this.#network.server
       .getContractInstance(vault)
       .catch((error: unknown) => {
@@ -57,13 +62,18 @@ export class StellarReader implements Reader {
       });
     if (executable.type !== "contractExecutableWasm") throw new NotAVault();
     const hash = Buffer.from(executable.wasmHash.value).toString("hex");
-    if (!this.#code.has(hash)) throw new NotAVault();
+    if (hash !== this.#code) throw new NotAVault();
+    this.#checked.add(vault);
   }
 
   async terms(vault: string): Promise<VaultTerms> {
     const client = this.#network.vault(vault);
     const [settings, payees] = await Promise.all([client.settings(), client.payees()]);
-    return { settings: settings.result, payees: payees.result };
+    return {
+      settings: settings.result,
+      payees: payees.result,
+      ledger: Math.min(ledgerOf(settings), ledgerOf(payees)),
+    };
   }
 
   async standing(vault: string, tokens: readonly string[]): Promise<VaultStanding> {

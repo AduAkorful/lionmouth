@@ -2,8 +2,6 @@ import type { DatabaseSync } from "node:sqlite";
 
 import {
   type ChangeKind,
-  type Key,
-  type KeyView,
   type QuestionStatus,
   type QuestionView,
   type Settings,
@@ -11,6 +9,7 @@ import {
   type VaultSummary,
   type VaultView,
   viewAction,
+  viewKey,
 } from "@lionmouth/shared";
 
 import type { Change } from "../stellar/changes.ts";
@@ -37,21 +36,25 @@ const OPEN = "status IN ('asked', 'waiting')";
 /** Open, and we haven't seen how it ended. It may have been decided just before that. */
 const NO_END = `(${OPEN} AND questions.read_at < expires_at + ${MARGIN})`;
 /**
- * The vaults that belong to a wallet, which is the first parameter. Anyone can create a vault that
- * names someone else's wallet, so that proves nothing. It must have taken its seat in a vault that was
- * set up here, or have asked, answered or stopped something itself.
+ * Whether a vault belongs to a wallet, which is the first parameter. The wallet must be one of its
+ * signers now. But anyone can create a vault that names someone else's wallet, so that isn't enough. It
+ * must also have taken its seat in a vault that was set up here, or have asked, answered or stopped
+ * something itself.
  */
-const BELONGING = `(
-  SELECT vault FROM used WHERE wallet = ?1
-  UNION
-  SELECT setups.vault FROM seats JOIN setups ON setups.id = seats.setup WHERE seats.wallet = ?1
+const BELONGS = `(
+  EXISTS (SELECT 1 FROM json_each(vaults.terms, '$.signers') WHERE value ->> 'wallet' = ?1)
+  AND vaults.id IN (
+    SELECT vault FROM used WHERE wallet = ?1
+    UNION
+    SELECT setups.vault FROM seats JOIN setups ON setups.id = seats.setup WHERE seats.wallet = ?1
+  )
 )`;
 
-/** What a vault was made with, as the app gets it. */
+/** Everything about a vault but its questions and its money, as the app gets it. */
 export type SavedTerms = Omit<VaultView, "id" | "questions" | "assets"> & {
   assets: Omit<VaultView["assets"][number], "balance">[];
 };
-type SavedQuestion = Omit<QuestionView, "problem" | "short" | "history">;
+type SavedQuestion = Omit<QuestionView, "problem" | "short" | "history" | "former">;
 
 /** What there is to do: open a question that was asked, or act on one that was waiting. */
 export type DueStatus = "asked" | "waiting";
@@ -92,7 +95,7 @@ export class Store {
     this.#db.prepare("UPDATE vaults SET visited_at = ? WHERE id = ?").run(now, vault);
   }
 
-  /** What a vault was made with, or null if we don't know it. */
+  /** Its signers, its lists and its rules when we last read it, or null if we don't know it. */
   terms(vault: string): SavedTerms | null {
     const row = this.#db.prepare("SELECT terms FROM vaults WHERE id = ?").get(vault);
     return row ? (JSON.parse(String(row["terms"])) as SavedTerms) : null;
@@ -173,12 +176,16 @@ export class Store {
   ): void {
     const held = JSON.stringify(balances.map((balance) => balance?.toString() ?? null));
     together(this.#db, () => {
-      const before = this.#db.prepare("SELECT balances FROM vaults WHERE id = ?").get(vault);
+      const find = this.#db.prepare(
+        "SELECT terms, balances, seen, ledger FROM vaults WHERE id = ?",
+      );
+      const before = find.get(vault);
       this.#db
         .prepare(
           `INSERT INTO vaults (id, terms, balances, seen, ledger, met_at, read_at, visited_at)
            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, ?6)
            ON CONFLICT (id) DO UPDATE SET
+             terms = excluded.terms,
              balances = excluded.balances,
              seen = excluded.seen,
              ledger = excluded.ledger,
@@ -187,8 +194,15 @@ export class Store {
         )
         .run(vault, JSON.stringify(terms), held, latest, ledger, now);
       for (const question of questions) this.#saveQuestion(vault, question, now);
-      const after = this.#db.prepare("SELECT balances FROM vaults WHERE id = ?").get(vault);
-      if (before && before["balances"] !== after?.["balances"]) this.#noticeMoney(vault, now);
+      const after = find.get(vault);
+      if (!before || !after) return;
+      if (before["balances"] !== after["balances"]) this.#noticeMoney(vault, now);
+      const [old, present] = [before, after].map(
+        (row) => JSON.parse(String(row["terms"])) as SavedTerms,
+      ) as [SavedTerms, SavedTerms];
+      if (sameSigners(old, present)) return;
+      const change = { ledger: Number(after["ledger"]), seen: Number(before["seen"]) };
+      this.#noticeSigners(vault, old, change);
     });
   }
 
@@ -197,7 +211,7 @@ export class Store {
     if (!row) return null;
     const questions = this.#db
       .prepare(
-        `SELECT id, state, problem, short FROM questions
+        `SELECT id, state, problem, short, former FROM questions
          WHERE vault = ?1 AND (${OPEN} AND expires_at > ?2 OR id IN (
            SELECT id FROM questions WHERE vault = ?1 ORDER BY id DESC LIMIT ${SHOWN}
          )) ORDER BY id DESC`,
@@ -219,6 +233,7 @@ export class Store {
           status: expired ? "expired" : saved.status,
           problem: expired ? null : (row["problem"] as string | null),
           short: expired || !row["short"] ? null : JSON.parse(String(row["short"])),
+          former: row["former"] ? JSON.parse(String(row["former"])) : null,
           history: history.all(vault, saved.id).map((change) => ({
             kind: change["kind"] as ChangeKind,
             signer: change["signer"] as string | null,
@@ -247,7 +262,7 @@ export class Store {
            (SELECT count(*) FROM questions
             WHERE questions.vault = vaults.id AND status = 'waiting' AND expires_at > ?2) AS waiting
          FROM vaults LEFT JOIN setups ON setups.vault = vaults.id
-         WHERE vaults.id IN ${BELONGING}
+         WHERE ${BELONGS}
          ORDER BY coalesce(setups.vault_at, vaults.met_at) DESC, vaults.id LIMIT ?3`,
       )
       .all(wallet, now, LISTED)
@@ -269,7 +284,7 @@ export class Store {
   stale(wallet: string, time: number, limit: number): string[] {
     return this.#db
       .prepare(
-        `SELECT id FROM vaults WHERE id IN ${BELONGING} AND read_at < ?2
+        `SELECT id FROM vaults WHERE ${BELONGS} AND read_at < ?2
          ORDER BY read_at LIMIT ?3`,
       )
       .all(wallet, time, limit)
@@ -417,7 +432,8 @@ export class Store {
            next_try = iif(status = excluded.status, next_try, excluded.next_try),
            tries = iif(status = excluded.status, tries, 0),
            problem = iif(status = excluded.status, problem, NULL),
-           short = iif(status = excluded.status, short, NULL)
+           short = iif(status = excluded.status, short, NULL),
+           former = iif(excluded.status IN ('asked', 'waiting'), NULL, former)
          WHERE excluded.ledger >= questions.ledger`,
       )
       .run(
@@ -441,6 +457,34 @@ export class Store {
       .prepare("UPDATE questions SET next_try = min(next_try, ?) WHERE vault = ? AND tries > 0")
       .run(now, vault);
   }
+
+  /**
+   * Notes down who the signers were for every question that was theirs: those we had seen, and those up
+   * to the change itself. The change also called off every open one, so an earlier reading of those
+   * won't do. One that is still open afterwards was asked by the new signers.
+   */
+  #noticeSigners(vault: string, old: SavedTerms, at: { ledger: number; seen: number }): void {
+    const { ledger, seen } = at;
+    const former = {
+      signers: old.signers.map(({ name, wallet }) => ({ name, wallet })),
+      needed: old.needed,
+    };
+    this.#db
+      .prepare(
+        `UPDATE questions SET former = ?2
+         WHERE vault = ?1 AND former IS NULL AND NOT (${OPEN} AND ledger >= ?3) AND (
+           status = 'called-off' OR id <= max(?4, (
+             SELECT coalesce(max(id), 0) FROM questions WHERE vault = ?1 AND status = 'done'
+               AND state ->> '$.action.change' IN ('add-signer', 'remove-signer', 'replace-signer')
+           ))
+         )`,
+      )
+      .run(vault, JSON.stringify(former), ledger, seen);
+    const open = this.#db
+      .prepare(`SELECT id FROM questions WHERE vault = ? AND ${NO_END}`)
+      .all(vault);
+    for (const row of open) this.expect(vault, Number(row["id"]), ledger);
+  }
 }
 
 /** Puts a vault's terms into the words the app gets. */
@@ -461,11 +505,9 @@ export function savedTerms({ settings, payees }: VaultTerms): SavedTerms {
   };
 }
 
-function viewKey({ tag, values }: Key): KeyView {
-  return {
-    kind: tag === "Ed25519" ? "ed25519" : "ml-dsa-65",
-    value: Buffer.from(values[0]).toString("hex"),
-  };
+/** Whether two readings of a vault have the same signers, with the same keys. */
+export function sameSigners(one: SavedTerms, other: SavedTerms): boolean {
+  return JSON.stringify(one.signers) === JSON.stringify(other.signers);
 }
 
 function withBalances(row: Record<string, unknown>): Omit<VaultView, "id" | "questions"> {
@@ -489,6 +531,7 @@ const STATUS = {
   Stopped: "stopped",
   // Nothing was decided yet, so there is nothing to show. To its signers it was stopped all the same.
   Abandoned: "stopped",
+  CalledOff: "called-off",
 } as const satisfies Record<Status["tag"], QuestionStatus>;
 
 function stopperOf(status: Status): string | null {

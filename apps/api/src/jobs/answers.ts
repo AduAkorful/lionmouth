@@ -22,7 +22,7 @@ export interface Unlocked {
   settings: Settings;
   question: Question;
   answers: Answer[];
-  /** The wallets of those whose sealed answer can't be read. */
+  /** The wallets of those whose sealed answer can't be read, or can't be acted on. */
   unusable: string[];
 }
 

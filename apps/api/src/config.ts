@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 
-import { VAULT_RELEASES } from "@lionmouth/shared";
+import { VAULT_CODE } from "@lionmouth/shared";
 import { z } from "zod";
 
 const UNITS_PER_XLM = 10_000_000;
@@ -13,12 +13,11 @@ const Settings = z.object({
    */
   DATABASE: z.string().min(1).default("data/vaults.db"),
   RPC_URL: z.url().default("https://soroban-testnet.stellar.org"),
-  /** Hashes of the vault code to work with, separated by commas. New vaults get the last one. */
+  /** The hash of the vault code to work with. */
   VAULT_CODE: z
     .string()
-    .transform((list) => list.split(","))
-    .pipe(z.array(z.string().regex(/^[0-9a-f]{64}$/, "Each hash must be 64 hex characters.")))
-    .default([...VAULT_RELEASES]),
+    .regex(/^[0-9a-f]{64}$/, "The hash must be 64 hex characters.")
+    .default(VAULT_CODE),
   /**
    * The most that creating a vault may cost us, in XLM. Any other call may cost half of it. A new
    * account gets 10,000 on the test network, and has to keep a little.

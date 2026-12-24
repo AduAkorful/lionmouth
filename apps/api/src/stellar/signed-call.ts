@@ -41,7 +41,7 @@ export function readSignedCall(
   ) {
     throw new Refused(
       "NotAllowed",
-      "The transaction must make one call to the vault, and nothing else.",
+      "The transaction must make one call to the multisig, and nothing else.",
     );
   }
   const { contractAddress, functionName, args } = operation.func.invokeContract;
@@ -61,7 +61,7 @@ export function readSignedCall(
   }
   throw new Refused(
     "NotAllowed",
-    "The transaction does something other than use this vault or add money to it.",
+    "The transaction does something other than use this multisig or add money to it.",
   );
 }
 

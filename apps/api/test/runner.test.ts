@@ -34,7 +34,7 @@ afterEach(() => vi.restoreAllMocks());
 const question = () => backend.vaults.saved(VAULT).questions[0]!;
 const UNTIL = OPENS_AT + WAIT;
 const TOO_LITTLE =
-  "The vault holds 0.0000001 USDC, and this payment needs 5,000. Add 4,999.9999999 USDC and it goes " +
+  "The multisig holds 0.0000001 USDC, and this payment needs 5,000. Add 4,999.9999999 USDC and it goes " +
   "out by itself. This can still go through until it expires. Stop it before you ask again: any " +
   "signer can.";
 
@@ -279,7 +279,7 @@ describe("answers that someone left out", () => {
     expect(question()).toMatchObject({
       status: "waiting",
       problem:
-        "Esi's answer can't be unlocked. If it turns up and agrees with the others, this is done " +
+        "Esi's answer can't be used. If it turns up and agrees with the others, this is done " +
         "at once, without waiting any longer. Until then, any signer can stop it.",
     });
     const { question: reads } = stellar.calls;

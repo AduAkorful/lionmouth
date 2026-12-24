@@ -79,7 +79,7 @@ export class Setups {
   join(id: string, { seat, wallet, signature, quantumSafe: proof }: JoinRequest): SetupView {
     const { terms, seats, vault } = this.view(id);
     const [signer, place] = [terms.signers[seat], seats[seat]];
-    if (!signer || !place) throw new Refused("NoSuchSeat", "This vault has no such seat.");
+    if (!signer || !place) throw new Refused("NoSuchSeat", "This multisig has no such seat.");
     if (signer.wallet !== null && signer.wallet !== wallet) {
       throw new Refused("WrongWallet", `${signer.name}'s seat is kept for another wallet.`);
     }
@@ -95,13 +95,16 @@ export class Setups {
     }
     // The app asks again if it never heard back.
     if (place.wallet === wallet && place.quantumSafe === quantumSafe) return this.view(id);
-    if (vault) throw new Refused("AlreadyCreated", "This vault has already been created.");
+    if (vault) throw new Refused("AlreadyCreated", "This multisig has already been created.");
     if (place.wallet) throw new Refused("SeatTaken", `${signer.name}'s seat has been taken.`);
     if (seats.some((other) => other.wallet === wallet)) {
-      throw new Refused("AlreadyJoined", "This wallet already has a seat in this vault.");
+      throw new Refused("AlreadyJoined", "This wallet already has a seat in this multisig.");
     }
     if (quantumSafe && seats.some((other) => other.quantumSafe === quantumSafe)) {
-      throw new Refused("AlreadyJoined", "This quantum-safe key already has a seat in this vault.");
+      throw new Refused(
+        "AlreadyJoined",
+        "This quantum-safe key already has a seat in this multisig.",
+      );
     }
     // Otherwise the seat that is kept for this wallet could never be filled.
     const own = terms.signers.find((other) => other !== signer && other.wallet === wallet);
@@ -114,7 +117,7 @@ export class Setups {
     this.#checkOwner(id, code);
     await this.settle(id);
     const { terms } = this.#unfinished(id);
-    if (!terms.signers[seat]) throw new Refused("NoSuchSeat", "This vault has no such seat.");
+    if (!terms.signers[seat]) throw new Refused("NoSuchSeat", "This multisig has no such seat.");
     this.#store.freeSeat(id, seat);
     return this.view(id);
   }
@@ -146,9 +149,9 @@ export class Setups {
     for (const { vault, until } of this.#store.attempts(id)) {
       if (await this.#exists(vault)) return this.#accept(id, vault);
       if (this.#now() <= until + MARGIN) {
-        throw new Unavailable("The vault is still being created. Please try again in a minute.");
+        throw new Unavailable("The multisig is still being created. Please try again in a minute.");
       }
-      log(`Vault ${vault} of setup ${id} never appeared`);
+      log(`Multisig ${vault} of setup ${id} never appeared`);
       this.#store.forgetAttempt(vault);
     }
   }
@@ -172,7 +175,7 @@ export class Setups {
       );
       log(`Created vault ${vault} in ${transaction}`);
       for (let look = 1; !(await this.#exists(vault)); look += 1) {
-        if (look === LOOKS) throw new Unavailable("The new vault can't be read yet.");
+        if (look === LOOKS) throw new Unavailable("The new multisig can't be read yet.");
         await sleep(this.#pause);
       }
       await this.#accept(id, vault);
@@ -211,11 +214,11 @@ export class Setups {
   async #accept(id: string, vault: string): Promise<void> {
     const terms = await this.#reader.terms(vault);
     if (!isAsAgreed(terms, this.#agreed(id))) {
-      log(`Vault ${vault} isn't what setup ${id} agreed to`);
+      log(`Multisig ${vault} isn't what setup ${id} agreed to`);
       this.#store.forgetAttempt(vault);
       throw new Refused(
         "NotAsAgreed",
-        "The new vault isn't what everyone signed, so nobody should use it. Please try again.",
+        "The new multisig isn't what everyone signed, so nobody should use it. Please try again.",
       );
     }
     this.#store.finish(id, vault, this.#now());
@@ -227,10 +230,10 @@ export class Setups {
   /** A setup that may still change. A vault that is being created already has its signers. */
   #unfinished(id: string): SetupView {
     if (this.#creating.has(id)) {
-      throw new Unavailable("The vault is being created. Please try again in a minute.");
+      throw new Unavailable("The multisig is being created. Please try again in a minute.");
     }
     const setup = this.view(id);
-    if (setup.vault) throw new Refused("AlreadyCreated", "This vault has already been created.");
+    if (setup.vault) throw new Refused("AlreadyCreated", "This multisig has already been created.");
     return setup;
   }
 

@@ -49,6 +49,7 @@ const KINDS: Record<VaultEvent["name"], ChangeKind> = {
   Waiting: "waiting",
   Paid: "paid",
   Called: "called",
+  Changed: "changed",
   NoMatch: "no-match",
   Stopped: "stopped",
 };

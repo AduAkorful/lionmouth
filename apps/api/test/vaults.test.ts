@@ -67,7 +67,7 @@ describe("Vaults", () => {
   ])("refuses a vault with %s, and sends nothing to it", async (_, asset) => {
     const { settings, payees } = await stellar.terms();
     const fake = stellar.addVault({ ...settings, payees, assets: [XLM, asset] });
-    const message = `What this vault calls ${asset.code} isn't an asset that Lionmouth knows. Don't put any money in this vault.`;
+    const message = `What this multisig calls ${asset.code} isn't an asset that Lionmouth knows. Don't put any money in this multisig.`;
     await expect(backend.vaults.view(fake)).rejects.toThrow(new NotAVault(message));
     const transaction = stellar.sign(() => "tx");
     await expect(backend.vaults.call(fake, { transaction })).rejects.toThrow(NotAVault);
@@ -152,7 +152,8 @@ describe("Vaults", () => {
     });
     const reply = await backend.vaults.call(VAULT, { transaction: ask });
     expect(reply.vault.questions).toHaveLength(1);
-    expect(looks).toBe(4);
+    // In the fourth look, the signers and lists still came from the server that was behind.
+    expect(looks).toBe(5);
 
     const seal = await stellar.prepare(1, "Ama");
     stellar.fallBehind();

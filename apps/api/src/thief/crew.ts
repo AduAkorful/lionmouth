@@ -90,7 +90,7 @@ export class Crew {
         if (error instanceof Refused && FORGED.has(error.code)) return error.message;
         throw error;
       }
-      throw new Error("The vault took an answer that somebody else signed.");
+      throw new Error("The multisig took an answer that somebody else signed.");
     });
   }
 
@@ -110,7 +110,7 @@ export class Crew {
 
   async #seal(by: number, as: number, question: Question, action: Action): Promise<void> {
     const { vaults, wallets, drand } = this.#stage;
-    const { settings, payees } = this.#terms;
+    const { settings } = this.#terms;
     const key = this.#key(by);
     const sign: SignSentence = async (sentence) => ({
       tag: "Ed25519",
@@ -119,9 +119,8 @@ export class Crew {
     // Our own library would refuse to help a cheat, so it is told that the key is the right one.
     const signer = { ...settings.signers[as]!, key: settings.signers[by]!.key };
     const sealed = await sealAnswer({
+      ...this.#terms,
       vault: this.vault,
-      settings,
-      payees,
       question,
       signer,
       action,

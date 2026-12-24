@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 
-import { VAULT_RELEASES } from "@lionmouth/shared";
+import { VAULT_CODE } from "@lionmouth/shared";
 import { describe, expect, it } from "vitest";
 
 import { readConfig } from "../src/config.ts";
@@ -11,7 +11,7 @@ describe("readConfig", () => {
       PORT: 8787,
       DATABASE: "data/vaults.db",
       RPC_URL: "https://soroban-testnet.stellar.org",
-      VAULT_CODE: VAULT_RELEASES,
+      VAULT_CODE,
       MAX_FEE: 50_000_000_000n,
       WEB: fileURLToPath(new URL("../../web/dist", import.meta.url)),
       THIEF_VAULTS: 1,

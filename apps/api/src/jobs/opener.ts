@@ -66,14 +66,16 @@ export class Opener {
   }
 
   /**
-   * Whether an answer that can't be unlocked keeps the vault from deciding, and until when. The vault
-   * has the last word. This only avoids asking for what it would refuse, and tells people why.
+   * Whether an answer that can't be used keeps the vault from deciding, and until when. The vault has
+   * the last word. This only avoids asking for what it would refuse, and tells people why.
    */
   #holdBack({ settings, question, answers, unusable }: Unlocked): Later | null {
     if (unusable.length === 0) return null;
     const { needed } = settings.rules;
-    const alike = mostAlike(answers).count;
-    const reason = `${answersOf(settings, unusable)} can't be unlocked`;
+    const { action, count: alike } = mostAlike(answers);
+    // A change starts to wait even without them. Nobody may win time to give up on the question.
+    if (alike >= needed && action?.tag === "Change") return null;
+    const reason = `${answersOf(settings, unusable)} can't be used`;
     const it = unusable.length === 1 ? "it" : "them";
     const now = this.#now();
     if (alike < needed && alike + unusable.length >= needed) {

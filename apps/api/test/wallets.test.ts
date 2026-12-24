@@ -4,7 +4,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { savedTerms } from "../src/vaults/store.ts";
 import { startBackend, work } from "./backend.ts";
-import { DAY, FakeStellar, keys, OPENS_AT, pay, USDC, VAULT, WAIT, XLM } from "./stellar.ts";
+import {
+  DAY,
+  EVERYONE,
+  FakeStellar,
+  keys,
+  OPENS_AT,
+  pay,
+  USDC,
+  VAULT,
+  WAIT,
+  XLM,
+} from "./stellar.ts";
 
 let stellar: FakeStellar;
 let backend: ReturnType<typeof startBackend>;
@@ -105,7 +116,7 @@ describe("a wallet's vaults", () => {
       id: VAULT,
       name: "Studio money",
       needed: 2,
-      signers: Object.entries(keys).map(([name, key]) => ({ name, wallet: key.publicKey() })),
+      signers: EVERYONE.map((name) => ({ name, wallet: keys[name].publicKey() })),
       assets: [{ ...USDC, decimals: 7, balance: "100000000000" }],
       toSign: 0,
       waiting: 0,

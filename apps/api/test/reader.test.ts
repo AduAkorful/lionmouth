@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NotAVault } from "../src/errors.ts";
 import type { Network } from "../src/stellar/network.ts";
@@ -17,15 +17,28 @@ const answer = (result: unknown, latestLedger: number) => async () => ({
 
 describe("StellarReader", () => {
   const getContractInstance = vi.fn();
-  const reader = new StellarReader({ server: { getContractInstance } } as unknown as Network, [
-    "cd".repeat(32),
-    RELEASED,
-  ]);
+  let reader: StellarReader;
+  beforeEach(() => {
+    getContractInstance.mockReset();
+    reader = new StellarReader({ server: { getContractInstance } } as unknown as Network, RELEASED);
+  });
 
-  it("knows a vault by its code", async () => {
+  it("knows a vault by its code, and looks only once because that can't change", async () => {
     getContractInstance.mockResolvedValueOnce(instance("contractExecutableWasm"));
-    await reader.check(VAULT);
-    expect(getContractInstance).toHaveBeenCalledWith(VAULT);
+    for (let i = 0; i < 2; i += 1) await reader.check(VAULT);
+    expect(getContractInstance.mock.calls).toEqual([[VAULT]]);
+  });
+
+  it("reads the terms, and says they are only as new as their oldest part", async () => {
+    const network = {
+      vault: () => ({ settings: answer("settings", 9), payees: answer("payees", 8) }),
+    };
+    const reader = new StellarReader(network as unknown as Network, RELEASED);
+    expect(await reader.terms(VAULT)).toEqual({
+      settings: "settings",
+      payees: "payees",
+      ledger: 8,
+    });
   });
 
   it("refuses code we didn't release, a token, and an address with nothing at it", async () => {
@@ -49,7 +62,7 @@ describe("StellarReader", () => {
         return { balance: 5n, ledger: 99 };
       },
     };
-    const reader = new StellarReader(network as unknown as Network, []);
+    const reader = new StellarReader(network as unknown as Network, RELEASED);
     // Only as new as its oldest part.
     expect(await reader.standing(VAULT, [USDC.token, XLM.token])).toEqual({
       latest: 3,
@@ -68,7 +81,7 @@ describe("StellarReader", () => {
           signer === "Kofi" ? answer(seal, 98)() : answer(undefined, 101)(),
       }),
     };
-    const reader = new StellarReader(network as unknown as Network, []);
+    const reader = new StellarReader(network as unknown as Network, RELEASED);
     expect(await reader.question(VAULT, 1, ["Ama", "Kofi"])).toEqual({
       question,
       seals: new Map([["Kofi", seal]]),

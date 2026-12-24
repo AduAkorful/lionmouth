@@ -74,15 +74,6 @@ describe("the database", () => {
     });
   });
 
-  it("leaves a file from older vaults alone, because its setups exist nowhere else", async () => {
-    await using((_, setups) => setups.add(SETUP, TERMS, new Uint8Array(32), 10, 100));
-    const file = new DatabaseSync(path);
-    file.exec("PRAGMA user_version = 5");
-    expect(() => openDatabase(path)).toThrow("made for an older vault");
-    expect(file.prepare("SELECT id FROM setups").all()).toHaveLength(1);
-    file.close();
-  });
-
   it("says so when the disk is full, and saves nothing", () => {
     const database = openDatabase(path);
     const setups = new SetupStore(database);

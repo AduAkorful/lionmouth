@@ -9,7 +9,7 @@ export class Keeper {
   readonly #store: SetupStore;
   readonly #setups: Setups;
   readonly #vaults: Vaults;
-  /** Vaults with code this version no longer works with. */
+  /** Vaults that don't run our code. That can't change, so there is no use in asking again. */
   readonly #foreign = new Set<string>();
 
   constructor(store: SetupStore, setups: Setups, vaults: Vaults) {

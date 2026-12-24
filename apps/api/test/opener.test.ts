@@ -163,7 +163,7 @@ describe("Opener", () => {
     expect(question()).toMatchObject({
       status: "asked",
       problem:
-        "Esi's answer can't be unlocked. Ten minutes after the opening time, this goes on without it. " +
+        "Esi's answer can't be used. Ten minutes after the opening time, this goes on without it. " +
         "It then starts to wait, and any signer can stop it.",
     });
 
@@ -191,7 +191,7 @@ describe("Opener", () => {
     stellar.now_ = OPENS_AT + HEAD_START;
     vi.spyOn(stellar, "open").mockRejectedValueOnce(new Refused("AnswersMissing", "Not yet."));
     await work(backend.opener);
-    expect(question().problem).toContain("Esi's answer can't be unlocked");
+    expect(question().problem).toContain("Esi's answer can't be used");
     stellar.now_ += 2;
     await work(backend.opener);
     expect(question()).toMatchObject({ status: "waiting", problem: null });
@@ -209,7 +209,7 @@ describe("Opener", () => {
         status: "asked",
         expiresAt: OPENS_AT + DAY,
         problem:
-          "Kofi's answer can't be unlocked, and nothing can be decided without it. " +
+          "Kofi's answer can't be used, and nothing can be decided without it. " +
           "This can still go through until it expires. Stop it before you ask again: " +
           "any signer can, from ten minutes after the opening time.",
       });
@@ -220,7 +220,7 @@ describe("Opener", () => {
     expect(stellar.calls.open).toBe(0);
   });
 
-  it("names everyone whose answer can't be unlocked", async () => {
+  it("names everyone whose answer can't be used", async () => {
     const id = stellar.ask();
     await stellar.sealAll(id, EVERYONE);
     stellar.spoil(id, "Kofi");
@@ -228,7 +228,7 @@ describe("Opener", () => {
     await backend.vaults.view(VAULT);
     stellar.now_ = OPENS_AT;
     await work(backend.opener);
-    expect(question().problem).toContain("Kofi's and Esi's answers can't be unlocked");
+    expect(question().problem).toContain("Kofi's and Esi's answers can't be used");
     expect(question().problem).toContain("without them");
   });
 
@@ -243,7 +243,7 @@ describe("Opener", () => {
     expect(question()).toMatchObject({
       status: "asked",
       problem:
-        "Kofi's answer can't be unlocked. Ten minutes after the opening time, this goes on without it.",
+        "Kofi's answer can't be used. Ten minutes after the opening time, this goes on without it.",
     });
 
     stellar.now_ = OPENS_AT + HEAD_START;
@@ -321,7 +321,7 @@ describe("Opener", () => {
     expect(question()).toMatchObject({
       status: "asked",
       problem:
-        "The vault holds 1 USDC, and this payment needs 5,000. Add 4,999 USDC and it goes out by " +
+        "The multisig holds 1 USDC, and this payment needs 5,000. Add 4,999 USDC and it goes out by " +
         "itself. This can still go through until it expires. Stop it before you ask again: any " +
         "signer can, from ten minutes after the opening time.",
       short: { asset: "USDC", amount: "49990000000" },
@@ -341,7 +341,7 @@ describe("Opener", () => {
     vi.spyOn(stellar, "open").mockRejectedValueOnce(new Refused("PaymentFailed", "It failed."));
     await work(backend.opener);
     expect(question().problem).toContain(
-      "The vault holds enough, so Acme's wallet probably can't receive USDC.",
+      "The multisig holds enough, so Acme's wallet probably can't receive USDC.",
     );
     expect(question().short).toBeNull();
   });
@@ -404,7 +404,7 @@ describe("Opener", () => {
     stellar.now_ = OPENS_AT;
     await work(backend.opener);
     expect(question().problem).toContain(
-      "The vault holds 2,500 USDC, and this call needs 5,000. Add 2,500 USDC and it is made by itself.",
+      "The multisig holds 2,500 USDC, and this call needs 5,000. Add 2,500 USDC and it is made by itself.",
     );
     expect(question().short).toEqual({ asset: "USDC", amount: "25000000000" });
     stellar.balance = PAYMENT.amount;

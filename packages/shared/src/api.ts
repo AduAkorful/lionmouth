@@ -241,6 +241,42 @@ export interface PhoneLinkView {
 export interface SettingsView {
   /** Null if this server has no project ID, and then the app offers no phone wallets. */
   phones: PhoneLinkView | null;
+  /** In base64url. A browser takes reminders only from the server with this key. */
+  reminderKey: string;
+}
+
+/** Where a browser can be reached, and the two keys that only it can open messages with. */
+export interface DeviceView {
+  /** An address at the notification service of the browser's maker. Whoever has it can send there. */
+  endpoint: string;
+  /** Both in base64url. */
+  p256dh: string;
+  auth: string;
+}
+
+/** Turns the reminders for one wallet on or off on one device. */
+export interface RemindersRequest {
+  wallet: string;
+  device: DeviceView;
+  on: boolean;
+}
+
+/**
+ * What a reminder is about: something was asked, the answers open soon and theirs is missing, or
+ * something waits and can still be stopped.
+ */
+export type Moment = "asked" | "soon" | "waiting";
+
+/** What a device gets. It says nothing about payments, or about anyone's answer. */
+export interface ReminderView {
+  moment: Moment;
+  vault: string;
+  /** The vault's name. */
+  name: string;
+  question: number;
+  label: string;
+  /** When it is too late to answer, or to stop it. For "soon", when the answers open. */
+  at: number;
 }
 
 /** One visitor's go at robbing a vault. Whoever knows its `id` can play it. */

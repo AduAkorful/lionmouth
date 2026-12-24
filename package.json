@@ -20,7 +20,8 @@
     "testnet:change": "pnpm run build && pnpm --filter @lionmouth/scripts run first-change",
     "testnet:backend": "pnpm run build && pnpm --filter @lionmouth/scripts run backend-payment",
     "testnet:app": "pnpm run build && pnpm --filter @lionmouth/scripts run app-payment",
-    "testnet:app-change": "pnpm run build && pnpm --filter @lionmouth/scripts run app-change"
+    "testnet:app-change": "pnpm run build && pnpm --filter @lionmouth/scripts run app-change",
+    "testnet:app-reminders": "pnpm run build && pnpm --filter @lionmouth/scripts run app-reminders"
   },
   "devDependencies": {
     "prettier": "^3.10.3"

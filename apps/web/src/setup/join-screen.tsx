@@ -13,6 +13,7 @@ import { peopleOf } from "../data/people.ts";
 import { useSetup, useShowSetup } from "../data/queries.ts";
 import { dateOf } from "../data/time.ts";
 import { count, list, reasonOf, short } from "../data/words.ts";
+import { RemindMe } from "../reminders/remind-me.tsx";
 import { Button } from "../ui/button.tsx";
 import { CopyButton } from "../ui/copy.tsx";
 import { Dialog } from "../ui/dialog.tsx";
@@ -141,6 +142,12 @@ function Setup({ setup, offline }: { setup: SetupView; offline: boolean }) {
               </p>
             )}
             {!isJoining && !vault && free.length > 0 && <Invite id={id} />}
+            {mine && !creating && (
+              <RemindMe
+                wallet={mine.wallet!}
+                why="Lionmouth can tell you on this device when something needs your answer, or can still be stopped."
+              />
+            )}
             {isJoining && (
               <>
                 <h2>What everyone agrees to</h2>

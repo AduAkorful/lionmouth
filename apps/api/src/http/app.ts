@@ -6,11 +6,13 @@ import { cors } from "hono/cors";
 
 import { NoGame, NoSetup, NotAVault, NotYours, Refused, Unavailable } from "../errors.ts";
 import { log } from "../log.ts";
+import type { Reminders } from "../reminders/reminders.ts";
 import type { Setups } from "../setups/setups.ts";
 import type { Games } from "../thief/games.ts";
 import type { Live } from "../vaults/live.ts";
 import type { Vaults } from "../vaults/vaults.ts";
 import { HOUR, MINUTE, rateLimit } from "./rate-limit.ts";
+import { reminderRoutes } from "./reminder-routes.ts";
 import { fail } from "./reply.ts";
 import { BadRequest } from "./request.ts";
 import { setupRoutes } from "./setup-routes.ts";
@@ -33,18 +35,27 @@ const CREATIONS_PER_HOUR = 12;
 const GAMES_PER_HOUR = 6;
 const ATTACKS_PER_HOUR = 40;
 
-/**
- * The web server. `visitor` tells visitors apart, so nobody can use up everyone's share. `web` is the
- * built app, for every path that isn't ours. `phones` is how the app reaches wallets on a phone.
- */
+/** Everything the API speaks for. */
+interface Parts {
+  vaults: Vaults;
+  setups: Setups;
+  games: Games;
+  reminders: Reminders;
+  live: Live;
+}
+
+interface Extras {
+  /** The built app, for every path that isn't ours. */
+  web?: Hono | null;
+  /** How the app reaches wallets on a phone. */
+  phones?: PhoneLinkView | null;
+}
+
+/** The web server. `visitor` tells visitors apart, so nobody can use up everyone's share. */
 export function createApp(
-  vaults: Vaults,
-  setups: Setups,
-  games: Games,
-  live: Live,
+  { vaults, setups, games, reminders, live }: Parts,
   visitor: (c: Context) => string,
-  web: Hono | null = null,
-  phones: PhoneLinkView | null = null,
+  { web = null, phones = null }: Extras = {},
 ): Hono {
   const limit = (most: number, period: number) => rateLimit(most, period, visitor);
   const changes = limit(CHANGES_PER_MINUTE, MINUTE);
@@ -56,7 +67,9 @@ export function createApp(
   api.use(compress());
   api.get("/health", (c) => c.json({ ok: true }));
   api.use(limit(READS_PER_MINUTE, MINUTE));
-  api.get("/settings", (c) => c.json({ phones } satisfies SettingsView));
+  api.get("/settings", (c) =>
+    c.json({ phones, reminderKey: reminders.key } satisfies SettingsView),
+  );
   api.route("/", vaultRoutes(vaults, live, every(changes, limit(CALLS_PER_HOUR, HOUR))));
   api.route(
     "/",
@@ -73,6 +86,7 @@ export function createApp(
       attacks: limit(ATTACKS_PER_HOUR, HOUR),
     }),
   );
+  api.route("/", reminderRoutes(reminders, changes));
   api.all("*", nothingHere);
 
   const app = new Hono();

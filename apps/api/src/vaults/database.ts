@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
  * Raise this when the copy's tables change, or the rules for what may be in them. The old copy is then
  * thrown away and rebuilt.
  */
-const VERSION = 8;
+const VERSION = 9;
 /** Marks the file as ours ("LION"), so we never clear a database that belongs to something else. */
 const APPLICATION = 0x4c494f4e;
 
@@ -71,8 +71,10 @@ const COPY = `
 `;
 
 /**
- * Vaults that are being set up. They exist nowhere else, so these tables are never thrown away. To
- * change one, alter it and keep its rows.
+ * Vaults that are being set up, and the devices of signers who want to be reminded. They exist nowhere
+ * else, so these tables are never thrown away. To change one, alter it and keep its rows.
+ *
+ * `push_key` is the private key that browsers know this server by.
  */
 const KEPT = `
   CREATE TABLE IF NOT EXISTS setups (
@@ -99,8 +101,39 @@ const KEPT = `
     setup TEXT NOT NULL REFERENCES setups (id) ON DELETE CASCADE,
     until INTEGER NOT NULL
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS devices (
+    id INTEGER PRIMARY KEY,
+    wallet TEXT NOT NULL,
+    endpoint TEXT NOT NULL,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    seen_at INTEGER NOT NULL,
+    next_try INTEGER NOT NULL DEFAULT 0,
+    tries INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (wallet, endpoint)
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS wallets_on ON devices (endpoint);
+  CREATE TABLE IF NOT EXISTS reminded (
+    device INTEGER NOT NULL REFERENCES devices (id) ON DELETE CASCADE,
+    vault TEXT NOT NULL,
+    question INTEGER NOT NULL,
+    moment TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (device, vault, question, moment)
+  ) STRICT, WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS push_key (
+    only INTEGER PRIMARY KEY CHECK (only = 1),
+    value BLOB NOT NULL
+  ) STRICT;
 `;
-const KEPT_TABLES: ReadonlySet<string> = new Set(["setups", "seats", "attempts"]);
+const KEPT_TABLES: ReadonlySet<string> = new Set([
+  "setups",
+  "seats",
+  "attempts",
+  "devices",
+  "reminded",
+  "push_key",
+]);
 
 /** Opens our database, or makes a new one. */
 export function openDatabase(path: string): DatabaseSync {

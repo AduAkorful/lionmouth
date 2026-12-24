@@ -27,6 +27,7 @@ The name comes from the stone lions' mouths of Venice, letterboxes that took sec
 | Library that writes, locks and opens answers | Works on testnet |
 | Backend: pays fees, opens answers on time, live updates | Works on testnet |
 | App: front page, creating multisigs, inviting signers, paying, calling, changing a multisig | Works on testnet, with test wallets |
+| Reminders on a signer's own device, and a calendar entry | Works in Chrome on a computer. No phone has been tested yet |
 | Thief demo: anyone can try to rob a multisig, without a wallet | Works on testnet. We play the signers |
 | Daily allowance, suppliers joining with a code | Not built yet |
 
@@ -55,6 +56,12 @@ Open http://localhost:8787, or go straight to http://localhost:8787/thief and tr
 The app shows every Stellar wallet it finds in the browser, links to four that others could install, and can make a test wallet. If a wallet can't sign what a multisig needs, it says why.
 
 A wallet on a phone connects through WalletConnect, which needs a free project ID. Without one, the app works but doesn't offer phone wallets. Make a project at https://dashboard.walletconnect.com, copy [`.env.example`](.env.example) to `.env`, paste the ID there, and start the app again.
+
+### Reminders
+
+A signer can turn on reminders after joining or answering, or in their account. Their browser then tells them when someone asks for something, an hour before the answers open if theirs is missing, and when something waits and can still be stopped. A reminder names the multisig, the request and the time. It never says who gets paid, how much, or what anyone answered.
+
+This works at http://localhost:8787 on your own computer, while the browser is running. Other devices need the app at an `https` address. iPhones and iPads also need two more things: the app on the home screen, and a `CONTACT` in `.env`, because Apple asks who is sending. Where a browser can't remind anyone, "Add to calendar" still works.
 
 ### Tests
 
@@ -118,6 +125,12 @@ And have four people change a multisig in the app:
 
 ```bash
 pnpm testnet:app-change
+```
+
+Or have three people turn on reminders. They arrive through Google's notification service, as they would for anyone:
+
+```bash
+pnpm testnet:app-reminders
 ```
 
 ## What is where

@@ -127,7 +127,7 @@ function TellNewcomer({ question: { action } }: { question: QuestionView }) {
   if (!vault.signers.some((signer) => signer.wallet === wallet)) return null;
   return (
     <div className="note">
-      <span>Lionmouth doesn't send messages, so tell {name} that they can sign now.</span>
+      <span>{name} can sign now, but nobody has told them yet. Send them the link.</span>
       <CopyButton text={linkToVault(vault.id)} className="btn slim line">
         Copy the link for them
       </CopyButton>

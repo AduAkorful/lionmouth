@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import type { SettingsView } from "@lionmouth/shared";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -26,8 +27,7 @@ beforeEach(() => {
   writeFileSync(join(web, "assets", "index-abc123.js"), "start()");
   writeFileSync(join(folder, "secret.txt"), "secret");
   backend = startBackend(new FakeStellar());
-  const { vaults, setups, games, live } = backend;
-  app = createApp(vaults, setups, games, live, () => "someone", serveWeb(web));
+  app = createApp(backend, () => "someone", { web: serveWeb(web) });
 });
 afterEach(() => rmSync(folder, { recursive: true }));
 
@@ -149,17 +149,17 @@ describe("the app's own files", () => {
 
   it("lets a page reach phone wallets only if this server has a project ID", async () => {
     const phones = { projectId: "0123456789abcdef0123456789abcdef", relay: "wss://relay.test" };
-    const { vaults, setups, games, live } = backend;
     const policyOf = async (app: Hono) =>
       (await app.request("/")).headers.get("Content-Security-Policy")!;
-    const settingsOf = async (app: Hono) => (await app.request("/api/settings")).json();
+    const phonesOf = async (app: Hono) =>
+      ((await (await app.request("/api/settings")).json()) as SettingsView).phones;
 
-    const without = createApp(vaults, setups, games, live, () => "someone", serveWeb(web));
-    expect(await settingsOf(without)).toEqual({ phones: null });
+    const without = createApp(backend, () => "someone", { web: serveWeb(web) });
+    expect(await phonesOf(without)).toBeNull();
     expect(await policyOf(without)).toContain("frame-src 'none'");
 
-    const having = createApp(vaults, setups, games, live, () => "someone", serveWeb(web), phones);
-    expect(await settingsOf(having)).toEqual({ phones });
+    const having = createApp(backend, () => "someone", { web: serveWeb(web), phones });
+    expect(await phonesOf(having)).toEqual(phones);
     expect(await policyOf(having)).toMatch(/connect-src [^;]* wss:\/\/relay\.test /);
     expect(await policyOf(having)).toContain("frame-src https://verify.walletconnect.org");
   });

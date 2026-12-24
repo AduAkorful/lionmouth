@@ -6,6 +6,7 @@ import { AccountProvider } from "./account/account-context.tsx";
 import { whenIdle } from "./data/idle.ts";
 import { queries } from "./data/queries.ts";
 import { fetchStellar } from "./data/stellar.ts";
+import { renew } from "./reminders/device.ts";
 import { JoinScreen } from "./setup/join-screen.tsx";
 import { NewVaultScreen } from "./setup/new-vault-screen.tsx";
 import { NotFound } from "./ui/not-found.tsx";
@@ -33,9 +34,11 @@ export function Inside() {
   );
 }
 
-/** What someone needs as soon as they do something here, and no screen needs to appear. */
+/** What no screen needs to appear, but someone needs as soon as they do something here. */
 function fetchRest(): void {
   void fetchStellar();
   // If this fails, opening a request tries again and says so.
   AnswerScreen.fetch().catch(() => {});
+  // It tries again the next time.
+  renew().catch(() => {});
 }

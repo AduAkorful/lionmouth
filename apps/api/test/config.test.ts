@@ -17,6 +17,7 @@ describe("readConfig", () => {
       THIEF_VAULTS: 1,
       WALLETCONNECT_PROJECT_ID: "",
       WALLETCONNECT_RELAY: "wss://relay.walletconnect.org",
+      CONTACT: "",
       BEHIND_PROXY: false,
     });
   });
@@ -31,6 +32,11 @@ describe("readConfig", () => {
     expect(WALLETCONNECT_RELAY).toBe("ws://127.0.0.1:4000");
   });
 
+  it.each(["mailto:someone@lionmouth.example", "https://lionmouth.example"])(
+    "takes %s as a contact",
+    (contact) => expect(readConfig({ CONTACT: contact }).CONTACT).toBe(contact),
+  );
+
   it.each([
     ["PORT", "http"],
     ["RPC_URL", "testnet"],
@@ -42,6 +48,8 @@ describe("readConfig", () => {
     ["THIEF_VAULTS", "11"],
     ["WALLETCONNECT_PROJECT_ID", "my project"],
     ["WALLETCONNECT_RELAY", "https://relay.walletconnect.org"],
+    ["CONTACT", "someone"],
+    ["CONTACT", "http://lionmouth.example"],
   ])("refuses to start with %s set to %s", (name, value) => {
     expect(() => readConfig({ [name]: value })).toThrow("Wrong settings");
   });

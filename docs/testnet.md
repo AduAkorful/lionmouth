@@ -1,6 +1,6 @@
 # Testnet evidence
 
-Seven runs on Stellar's public test network, all on 24 December 2026 and with the same code. You can repeat them with the commands in the [README](../README.md#runs-on-testnet), and the fifth by opening `/thief` in the app. They create new accounts and a new vault each time.
+Eight runs on Stellar's public test network, all on 24 December 2026 and with the same code. You can repeat them with the commands in the [README](../README.md#runs-on-testnet), and the fifth by opening `/thief` in the app. They create new accounts and a new vault each time.
 
 The hash of the vault's code is `c21be70aa8ae11ccbdad99a472f9c33a6e9e9ea71dbea80b57dc9a36c1096cac`. It was uploaded in [c86647ca](https://stellar.expert/explorer/testnet/tx/c86647cab048955e3ed9f21f5ce83c703277ed549ba8cd2375a97605413bc108), and [c8dcdafb](https://stellar.expert/explorer/testnet/tx/c8dcdafb990dd99f513690469493626da7a001bb060496ab33561605662bc686) paid to keep it on testnet until about 22 June 2027.
 
@@ -176,6 +176,21 @@ The vault ended with exactly 750 XLM.
 
 Esi's page then no longer let her ask for anything. Each browser compared its page with the vault itself and found no difference, and none of them showed an error.
 
+## Run 8: reminders on three devices
+
+[`scripts/app-reminders.ts`](../scripts/app-reminders.ts) uses the real app and the real way a reminder travels. Ama, Kofi and Esi each have a Chrome of their own and turn on reminders. The backend sends each one through Google's notification service to that Chrome, which shows it. The script reads what is shown.
+
+**Vault:** [`CBS7ACFDYJARKECLBTXVPTCRLMDJDMOGEJM4N6XEB3NRDRIBL3NFOWLV`](https://stellar.expert/explorer/testnet/contract/CBS7ACFDYJARKECLBTXVPTCRLMDJDMOGEJM4N6XEB3NRDRIBL3NFOWLV)
+
+| Moment | What the devices showed | Transactions |
+|---|---|---|
+| Ama asks about "Invoice 1042" | Kofi's and Esi's: "Studio money: Invoice 1042. Answer before 10:02 AM." Ama's: nothing | Asked [225ddef1](https://stellar.expert/explorer/testnet/tx/225ddef1265d4de583a7772eacb5b253820b386ce75813cf5c49593ab7c6d5cd) |
+| Ama and Kofi write the same, and Esi another amount, so it waits | All three: "Studio money: Invoice 1042 is waiting. You can stop it until 10:03 AM." | Sealed [ecb64edd](https://stellar.expert/explorer/testnet/tx/ecb64eddf725ec2815d343f030eaa74fc5e75fda862869f3b4a09c3398ba6b76), [e181f587](https://stellar.expert/explorer/testnet/tx/e181f587d269028ae859b491446cad1b744cc2deafc6bf577137f2ac0ff4186d), [83ceaf39](https://stellar.expert/explorer/testnet/tx/83ceaf390e0932628ffc6bc8f03a0cb5766daeb9a470d57bc0e6cb9e9866881a), waiting [e37bf94e](https://stellar.expert/explorer/testnet/tx/e37bf94ea3dacbb242d60cc958a00eb7eab7c7c57bb8a23b9c951146d917ae54) |
+| Esi stops it | Nothing more | Stopped [63021b2d](https://stellar.expert/explorer/testnet/tx/63021b2d439d671c8f647773a551bc68a1e9b5e36bf6a2dcd58cf00d0fa8c657) |
+| Kofi turns reminders off, and Ama asks about "December rent" | Esi's: "Studio money: December rent. Answer before 10:05 AM." Kofi's: nothing | Asked [3113d5cd](https://stellar.expert/explorer/testnet/tx/3113d5cd451f1e1eb77f74db38f6bfae34c80f1743985ffc4111d3206cc51c1f) |
+
+The reminder an hour before the opening wasn't part of this run. The backend's tests cover it. Nobody clicked on a notification either, because a script can't.
+
 ## What it cost
 
 Network fees in XLM, read from the transactions of runs 1 and 2. Most of a fee is the price of storage. That price changes with how full the network is, and mainnet keeps data for longer. So we also worked out what the same calls would cost on mainnet, from its own prices on 24 December 2026. We haven't run them there.
@@ -194,4 +209,4 @@ Network fees in XLM, read from the transactions of runs 1 and 2. Most of a fee i
 
 ## What was simulated
 
-One script plays all three signers. In runs 1 to 3 and 6 it makes their keys and signs with Stellar's own library, and with an open-source ML-DSA library for the quantum-safe ones. In runs 4 and 7 the app's test wallets sign. In run 5 the backend does, with keys it keeps in memory. No wallet extension has been tested yet.
+One script plays all three signers. In runs 1 to 3 and 6 it makes their keys and signs with Stellar's own library, and with an open-source ML-DSA library for the quantum-safe ones. In runs 4, 7 and 8 the app's test wallets sign. In run 5 the backend does, with keys it keeps in memory. No wallet extension has been tested yet.

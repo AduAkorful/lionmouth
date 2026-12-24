@@ -236,7 +236,8 @@ One Node process serves the app and its API, and runs a few small jobs. Everythi
 | `DELETE /api/setups/:id/seats/:seat`, `DELETE /api/setups/:id` | The owner frees a seat, or cancels |
 | `POST /api/setups/:id/vault` | The owner creates the vault, once everyone has joined |
 | `POST /api/thief` | Hands the visitor a demo vault to rob, or puts them in line for one |
-| `GET /api/settings` | Whether phone wallets can be used, and through which server |
+| `PUT /api/reminders` | Turns the reminders for a wallet on or off on one device |
+| `GET /api/settings` | Whether phone wallets can be used, and through which server, and the key that reminders are signed with |
 | `GET /api/thief/:id` | How far their vault is, and what came of each attack |
 | `POST /api/thief/:id/attacks` | Starts one of the attacks |
 | Any other path | The app itself |
@@ -246,16 +247,20 @@ apps/api/src
   http/        check a request, call one service, reply
   vaults/      the local copy, reading vaults again, telling open pages
   setups/      vaults before they exist: who has joined, and creating them once
+  reminders/   which device belongs to which signer, what is due, and sending it
   thief/       the thief demo: keeps vaults ready and plays their signers
   jobs/        follow what the vaults announce, open answers and pay on time, settle new vaults
   stellar/     the only folder that talks to Stellar: read, test-run, pay the fee, send
   main.ts      puts the pieces together and starts them
 ```
 
-- **Meeting a vault:** the first time someone asks for a vault, the backend checks that it runs Lionmouth's code, reads it, and follows it from then on. It looks after a vault until nobody has opened it for a week and nothing in it is undecided.
+- **Meeting a vault:** the first time someone asks for a vault, the backend checks that it runs Lionmouth's code, reads it, and follows it from then on. It looks after a vault until nobody has opened it for a week, nobody wants to be reminded of it, and nothing in it is undecided.
 - **Setting up a vault:** each signer signs the exact terms, so nobody can change them afterwards, including us. The backend only creates the vault once every signature is right, reads it back, and shows it only if it is exactly what was signed. Each signer's app can check the same. The new vault's address is written down before it is sent, so a crash can't lose one or make two. Unfinished setups are deleted after 30 days.
-- **Database:** SQLite, which comes with Node, so there is nothing extra to install. What it knows about vaults is only a copy. If it is deleted, that is rebuilt as people open their vaults, except that Stellar's servers forget the links to transactions after a week. Unfinished setups exist nowhere else, so they would be lost.
+- **Database:** SQLite, which comes with Node, so there is nothing extra to install. What it knows about vaults is only a copy. If it is deleted, that is rebuilt as people open their vaults, except that Stellar's servers forget the links to transactions after a week. Unfinished setups exist nowhere else, so they would be lost. The list of devices to remind would be too, but each device gives its address again once a day, if its owner opens the app.
 - **Changes to a vault:** the backend reads the signers and the lists again after each change. It remembers who signed before, so an old request still shows the people who answered it.
+- **Reminders:** a signer is told three things. Someone asked for something. The answers open within the hour, and theirs is missing. Something waits, and can still be stopped. Each comes once, and a request that opens soon isn't mentioned twice within half an hour, unless it can be stopped. Nobody hears about a multisig that merely names their wallet: they have to have joined it here, or used it.
+- **How a reminder travels:** through the notification service of the browser's maker (Google, Mozilla, Microsoft or Apple), encrypted so that only that browser can read it. The service learns that a device got something from this server, and when. We use Node's own cryptography for this, and check it against the example in the standard, RFC 8291. The server only sends to the addresses of those four, whatever a visitor claims theirs is.
+- **What it knows about devices:** the address a browser gave it, the wallets it is for, and which reminders it got. No name, number or e-mail. Nobody has to prove that a wallet is theirs, because a reminder says nothing that the vault doesn't tell everyone. A device is deleted when it is turned off, when its service says it is gone, or when nothing has reached it fifty times in a row.
 - **Restarts:** the jobs that open answers and run payments read the vault before they act, and the vault refuses anything done twice. Stopping it halfway through can't pay an invoice twice.
 - **When drand is down:** nothing is opened until its key can be fetched and checked. Otherwise the vault could close a question because the answers *seemed* unreadable.
 - **When a payment can't go through,** such as an empty vault: the page says why, and the backend tries again, less and less often. It tries at once when new money comes in, and stops when the payment expires.
@@ -282,10 +287,12 @@ apps/web/src
   vaults/      every vault of a wallet
   vault/       one vault: requests, asking, answering, results, signers, its lists, rules, adding money
   calls/       a form for any function of any contract, and trying a call out
+  reminders/   turning reminders on and off, their words, and the calendar entry
   account/     connecting and switching wallets, and showing what is about to be signed
   wallet/      wallet extensions, phone wallets and test wallets behind one interface
   data/        talks to the backend, and to Stellar itself to check on it
   rings/       draws the woven rings
+apps/web/worker  shows a reminder while no page of the app is open
 ```
 
 - **What it trusts:** the vault, not the backend, and only a vault that runs Lionmouth's code and holds the real assets. Before anyone signs, the app reads the question, the lists and the signers from Stellar itself, and refuses if they differ from what the page shows. Every minute it compares the whole page with the vault, and warns if anything is missing or different, such as something waiting that isn't shown.
@@ -296,6 +303,8 @@ apps/web/src
 - **Clocks:** many computers are minutes off. Deadlines go by Stellar's clock, and countdowns by the server's.
 - **Joining:** the invite link, which a phone can also scan as a QR code, shows the terms. Joining is a signature over exactly those terms. Once the vault exists, each signer's app reads it back and compares it with what they signed.
 - **What it remembers:** a signer's own answer until they clear the browser, so they can look up what they signed, and the code that lets the person who started a vault create it. None of it is needed to use a vault.
+- **Reminders:** nothing asks for permission by itself, only the button does. The part that runs in the background is one small file that shows notifications and does nothing else, so it can never show anyone an old version of the app. It writes the time as the device's own clock has it. A tap opens the request in a new tab, unless one shows it already, because any other may hold a half-written answer.
+- **Where a browser can't remind anyone:** the calendar entry is made in the browser and works everywhere. iPhones and iPads only show notifications of sites on the home screen, and the app says so there.
 - **Wallets in the browser:** the app looks for thirteen Stellar wallets, and lists each one it finds. It links to four of them for people who have none, because their code or documentation shows that they can sign readable text on testnet. A wallet that can't is still listed, with the reason. Whatever the wallet, the app checks each signature against the exact words or transaction it asked for.
 - **Wallets on a phone:** they connect through WalletConnect, by scanning a code or, on the phone itself, by opening the wallet. A web page can't see which apps are on a phone, so it names Varial, whose app is documented to sign both text and transactions, and leaves the rest to the phone. A wallet that can't do both on testnet is turned down when it connects. WalletConnect's server passes the messages on, but they are encrypted between the browser and the phone. The page may only reach that server if the backend was given a project ID.
 - **Test wallets:** so that anyone can try it without installing anything. They live in the browser, only work on testnet, and one person can play every signer.
@@ -343,23 +352,23 @@ Making a vault takes about two minutes, so the backend keeps one ready. `THIEF_V
 - Rust and TypeScript are tested against the same example sentences, so they can't drift apart.
 - The TypeScript client is generated from the contract, and the checks fail if the two differ.
 - The backend is tested against a stand-in for Stellar that can fail at any moment, such as between a payment and the news that it worked.
-- Six scripts run on testnet, and print a link for every transaction, failures included. The first makes four payments and the attacks on them. The second has the signers run a contract. The third goes through the real backend, kills it halfway, starts it again, and then deletes its database. In the fourth, three people use the app, each in their own browser. The last two change a vault: once directly, with a thief who holds a signer's key, and once in the app.
+- Seven scripts run on testnet, and print a link for every transaction, failures included. The first makes four payments and the attacks on them. The second has the signers run a contract. The third goes through the real backend, kills it halfway, starts it again, and then deletes its database. In the fourth, three people use the app, each in their own browser. Two change a vault: once directly, with a thief who holds a signer's key, and once in the app. In the last, three people are reminded on their own devices.
 - Formatting, lint warnings and tests are checked on every push. Build actions are pinned to exact commits.
 
 ## Tested so far
 
 - **Contract:** 129 tests, run on the source and on the compiled code that is on testnet, and 4 for the example pool. One plays five people making random calls at random times, changes to the vault among them, and compares it with a separate record of who signed what. Others let a hostile token, and a hostile contract the vault calls, attack it from inside.
 - **Shared library:** 309 tests, using a real key that drand has published. We also took 3,975 real calls from mainnet, and Rust and TypeScript put every one into the same words.
-- **Backend:** 282 tests.
-- **App:** 402 tests. They cover what it writes, checks and says, but not how it looks. For 5,192 made-up calls to 35 contracts on mainnet, its forms produced the same bytes as Stellar's own library.
-- **Do the tests notice?** We broke copies of the contract in 71 ways, such as skipping the signature check or letting a call take more money than it names, copies of the backend in 65, such as paying before the wait is over or creating a vault twice, and what the thief demo says in 6. The tests now catch all 142. Of those 71, we tried 38 before calls were added, 14 after, and 19 once a vault could be changed.
+- **Backend:** 345 tests.
+- **App:** 435 tests. They cover what it writes, checks and says, but not how it looks. For 5,192 made-up calls to 35 contracts on mainnet, its forms produced the same bytes as Stellar's own library.
+- **Do the tests notice?** We broke copies of the contract in 71 ways, such as skipping the signature check or letting a call take more money than it names, copies of the backend in 65, such as paying before the wait is over or creating a vault twice, what the thief demo says in 6, and the reminders in 32. The tests now catch all 174. Of those 71, we tried 38 before calls were added, 14 after, and 19 once a vault could be changed.
 - **Screens:** four AI testers went through the app: as a newcomer, as a team, with a keyboard and a screen reader, and with bad input and lost connections. We fixed the 63 problems they found. Nobody outside the project has tried it yet.
 - **Speed:** measured in Chrome set to act like a phone on slow 4G with a processor four times slower than our computer. The front page shows after about 1.4 seconds and the thief's first page after 1. A vault's page shows its top within a second, and is complete after 3.5 to 4. Taps and keys got their answer in at most 0.4 seconds.
 - **Testnet:** fifteen payments, seven calls and four changes in six vaults, with a fooled signer, a hidden answer, an attempt to be paid twice, a call that takes more than it says, a quantum-safe signer, and a backend that was killed halfway. Every attack of the thief demo was played there too. See [testnet.md](testnet.md).
-
 - **Other wallets:** a stand-in phone that uses WalletConnect's own library connected to the app and signed a testnet transaction, through a stand-in for WalletConnect's server. In Chrome, stand-ins for four extensions were found, one signed on testnet, and one that signed for the wrong network was refused.
+- **Reminders:** in Chrome on one computer, sent through Google's service. What we encrypt is exactly the example in the standard.
 
-Not tested yet: a real wallet, in a browser or on a phone, and WalletConnect's own server. The scripts sign with Stellar's own library, and the browser run with the app's test wallets. The four AI testers saw the app before it could make calls or change a vault. We checked those screens ourselves.
+Not tested yet: a real wallet, in a browser or on a phone, and WalletConnect's own server. Nor have reminders been tested on a phone, in another browser than Chrome, or by clicking on one. The scripts sign with Stellar's own library, and the browser run with the app's test wallets. The four AI testers saw the app before it could make calls or change a vault. We checked those screens ourselves.
 
 ## Choices
 
@@ -372,7 +381,7 @@ Not tested yet: a real wallet, in a browser or on a phone, and WalletConnect's o
 - Passkeys and contract accounts as signers. Signing a sentence needs an ordinary Stellar account, with a quantum-safe key next to it if wanted.
 - Contracts that take money through an allowance (`approve`), or in more than one step. The vault only approves transfers that the called contract makes directly.
 - Ledger. The device can sign these sentences, but the wallet kit refuses to ask it, so it needs its own adapter.
-- Email or message reminders for signers.
+- Reminders by e-mail or in a chat app.
 
 ## Order of work
 

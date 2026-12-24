@@ -14,6 +14,9 @@ import { Opener } from "./jobs/opener.ts";
 import { Runner } from "./jobs/runner.ts";
 import { Watcher } from "./jobs/watcher.ts";
 import { log } from "./log.ts";
+import { Push } from "./reminders/push.ts";
+import { ReminderStore } from "./reminders/reminder-store.ts";
+import { Reminders } from "./reminders/reminders.ts";
 import { SetupStore } from "./setups/setup-store.ts";
 import { Setups } from "./setups/setups.ts";
 import { StellarChanges } from "./stellar/changes.ts";
@@ -61,6 +64,9 @@ const games = new Games(
   { vaults, reader, wallets, drand: DRAND, now: clock, pause: 2_000 },
   config.THIEF_VAULTS,
 );
+const reminderStore = new ReminderStore(database);
+const push = new Push(reminderStore.pushKey(), config.CONTACT || null, clock);
+const reminders = new Reminders(reminderStore, push, vaults);
 
 const jobs = [
   every(4_000, "Watching vaults", () => watcher.tick()),
@@ -68,6 +74,7 @@ const jobs = [
   every(1_000, "Paying what waited", async () => runner.onTime.look()),
   every(30_000, "Looking after setups", () => keeper.tick()),
   every(1_000, "Playing the thief demo", async () => games.tick()),
+  every(2_000, "Reminding signers", () => reminders.tick()),
 ];
 accounts.prepare().catch((error: unknown) => log("No fee accounts yet", error));
 
@@ -76,7 +83,7 @@ if (!web) log(`There is no built app in ${config.WEB}, so only the API is served
 const phones = config.WALLETCONNECT_PROJECT_ID
   ? { projectId: config.WALLETCONNECT_PROJECT_ID, relay: config.WALLETCONNECT_RELAY }
   : null;
-const app = createApp(vaults, setups, games, live, visitor, web, phones);
+const app = createApp({ vaults, setups, games, reminders, live }, visitor, { web, phones });
 const server = serve({ fetch: app.fetch, port: config.PORT }, ({ port }) => {
   log(`Listening on http://localhost:${port}`);
 });

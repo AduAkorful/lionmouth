@@ -8,6 +8,7 @@ import { Dialog } from "../ui/dialog.tsx";
 import { disconnect, type Wallet } from "../wallet/index.ts";
 import { Button } from "../ui/button.tsx";
 import { useAccount } from "./account-context.tsx";
+import { useReminding } from "../reminders/remind-me.tsx";
 import { TestWallets } from "./test-wallets.tsx";
 import { Hint } from "../ui/hint.tsx";
 
@@ -15,6 +16,13 @@ const [XLM, USDC] = (["XLM", "USDC"] as const).map((name) =>
   ASSETS.find(({ code }) => code === name)!,
 ) as [KnownAsset, KnownAsset];
 export const CIRCLE_FAUCET = "https://faucet.circle.com";
+
+/** Why they can't be turned on here. */
+const NO_REMINDERS = {
+  blocked: "Blocked in your browser",
+  "home-screen": "Only from the home screen",
+  never: "Not in this browser",
+} as const;
 
 export const useBalances = (address: string | null) =>
   useQuery({
@@ -45,7 +53,8 @@ export function AccountDialog({ wallet, onClose }: { wallet: Wallet; onClose: ()
     enabled: wallet.quantumSafe !== undefined,
     staleTime: Infinity,
   });
-  const problem = account.error ?? getMoney.error ?? acceptUsdc.error;
+  const { reminding, change: setReminding } = useReminding(wallet.address);
+  const problem = account.error ?? getMoney.error ?? acceptUsdc.error ?? setReminding.error;
   const { data } = account;
   const unread = account.error ? "Unknown" : "Reading";
 
@@ -77,6 +86,22 @@ export function AccountDialog({ wallet, onClose }: { wallet: Wallet; onClose: ()
                 >
                   {acceptUsdc.isPending ? "Setting it up" : "Set up USDC"}
                 </Button>
+              )}
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Reminders on this device</th>
+            <td className="end">
+              {reminding === "on" || reminding === "off" ? (
+                <Button
+                  className="link"
+                  busy={setReminding.isPending}
+                  onClick={() => setReminding.mutate(reminding === "off")}
+                >
+                  {reminding === "on" ? "Turn off" : "Turn on"}
+                </Button>
+              ) : (
+                NO_REMINDERS[reminding]
               )}
             </td>
           </tr>

@@ -11,7 +11,8 @@
     "first-change": "node first-change.ts",
     "backend-payment": "node backend-payment.ts",
     "app-payment": "node app-payment.ts",
-    "app-change": "node app-change.ts"
+    "app-change": "node app-change.ts",
+    "app-reminders": "node app-reminders.ts"
   },
   "dependencies": {
     "@lionmouth/shared": "workspace:*",

@@ -8,6 +8,7 @@ import type { Person } from "../data/people.ts";
 import { sealedHash } from "../data/stellar.ts";
 import { byWhen, lengthInWords, whenOf } from "../data/time.ts";
 import { list } from "../data/words.ts";
+import { AddToCalendar, RemindMe } from "../reminders/remind-me.tsx";
 import { useNight } from "../rings/night.ts";
 import { Countdown, useNow } from "../ui/clock.tsx";
 import { CopyButton } from "../ui/copy.tsx";
@@ -83,6 +84,11 @@ export function SealedScreen({ question, revealed }: { question: QuestionView; r
             {lengthInWords(vault.wait)}, and any one signer can stop it.
           </p>
         )}
+        {mine && !isOpen && !due && (
+          <RemindMe wallet={me.wallet!}>
+            <AddToCalendar question={question} answered />
+          </RemindMe>
+        )}
         {late && (question.short || (stuck && me)) && (
           <div className="row centred">
             {question.short && (
@@ -106,8 +112,9 @@ export function SealedScreen({ question, revealed }: { question: QuestionView; r
         {mine && taking && missing.length > 0 && (
           <div className="note">
             <span>
-              Lionmouth doesn't send messages. Tell {list(missing.map(({ name }) => name))} to
-              answer before {byWhen(question.opensAt - SEALING_GAP, now)}.
+              Tell {list(missing.map(({ name }) => name))} to answer before{" "}
+              {byWhen(question.opensAt - SEALING_GAP, now)}. Lionmouth only reminds signers who
+              turned that on.
             </span>
             <CopyButton text={linkTo(vault.id, question.id)} className="btn slim line">
               Copy the link for them

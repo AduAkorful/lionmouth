@@ -74,6 +74,19 @@ export const answers = {
     } satisfies KeptAnswer),
 };
 
+/** Which wallets this device has reminders on for. The server has the same list. */
+interface KeptReminders {
+  wallets: string[];
+  /** Where the server reaches this browser, and when it was last told so. */
+  endpoint: string | null;
+  at: number;
+}
+
+export const reminded = {
+  all: () => read<KeptReminders>("reminders", { wallets: [], endpoint: null, at: 0 }),
+  keep: (reminders: KeptReminders) => write("reminders", reminders),
+};
+
 /** A payee made up by someone trying a vault alone, so that all the signers they play name the same. */
 export const standIns = {
   find: (vault: string) =>

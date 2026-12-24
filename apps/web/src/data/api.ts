@@ -7,6 +7,7 @@ import {
   type ErrorReply,
   type GameView,
   type JoinRequest,
+  type RemindersRequest,
   type SetupReply,
   type SettingsView,
   type SetupTerms,
@@ -115,6 +116,7 @@ export const api = {
   cancel: (id: string, code: string) => call<void>("DELETE", `/setups/${id}`, undefined, code),
   create: async (id: string, code: string) =>
     checkSetup(id, await call("POST", `/setups/${id}/vault`, undefined, code)),
+  remind: (request: RemindersRequest) => call<void>("PUT", "/reminders", request),
   startGame: () => call<GameView>("POST", "/thief"),
   game: (id: string) => call<GameView>("GET", `/thief/${id}`),
   attack: (id: string, request: AttackRequest) =>

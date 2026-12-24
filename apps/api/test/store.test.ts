@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { ReminderStore } from "../src/reminders/reminder-store.ts";
 import { SetupStore } from "../src/setups/setup-store.ts";
 import { openDatabase, together } from "../src/vaults/database.ts";
 import { savedTerms, Store } from "../src/vaults/store.ts";
@@ -35,10 +36,12 @@ async function aVault() {
 }
 
 /** Opens the database, does something with it, and closes it again. */
-async function using<T>(work: (store: Store, setups: SetupStore) => T): Promise<Awaited<T>> {
+async function using<T>(
+  work: (store: Store, setups: SetupStore, reminders: ReminderStore) => T,
+): Promise<Awaited<T>> {
   const database = openDatabase(path);
   try {
-    return await work(new Store(database), new SetupStore(database));
+    return await work(new Store(database), new SetupStore(database), new ReminderStore(database));
   } finally {
     database.close();
   }
@@ -51,18 +54,23 @@ describe("the database", () => {
     expect(await using((store) => store.readAt(VAULT))).toBe(10);
   });
 
-  it("starts its copy over when the tables have changed, but never loses a setup", async () => {
+  it("starts its copy over when the tables have changed, but never loses a setup or a device", async () => {
     const [terms, standing] = await aVault();
-    await using((store, setups) => {
+    const device = { endpoint: "https://push.example/1", p256dh: "p", auth: "a" };
+    const key = await using((store, setups, reminders) => {
       store.save(VAULT, terms, standing, [], 10);
+      reminders.add("G", device, 10);
       setups.add(SETUP, TERMS, new Uint8Array(32), 10, 100);
       setups.takeSeat(SETUP, 1, "G", "00", "ab");
       setups.addAttempt(SETUP, { vault: "C", until: 40 });
+      return reminders.pushKey();
     });
     const file = new DatabaseSync(path);
     file.exec("PRAGMA user_version = 99");
     file.close();
-    await using((store, setups) => {
+    await using((store, setups, reminders) => {
+      // With another key, every browser would refuse to hear from us again.
+      expect(reminders.pushKey()).toEqual(key);
       expect(store.readAt(VAULT)).toBeNull();
       expect(setups.find(SETUP, 20)?.terms).toEqual(TERMS);
       expect(setups.find(SETUP, 20)?.seats[1]).toMatchObject({
@@ -72,6 +80,11 @@ describe("the database", () => {
       });
       expect(setups.attempts(SETUP)).toEqual([{ vault: "C", until: 40 }]);
     });
+    const again = new DatabaseSync(path);
+    expect(again.prepare("SELECT wallet, endpoint FROM devices").all()).toEqual([
+      { wallet: "G", endpoint: device.endpoint },
+    ]);
+    again.close();
   });
 
   it("says so when the disk is full, and saves nothing", () => {

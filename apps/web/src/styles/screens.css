@@ -993,6 +993,29 @@ a.item:hover b {
   text-align: left;
 }
 
+.remind {
+  display: grid;
+}
+
+.wait > .remind {
+  justify-items: center;
+  text-align: center;
+}
+
+.wait > .remind > .row {
+  justify-content: center;
+}
+
+/* Still there for a screen reader before there is anything to say, but without a gap of their own. */
+.remind > .hint {
+  min-height: 0;
+}
+
+.remind > p:not(:empty, .hint),
+.remind > .hint:has(span:not(:empty)) {
+  margin-top: 10px;
+}
+
 /* Pages of text */
 .page {
   padding-top: clamp(20px, 5vh, 56px);

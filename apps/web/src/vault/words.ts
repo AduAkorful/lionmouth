@@ -42,7 +42,7 @@ export function seatWords(
   }[standingOf(question, person)];
 }
 
-/** What to send to the other signers, because Lionmouth has no way to reach them itself. */
+/** What to send to the other signers. Lionmouth itself only reaches those who turned on reminders. */
 export const linkToVault = (vault: string) => `${location.origin}/v/${vault}`;
 export const linkTo = (vault: string, question: number) => `${linkToVault(vault)}/q/${question}`;
 

@@ -60,7 +60,7 @@ export function outcomeOf(
   if (sealedBy.length < needed) {
     return {
       title: `Too few signed, so ${nothing}`,
-      says: `${least} If you ask again, tell the others: Lionmouth doesn't send messages.`,
+      says: `${least} If you ask again, tell the others: Lionmouth only reminds signers who turned that on.`,
     };
   }
   return {

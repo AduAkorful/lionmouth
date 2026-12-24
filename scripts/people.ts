@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { type Browser, chromium, type Page } from "playwright-core";
+import { type Browser, type BrowserContext, chromium, type Page } from "playwright-core";
 
 import { type Backend, killBackend, startBackend } from "./backend.ts";
 import { expect, say, step } from "./report.ts";
@@ -21,6 +21,11 @@ export interface App {
   origin: string;
   /** Someone with a computer of their own: nothing is shared between two of them. */
   newPerson(name: string): Promise<Page>;
+  /**
+   * The same with a profile on disk. Chrome shows notifications only to someone who has one, and nobody
+   * has to press Allow here.
+   */
+  newOwner(name: string): Promise<Page>;
 }
 
 /**
@@ -33,34 +38,47 @@ export async function withApp(use: (app: App) => Promise<void>): Promise<void> {
   const errors: string[] = [];
   let backend: Backend | null = null;
   let browser: Browser | null = null;
+  const profiles: BrowserContext[] = [];
   try {
     backend = await startBackend({ database: join(folder, "copy.db") });
     browser = await chromium.launch({ channel: "chrome" });
-    await use({ origin: backend.origin, newPerson: newPersonIn(browser, errors) });
+    const { origin } = backend;
+    const together = browser;
+    await use({
+      origin,
+      newPerson: async (name) => follow(await together.newContext(CALM), name, errors),
+      newOwner: async (name) => {
+        const options = { ...CALM, channel: "chrome" };
+        const profile = await chromium.launchPersistentContext(join(folder, name), options);
+        profiles.push(profile);
+        await profile.grantPermissions(["notifications"], { origin });
+        return follow(profile, name, errors);
+      },
+    });
     expect(
       errors.length === 0,
       `no errors in any browser${errors.map((e) => `\n    ${e}`).join("")}`,
     );
     say(`\nDone in ${Math.round((Date.now() - started) / 1000)} seconds.`);
   } finally {
-    await browser?.close();
+    await Promise.all([browser, ...profiles].map((one) => one?.close()));
     if (backend) await killBackend(backend);
     await rm(folder, { recursive: true });
   }
 }
 
-const newPersonIn =
-  (browser: Browser, errors: string[]) =>
-  async (name: string): Promise<Page> => {
-    const context = await browser.newContext({ reducedMotion: "reduce" });
-    const page = await context.newPage();
-    page.setDefaultTimeout(PATIENCE);
-    page.on("console", (message) => {
-      if (message.type() === "error") errors.push(`${name}: ${message.text()}`);
-    });
-    page.on("pageerror", (error) => errors.push(`${name}: ${error.message}`));
-    return page;
-  };
+const CALM = { reducedMotion: "reduce" } as const;
+
+/** Opens a page, and notes down whatever goes wrong in it. */
+async function follow(context: BrowserContext, name: string, errors: string[]): Promise<Page> {
+  const page = await context.newPage();
+  page.setDefaultTimeout(PATIENCE);
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(`${name}: ${message.text()}`);
+  });
+  page.on("pageerror", (error) => errors.push(`${name}: ${error.message}`));
+  return page;
+}
 
 /** Ama, Kofi and Esi create a vault together and put 1,000 XLM into it. It waits for a minute. */
 export async function createTogether(

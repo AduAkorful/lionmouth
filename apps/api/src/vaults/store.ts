@@ -21,7 +21,7 @@ const GRACE = 86_400;
 /** Stellar's servers can be a little behind, so only a reading from this long after the end is final. */
 const MARGIN = 60;
 /** The vault takes no more answers this long before they open. */
-const SEALING_GAP = 30;
+export const SEALING_GAP = 30;
 /** How many questions a vault's page gets, besides older ones that can still change. */
 export const SHOWN = 50;
 /** The most vaults in one person's list. */
@@ -36,18 +36,22 @@ const OPEN = "status IN ('asked', 'waiting')";
 /** Open, and we haven't seen how it ended. It may have been decided just before that. */
 const NO_END = `(${OPEN} AND questions.read_at < expires_at + ${MARGIN})`;
 /**
+ * Whether a wallet took its seat in a vault that was set up here, or asked, answered or stopped
+ * something in it. `wallet` is SQL.
+ */
+export const tookPart = (wallet: string) => `vaults.id IN (
+  SELECT vault FROM used WHERE used.wallet = ${wallet}
+  UNION
+  SELECT setups.vault FROM seats JOIN setups ON setups.id = seats.setup
+  WHERE seats.wallet = ${wallet}
+)`;
+/**
  * Whether a vault belongs to a wallet, which is the first parameter. The wallet must be one of its
- * signers now. But anyone can create a vault that names someone else's wallet, so that isn't enough. It
- * must also have taken its seat in a vault that was set up here, or have asked, answered or stopped
- * something itself.
+ * signers now. But anyone can create a vault that names someone else's wallet, so that isn't enough.
  */
 const BELONGS = `(
   EXISTS (SELECT 1 FROM json_each(vaults.terms, '$.signers') WHERE value ->> 'wallet' = ?1)
-  AND vaults.id IN (
-    SELECT vault FROM used WHERE wallet = ?1
-    UNION
-    SELECT setups.vault FROM seats JOIN setups ON setups.id = seats.setup WHERE seats.wallet = ?1
-  )
+  AND ${tookPart("?1")}
 )`;
 
 /** Everything about a vault but its questions and its money, as the app gets it. */
@@ -336,12 +340,19 @@ export class Store {
       .run(at, problem, short && JSON.stringify(short), ...keyOf(question));
   }
 
-  /** Vaults someone has looked at lately, or that have a question whose end we haven't seen. */
+  /**
+   * Vaults someone has looked at lately or wants to be reminded of, or that have a question whose end we
+   * haven't seen.
+   */
   followed(now: number): string[] {
     return this.#db
       .prepare(
         `SELECT id FROM vaults WHERE visited_at > ? OR EXISTS (
            SELECT 1 FROM questions WHERE vault = vaults.id AND ${NO_END}
+         ) OR EXISTS (
+           SELECT 1 FROM json_each(vaults.terms, '$.signers') AS signer
+           JOIN devices ON devices.wallet = signer.value ->> 'wallet'
+           WHERE ${tookPart("devices.wallet")}
          ) ORDER BY id`,
       )
       .all(now - FORGET_AFTER)

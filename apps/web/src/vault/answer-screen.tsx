@@ -6,6 +6,7 @@ import { draft as drafts } from "../data/keep.ts";
 import type { Person } from "../data/people.ts";
 import { whenOf } from "../data/time.ts";
 import { list, reasonOf } from "../data/words.ts";
+import { AddToCalendar, RemindMe } from "../reminders/remind-me.tsx";
 import { Button } from "../ui/button.tsx";
 import { Countdown } from "../ui/clock.tsx";
 import { CopyButton } from "../ui/copy.tsx";
@@ -201,10 +202,13 @@ export function AnswerScreen({ question, me }: { question: QuestionView; me: Per
           <Hint id={HINT} busy={step}>
             {hint}
           </Hint>
+          <RemindMe wallet={me.wallet!}>
+            <AddToCalendar question={question} answered={false} />
+          </RemindMe>
           {question.askedBy === me.wallet && others.length > 0 && (
             <div className="note">
               <span>
-                You asked for this. Lionmouth doesn't send messages, so tell{" "}
+                You asked for this. Lionmouth only reminds signers who turned that on, so tell{" "}
                 {list(others.map(({ name }) => name))}.
               </span>
               <CopyButton text={linkTo(vault.id, question.id)} className="btn slim line">

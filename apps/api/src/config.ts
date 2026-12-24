@@ -53,6 +53,11 @@ const Settings = z.object({
     .url({ protocol: /^wss?$/ })
     .default("wss://relay.walletconnect.org")
     .transform((url) => url.replace(/\/$/, "")),
+  /**
+   * Where the browsers' notification services can reach whoever runs this server, as `mailto:` or
+   * `https:`. They see it with every reminder. Apple takes none without it, so iPhones get none.
+   */
+  CONTACT: z.union([z.literal(""), z.url({ protocol: /^(mailto|https)$/ })]).default(""),
   /** Set to true only behind a proxy that adds each visitor's address to X-Forwarded-For. */
   BEHIND_PROXY: z.stringbool().default(false),
 });

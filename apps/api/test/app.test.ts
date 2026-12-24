@@ -83,7 +83,7 @@ describe("the web server", () => {
     const start = Date.UTC(2026, 11, 1);
     vi.useFakeTimers({ now: start, toFake: ["Date"] });
     let who = "a";
-    app = createApp(backend.vaults, backend.setups, backend.games, backend.live, () => who);
+    app = createApp(backend, () => who);
     const send = () => post(JSON.stringify({ transaction: "%" }));
     const sendAll = async () => {
       let count = 0;

@@ -337,7 +337,8 @@ export function AskScreen() {
           )}
           {me ? (
             <p className="says">
-              Lionmouth doesn't send messages, so tell the others once you have asked.
+              Lionmouth only reminds signers who turned that on, so tell the others once you have
+              asked.
             </p>
           ) : (
             <p className="hint">Only a signer of this multisig can ask the others.</p>

@@ -258,6 +258,11 @@
   margin-top: 36px;
 }
 
+/* Four go two by two, so that none is left alone. */
+.know dl:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(auto-fit, minmax(max(min(100%, 300px), 40%), 1fr));
+}
+
 .know dt {
   font-size: 19px;
   font-weight: 640;

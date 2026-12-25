@@ -274,14 +274,10 @@ const KNOW = [
   ],
   [
     "It runs on testnet",
-    "The contract hasn't been audited yet, so it holds test money only. You can get some for free in the app.",
+    "A multisig here holds test money only. You can get some for free in the app.",
   ],
   [
     "What it can't do",
     "If enough signers are fooled in the same way, or work together, their answers match. Even then it only reaches the payees and contracts on its lists. One signer alone can never make it do anything, but they could keep stopping whatever waits.",
-  ],
-  [
-    "What isn't there yet",
-    "Contracts that take money through an allowance don't work with a multisig yet.",
   ],
 ] as const;

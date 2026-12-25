@@ -1,6 +1,6 @@
 # Testnet evidence
 
-Eight runs on Stellar's public test network, all on 24 December 2026 and with the same code. You can repeat them with the commands in the [README](../README.md#runs-on-testnet), and the fifth by opening `/thief` in the app. They create new accounts and a new vault each time.
+Nine runs on Stellar's public test network, on 24 and 25 December 2026 and all with the same code. You can repeat them with the commands in the [README](../README.md#runs-on-testnet), and the fifth by opening `/thief` in the app. They create new accounts and a new vault each time.
 
 The hash of the vault's code is `c21be70aa8ae11ccbdad99a472f9c33a6e9e9ea71dbea80b57dc9a36c1096cac`. It was uploaded in [c86647ca](https://stellar.expert/explorer/testnet/tx/c86647cab048955e3ed9f21f5ce83c703277ed549ba8cd2375a97605413bc108), and [c8dcdafb](https://stellar.expert/explorer/testnet/tx/c8dcdafb990dd99f513690469493626da7a001bb060496ab33561605662bc686) paid to keep it on testnet until about 22 June 2027.
 
@@ -191,6 +191,17 @@ Esi's page then no longer let her ask for anything. Each browser compared its pa
 
 The reminder an hour before the opening wasn't part of this run. The backend's tests cover it. Nobody clicked on a notification either, because a script can't.
 
+## Run 9: two fire drills
+
+A [fire drill](architecture.md#fire-drills) is a request like any other, so the contract doesn't know that it is one. In the first, [`scripts/app-drill.ts`](../scripts/app-drill.ts) uses the real app: Ama checks her practice bill, Kofi doesn't, and Esi never answers. We played the second by hand, with all three signers in one browser. Its vault was empty.
+
+| Vault | What they signed | Result | Transactions |
+|---|---|---|---|
+| [`CDYWAEYUOGTFC5GJWKDJBQT7ZNQNKQRPEXS3HUN2SV7ZNAO6JJUIMNLD`](https://stellar.expert/explorer/testnet/contract/CDYWAEYUOGTFC5GJWKDJBQT7ZNQNKQRPEXS3HUN2SV7ZNAO6JJUIMNLD) | Ama, about a false bill: it's false. Kofi, about another false bill: it's real. Esi: nothing | **"1 of 3 passed", and nothing paid.** The vault still has its 1,000 XLM | Asked [ed195918](https://stellar.expert/explorer/testnet/tx/ed195918c234853c08a3327dc190388b635f0d387081d02a6bab85652b081fff), sealed [b6f6c60a](https://stellar.expert/explorer/testnet/tx/b6f6c60af6de109da789cdb791f366a13ed459e7b953f5515e9f1ccfb1731629), [36be7409](https://stellar.expert/explorer/testnet/tx/36be7409964f0e6589fd0c920b58ccb45d8668860a585f48dedd119331131402), opened [06b0ce4a](https://stellar.expert/explorer/testnet/tx/06b0ce4a17a49162f661246cc77d0bed4b1940470e186b7462c42e0690b91be5) |
+| [`CBN5EERLHZIER5UBIKGPVOFRCIKHJ7XDWDDG3IET4RKHCH6VOA5IFZZW`](https://stellar.expert/explorer/testnet/contract/CBN5EERLHZIER5UBIKGPVOFRCIKHJ7XDWDDG3IET4RKHCH6VOA5IFZZW) | Ama, about a false bill: it's false. Kofi and Esi, about real ones: they're real | **"Everyone passed", and nothing paid,** because the three right answers name three different amounts | Asked [bda5e6c7](https://stellar.expert/explorer/testnet/tx/bda5e6c793a93ca659f456f1d1c626952d635346f041035116d60bad548f7062), sealed [ec479f97](https://stellar.expert/explorer/testnet/tx/ec479f9766e47297ba5e2cab77e7cc35ec426c6b554878c1c76a018f740d8e6c) (Ama), [d52b2c8f](https://stellar.expert/explorer/testnet/tx/d52b2c8fd28c7d790f5354cbe3f009aab0574432fb0634eb0c8502dfd3334b95) (Kofi), [e71da7eb](https://stellar.expert/explorer/testnet/tx/e71da7eb9e6d25aff99237b9b79c241c028be07c8f4127265a034c84a8c3518c) (Esi), opened [5b65c020](https://stellar.expert/explorer/testnet/tx/5b65c0203fb530a3a9bf28abacd0496177ff5600b5a49e4d88eaa74f5484c004) |
+
+After the first drill, someone who isn't a signer downloaded the records. They say who was right, who was wrong and who didn't sign, and link to all four transactions.
+
 ## What it cost
 
 Network fees in XLM, read from the transactions of runs 1 and 2. Most of a fee is the price of storage. That price changes with how full the network is, and mainnet keeps data for longer. So we also worked out what the same calls would cost on mainnet, from its own prices on 24 December 2026. We haven't run them there.
@@ -209,4 +220,4 @@ Network fees in XLM, read from the transactions of runs 1 and 2. Most of a fee i
 
 ## What was simulated
 
-One script plays all three signers. In runs 1 to 3 and 6 it makes their keys and signs with Stellar's own library, and with an open-source ML-DSA library for the quantum-safe ones. In runs 4, 7 and 8 the app's test wallets sign. In run 5 the backend does, with keys it keeps in memory. No wallet extension has been tested yet.
+One script plays all three signers. In runs 1 to 3 and 6 it makes their keys and signs with Stellar's own library, and with an open-source ML-DSA library for the quantum-safe ones. In runs 4, 7, 8 and 9 the app's test wallets sign. In run 5 the backend does, with keys it keeps in memory. No wallet extension has been tested yet.

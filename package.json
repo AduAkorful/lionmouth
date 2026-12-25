@@ -21,6 +21,7 @@
     "testnet:backend": "pnpm run build && pnpm --filter @lionmouth/scripts run backend-payment",
     "testnet:app": "pnpm run build && pnpm --filter @lionmouth/scripts run app-payment",
     "testnet:app-change": "pnpm run build && pnpm --filter @lionmouth/scripts run app-change",
+    "testnet:app-drill": "pnpm run build && pnpm --filter @lionmouth/scripts run app-drill",
     "testnet:app-reminders": "pnpm run build && pnpm --filter @lionmouth/scripts run app-reminders"
   },
   "devDependencies": {

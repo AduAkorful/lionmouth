@@ -12,6 +12,7 @@
     "backend-payment": "node backend-payment.ts",
     "app-payment": "node app-payment.ts",
     "app-change": "node app-change.ts",
+    "app-drill": "node app-drill.ts",
     "app-reminders": "node app-reminders.ts"
   },
   "dependencies": {

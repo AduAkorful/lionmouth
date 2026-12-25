@@ -12,6 +12,8 @@ The answers stay locked until a set time, so nobody can see or copy anyone else'
 
 A multisig can only pay and call who is on its lists. The signers change those lists, and each other, in the same way: everyone writes the new address themselves. Such a change always waits, even if all of them agree, and a name can never come to mean another address. So a message that says "our bank details have changed" has to fool enough of them, and then stay unnoticed as well.
 
+Most teams never find out who checks before signing until it matters. So signers can hold a fire drill: everyone gets a practice bill, about half of them false, with an account that begins and ends like the real one. Then the team sees who answered, how fast, and who got it right. No money moves. And anyone can download a multisig's records: who asked, who signed what, when, and the proof on Stellar.
+
 Signers can also answer with a quantum-safe key (ML-DSA-65), which the contract checks itself. You can make one and sign with it on the front page, without a wallet.
 
 The name comes from the stone lions' mouths of Venice, letterboxes that took secret letters for the state.
@@ -28,10 +30,11 @@ The name comes from the stone lions' mouths of Venice, letterboxes that took sec
 | Backend: pays fees, opens answers on time, live updates | Works on testnet |
 | App: front page, creating multisigs, inviting signers, paying, calling, changing a multisig | Works on testnet, with test wallets |
 | Reminders on a signer's own device, and a calendar entry | Works in Chrome on a computer. No phone has been tested yet |
+| Fire drills, and records to download | Works on testnet |
 | Thief demo: anyone can try to rob a multisig, without a wallet | Works on testnet. We play the signers |
 | Daily allowance, suppliers joining with a code | Not built yet |
 
-Real payments and contract calls, a fooled signer, a signer who hides their answer, a call that asks for more money than it said, a thief who fights for a stolen key's place, and a backend that was killed halfway are recorded in [docs/testnet.md](docs/testnet.md), with a link to each transaction. The contract has not been audited, and no real wallet, in a browser or on a phone, has been tested yet, so don't put real money in it.
+Real payments and contract calls, a fooled signer, a signer who hides their answer, a call that asks for more money than it said, a thief who fights for a stolen key's place, a fire drill, and a backend that was killed halfway are recorded in [docs/testnet.md](docs/testnet.md), with a link to each transaction. The contract has not been audited, and no real wallet, in a browser or on a phone, has been tested yet, so don't put real money in it.
 
 How it works, and what can go wrong, is in [docs/architecture.md](docs/architecture.md).
 
@@ -135,6 +138,12 @@ Or have three people turn on reminders. They arrive through Google's notificatio
 
 ```bash
 pnpm testnet:app-reminders
+```
+
+Or have three people hold a fire drill, in which one of them gets it wrong. It takes about five minutes:
+
+```bash
+pnpm testnet:app-drill
 ```
 
 ## What is where

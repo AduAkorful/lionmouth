@@ -2,7 +2,14 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
-import { accountKey, completeCall, type Key, PatientServer, VaultClient } from "@lionmouth/shared";
+import {
+  accountKey,
+  completeCall,
+  EXPLORER,
+  type Key,
+  PatientServer,
+  VaultClient,
+} from "@lionmouth/shared";
 import {
   Account,
   Address,
@@ -27,7 +34,6 @@ export const NETWORK = {
 /** XLM's own contract. Its address follows from the network, so it is worked out, never typed in. */
 export const XLM = Asset.native().contractId(NETWORK.networkPassphrase);
 
-const EXPLORER = "https://stellar.expert/explorer/testnet";
 const BUILT = new URL("../target/wasm32v1-none/release/", import.meta.url);
 const CODE = { vault: "lionmouth_vault.wasm", "example pool": "lionmouth_example_pool.wasm" };
 

@@ -336,7 +336,7 @@ function SeatAction(props: {
   }
   if (joined) {
     return alone && wallet?.kind === "test" && !keptFor ? (
-      <Button className="link" busy={busy !== null} onClick={() => onJoin(true)}>
+      <Button className="link" waiting={busy !== null} onClick={() => onJoin(true)}>
         Sign as them too<span className="hidden">: {name}</span>
       </Button>
     ) : (
@@ -347,7 +347,7 @@ function SeatAction(props: {
   return (
     <Button
       className="btn slim"
-      busy={busy !== null}
+      waiting={busy !== null}
       onClick={() => (wallet ? join() : connect({ name, then: join }))}
     >
       That's me<span className="hidden">: {name}</span>

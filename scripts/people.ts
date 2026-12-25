@@ -80,11 +80,14 @@ async function follow(context: BrowserContext, name: string, errors: string[]): 
   return page;
 }
 
-/** Ama, Kofi and Esi create a vault together and put 1,000 XLM into it. It waits for a minute. */
+/**
+ * Ama, Kofi and Esi create a vault together and put 1,000 XLM into it. It waits for a minute. It can
+ * pay Acme, unless `payee` is false.
+ */
 export async function createTogether(
   origin: string,
   people: Record<(typeof SIGNERS)[number], Page>,
-  { contract = false } = {},
+  { payee = true, contract = false } = {},
 ): Promise<string> {
   const { Ama: ama } = people;
   step("Ama writes the terms of a new multisig");
@@ -97,9 +100,11 @@ export async function createTogether(
   await ama.getByLabel("2 of 3").check();
   await ama.getByLabel("1 minute").check();
   await press(ama, "Continue");
-  await press(ama, "Make a test payee");
-  // It exists on Stellar once its address is filled in.
-  await ama.locator('input[value="Acme"]').waitFor({ timeout: PATIENCE });
+  if (payee) {
+    await press(ama, "Make a test payee");
+    // It exists on Stellar once its address is filled in.
+    await ama.locator('input[value="Acme"]').waitFor({ timeout: PATIENCE });
+  }
   if (contract) await press(ama, "Add a test contract");
   await press(ama, "Continue");
   await press(ama, "Make the invite link");

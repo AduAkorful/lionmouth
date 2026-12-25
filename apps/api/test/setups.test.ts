@@ -324,6 +324,20 @@ describe("creating the vault", () => {
     for (const name of NAMES) expect((await listed(name)).map((v) => v.id)).toEqual([vault]);
   });
 
+  it("needs nobody to pay and nothing to call", async () => {
+    const terms = { ...TERMS, payees: [], contracts: [] };
+    const { id, code } = await propose(terms);
+    for (const [seat, name] of NAMES.entries()) {
+      await result(ask("POST", `/setups/${id}/seats`, joining(id, seat, keys[name], terms)));
+    }
+    const vault = vaultOf(await create(id, code))!;
+    expect(stellar.others.get(vault)).toMatchObject({ payees: [], settings: { contracts: [] } });
+    expect(await (await ask("GET", `/vaults/${vault}`)).json()).toMatchObject({
+      payees: [],
+      contracts: [],
+    });
+  });
+
   it("creates one vault however often it is asked", async () => {
     const { id, code } = await ready();
     const [first, second] = await Promise.all([create(id, code), create(id, code)]);

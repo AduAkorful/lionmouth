@@ -21,7 +21,17 @@ import { deedOf, happens, headlineOf, moneyOut, nounOf, onlyPays } from "./actio
 import { drillOf, scoreOf } from "./drill.ts";
 import { Holdings } from "./holdings.tsx";
 import { agreedParts, partsOf, seedOf } from "./question-parts.ts";
-import { answerOf, hasSealed, isStuck, stageOf, standingOf, tallyOf, wasOpened } from "./tally.ts";
+import {
+  answerOf,
+  hasEmptyLists,
+  hasSealed,
+  isStuck,
+  needsFirstStep,
+  stageOf,
+  standingOf,
+  tallyOf,
+  wasOpened,
+} from "./tally.ts";
 import { hereAt, useVaultHere, type VaultHere } from "./vault-context.tsx";
 import { cantAct, changedAt, isHeldUp, isWaiting, seatWords, tooFew } from "./words.ts";
 
@@ -66,9 +76,14 @@ export function RequestsScreen() {
   const news = [...waiting, ...settled.slice(0, 1)].map(
     (question) => `${question.label}: ${newsOf(question, here)}`,
   );
+  /** Before anything else, the signers have to agree on whom it can pay or what it can call. */
+  const isBare = hasEmptyLists(vault);
   /** A vault that can only pay is of no use without money. A call often needs none. */
   const needsMoney =
-    isNew && vault.contracts.length === 0 && vault.assets.every(({ balance }) => balance === "0");
+    isNew &&
+    !isBare &&
+    vault.contracts.length === 0 &&
+    vault.assets.every(({ balance }) => balance === "0");
 
   return (
     <main>
@@ -118,9 +133,23 @@ export function RequestsScreen() {
         </section>
       )}
 
-      {isNew && (
+      {needsFirstStep(vault) && (
         <section className="empty">
-          {needsMoney ? (
+          {isBare ? (
+            <>
+              <h2>It can't pay anyone yet</h2>
+              <p className="soft">
+                {me
+                  ? "Ask the signers to add the first payee or contract. Each of them writes in the address."
+                  : "Its signers haven't added a payee or a contract."}
+              </p>
+              {me && (
+                <Link href="/ask?about=change" className="btn">
+                  Ask the signers
+                </Link>
+              )}
+            </>
+          ) : needsMoney ? (
             <>
               <h2>The multisig is empty</h2>
               <p className="soft">Put some money in, then ask the signers for the first payment.</p>

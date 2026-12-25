@@ -16,6 +16,7 @@ import { CopyButton } from "../ui/copy.tsx";
 import { Hint, useHint } from "../ui/hint.tsx";
 import { usePage } from "../ui/page.ts";
 import { QrCode } from "../ui/qr.tsx";
+import { Slowly } from "../ui/slowly.tsx";
 import type { Wallet } from "../wallet/index.ts";
 import { Holdings } from "./holdings.tsx";
 import { useVaultHere } from "./vault-context.tsx";
@@ -202,7 +203,7 @@ function Deposit({ wallet }: { wallet: Wallet }) {
           )
         )}
       </div>
-      <Hint id="deposit-hint" busy={step}>
+      <Hint id="deposit-hint" busy={step ?? (getMoney.isPending && <Slowly />)}>
         {hint ?? (getMoney.error && reasonOf(getMoney.error))}
       </Hint>
       {/* Always here, because only what appears inside it is read out. */}

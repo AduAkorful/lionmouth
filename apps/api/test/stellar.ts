@@ -592,7 +592,6 @@ function make(vault: FakeVault, change: VaultChange): void {
 
 /** The vault's constructor. It takes any token under any code. */
 function construct({ assets, payees, ...rest }: NewVault): Omit<VaultTerms, "ledger"> {
-  if (payees.length + rest.contracts.length === 0) throw refusal("NothingToDo");
   return {
     settings: { ...rest, assets: assets.map((asset) => ({ ...asset, decimals: 7 })) },
     payees,

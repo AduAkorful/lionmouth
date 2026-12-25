@@ -34,6 +34,14 @@ export function RulesScreen() {
       `It waits ${wait} if anything is off`,
       `If every signer signs the same answer, it acts at once. If enough match but someone differs or doesn't sign, it waits ${wait}, and any one signer can stop it.`,
     ],
+    ...(!canPay && !canCall
+      ? [
+          [
+            "No money can leave yet",
+            "Its signers haven't added a payee or a contract, so there is nowhere it could go.",
+          ] as const,
+        ]
+      : []),
     ...(canPay
       ? [
           [

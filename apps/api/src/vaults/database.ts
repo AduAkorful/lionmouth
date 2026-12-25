@@ -3,10 +3,10 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 /**
- * Raise this when the copy's tables change, or the rules for what may be in them. The old copy is then
- * thrown away and rebuilt.
+ * Raise this when the copy's tables change, or the rules for what may be in them, such as the code
+ * that vaults have to run. The old copy is then thrown away and rebuilt.
  */
-export const VERSION = 10;
+export const VERSION = 11;
 /** Marks the file as ours ("LION"), so we never clear a database that belongs to something else. */
 const APPLICATION = 0x4c494f4e;
 

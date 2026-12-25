@@ -20,7 +20,7 @@ pub enum Error {
     AssetNotSupported = 6,
     /// A vault can't be its own payee.
     PayeeNotAllowed = 7,
-    /// A new vault needs at least one payee or contract. A change has to change something.
+    /// A change has to change something.
     NothingToDo = 8,
     /// A contract on the list doesn't exist, or is the vault itself.
     ContractNotAllowed = 9,

@@ -22,7 +22,7 @@ import { Names, Ring, Seats } from "../ui/ring.tsx";
 import { Unbroken } from "../ui/unbroken.tsx";
 import { madeKey } from "../wallet/index.ts";
 import type { Changing } from "./change-answer.tsx";
-import { isAboutChange, isLate, leakIn } from "./tally.ts";
+import { hasEmptyLists, isAboutChange, isLate, leakIn } from "./tally.ts";
 import { useVaultHere } from "./vault-context.tsx";
 import { changedAt } from "./words.ts";
 
@@ -144,9 +144,14 @@ export function AskScreen() {
   const [, go] = useLocation();
   const search = new URLSearchParams(useSearch());
   const again = search.get("label");
-  /** Whoever comes from a list or the signers wants to change them, and not to pay anyone. */
+  /**
+   * Whoever comes from a list or the signers wants to change them, and not to pay anyone. With empty
+   * lists there is nothing else to ask for.
+   */
   const changes =
-    ["change", "key"].includes(search.get("about") ?? "") || isAboutChange(again ?? "");
+    ["change", "key"].includes(search.get("about") ?? "") ||
+    isAboutChange(again ?? "") ||
+    hasEmptyLists(vault);
   /** A signer wants the others to add the key that their own wallet makes. */
   const addsKey =
     me !== null && !me.hasKey && (search.get("about") === "key" || again === keyName(me.name));

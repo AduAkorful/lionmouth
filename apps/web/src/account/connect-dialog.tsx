@@ -9,6 +9,7 @@ import { Dialog } from "../ui/dialog.tsx";
 import { Face } from "../ui/face.tsx";
 import { Hint, useHint } from "../ui/hint.tsx";
 import { QrCode } from "../ui/qr.tsx";
+import { Slowly } from "../ui/slowly.tsx";
 import {
   backToPhone,
   canUsePhones,
@@ -151,7 +152,7 @@ export function ConnectDialog({ why, onClose }: { why: Connecting; onClose: () =
           busy={busy}
           onMake={(name) => void attempt(view, () => makeTestWallet(name))}
         />
-        <Hint busy={busy ? "Making it and asking for test money." : null}>{problem}</Hint>
+        <Hint busy={busy && <Slowly>Making it and asking for test money.</Slowly>}>{problem}</Hint>
         <TestWallets title="Made before" onSwitch={done} />
       </Popup>
     );

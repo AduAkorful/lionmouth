@@ -28,6 +28,7 @@ import { Face } from "../ui/face.tsx";
 import { Field, Pick } from "../ui/field.tsx";
 import { Headline } from "../ui/money.tsx";
 import { ContractCheck, PayeeCheck } from "../ui/place-check.tsx";
+import { Slowly } from "../ui/slowly.tsx";
 import {
   findTestWallet,
   makeSpareWallet,
@@ -558,7 +559,8 @@ function StandIn({ kind, set }: Pick<PartProps, "kind" | "set">) {
       Trying this alone?{" "}
       <Button className="link" busy={make.isPending} onClick={() => make.mutate()}>
         {make.isPending ? `Making a test ${what}` : `Use a test ${what}`}
-      </Button>
+      </Button>{" "}
+      <span role="status">{make.isPending && <Slowly />}</span>
       {make.error && ` ${reasonOf(make.error)}`}
     </p>
   );

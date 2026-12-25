@@ -1,7 +1,8 @@
 /**
  * Four people use the real app, each in their own browser, on Stellar's test network. Three of them
- * share a vault. They let it pay someone new, and give the place of one of them to the fourth, who then
- * signs a payment. At the end another one gets a quantum-safe key and keeps their wallet.
+ * share a vault that can't pay anyone yet. They add its first payee, and give the place of one of them
+ * to the fourth, who then signs a payment. At the end another one gets a quantum-safe key and keeps
+ * their wallet.
  *
  * It needs Chrome, and the app has to be built first. Their test wallets are made by the app, and are
  * gone when the browser closes.
@@ -30,7 +31,7 @@ say("Changing a multisig in four browsers, on Stellar testnet. This takes about 
 await withApp(async ({ origin, newPerson }) => {
   const [ama, kofi, esi, yaw] = await Promise.all(["Ama", "Kofi", "Esi", "Yaw"].map(newPerson));
   const people = { Ama: ama!, Kofi: kofi!, Esi: esi!, Yaw: yaw! };
-  const vault = await createTogether(origin, people);
+  const vault = await createTogether(origin, people, { payee: false });
   const home = `${origin}/v/${vault}`;
   const kwik = (await newAccount()).publicKey();
 
@@ -42,9 +43,12 @@ await withApp(async ({ origin, newPerson }) => {
   await press(people.Yaw, "Make it");
   const wallet = await codesOf(people.Yaw, "Yaw");
 
-  step("Ama and Kofi each ask for a change, from the list it is about");
-  const add = await askFor(people.Ama, `${home}/allowed`, "Add Kwik Print");
-  const replace = await askFor(people.Kofi, `${home}/signers`, "Replace Esi");
+  step("It can't pay anyone yet, so Ama asks for the first payee. Kofi asks for another signer");
+  await people.Ama.goto(home);
+  await people.Ama.getByRole("heading", { name: "It can't pay anyone yet" }).waitFor();
+  const add = await askFor(people.Ama, "Ask the signers", "Add Kwik Print");
+  await people.Kofi.goto(`${home}/signers`);
+  const replace = await askFor(people.Kofi, "Ask for a change", "Replace Esi");
   await people.Esi.goto(`${home}/ask`);
   const refund = await ask(people.Esi, "Lamps", "In an hour");
 
@@ -186,9 +190,9 @@ async function codesOf(page: Page, name: string): Promise<{ address: string; key
   return { address, key };
 }
 
-async function askFor(page: Page, from: string, label: string): Promise<string> {
-  await page.goto(from);
-  await page.getByRole("link", { name: "Ask for a change" }).click();
+/** Asks for a change with the one link that the page has for it. */
+async function askFor(page: Page, link: string, label: string): Promise<string> {
+  await page.getByRole("link", { name: link }).click();
   const question = await ask(page, label);
   say(`  "${label}"`);
   return question;

@@ -257,6 +257,34 @@ button:disabled {
   cursor: default;
 }
 
+/* One that is at work mustn't look like one that is switched off. */
+.btn[data-busy] {
+  opacity: 0.75;
+}
+
+.link[data-busy] {
+  opacity: 1;
+  text-decoration: none;
+}
+
+:is(.btn, .link)[data-busy]::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  border: 2px solid;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: turn 0.9s linear infinite;
+}
+
+.link[data-busy]::before {
+  margin-right: 0.5em;
+  vertical-align: -0.12em;
+}
+
 .btn:focus-visible {
   border-radius: 99px;
 }
@@ -293,6 +321,11 @@ button:disabled {
   flex-wrap: wrap;
   gap: 12px 20px;
   align-items: center;
+}
+
+/* It has to be on the page before it says something, but shouldn't take a line of its own until then. */
+.row > [role="status"]:empty {
+  position: absolute;
 }
 
 .key {

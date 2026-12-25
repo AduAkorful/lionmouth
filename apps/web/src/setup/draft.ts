@@ -1,7 +1,5 @@
 import { flawInTerms, neededRange, type SetupTerms } from "@lionmouth/shared";
 
-import { StrKey } from "@stellar/stellar-sdk";
-
 import { draft } from "../data/keep.ts";
 
 const HOUR = 3_600;
@@ -79,9 +77,6 @@ export const termsOf = ({
   })),
 });
 
-/** Stands in for payees that haven't been asked for yet, so the rest can be checked already. */
-const PLACEHOLDER = { name: "Payee", wallet: StrKey.encodeEd25519PublicKey(new Uint8Array(32)) };
-
 export const STEPS = ["people", "rule", "money", "review"] as const;
 export type Step = (typeof STEPS)[number];
 
@@ -111,7 +106,7 @@ export function checkStep(step: Step, draft: VaultDraft): Problem | null {
       const field = fieldOf("signers", nameless, "name");
       return { says: `Signer ${nameless + 1} needs a name.`, field };
     }
-    const rest = { wait: DAY, assets: ["XLM"], payees: [PLACEHOLDER], contracts: [] };
+    const rest = { wait: DAY, assets: ["XLM"], payees: [], contracts: [] };
     const flaw = flawIn({ ...terms, ...rest }, draft);
     // With the rest filled in, anything about the vault as a whole can only be its name.
     return flaw && { ...flaw, field: flaw.field ?? VAULT_NAME };

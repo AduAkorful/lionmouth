@@ -12,6 +12,7 @@ import { QuantumSafeKey } from "./quantum-safe-key.tsx";
 import { useReminding } from "../reminders/remind-me.tsx";
 import { TestWallets } from "./test-wallets.tsx";
 import { Hint } from "../ui/hint.tsx";
+import { Slowly } from "../ui/slowly.tsx";
 
 const [XLM, USDC] = (["XLM", "USDC"] as const).map((name) =>
   ASSETS.find(({ code }) => code === name)!,
@@ -112,7 +113,7 @@ export function AccountDialog({ wallet, onClose }: { wallet: Wallet; onClose: ()
           <span>This wallet is empty, so Stellar doesn't know it yet. Get test XLM first.</span>
         </p>
       )}
-      <Hint>{problem && reasonOf(problem)}</Hint>
+      <Hint busy={getMoney.isPending && <Slowly />}>{problem && reasonOf(problem)}</Hint>
       <div className="row">
         <Button className="btn slim" busy={getMoney.isPending} onClick={() => getMoney.mutate()}>
           {getMoney.isPending ? "Asking for test XLM" : "Get test XLM"}

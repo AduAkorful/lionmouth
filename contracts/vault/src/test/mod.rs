@@ -8,8 +8,8 @@ use soroban_sdk::{vec, Address, Bytes, BytesN, Env, String, Vec};
 use self::pool::{Pool, PoolClient};
 use crate::sentence::{self, Context};
 use crate::{
-    Action, Answer, Contract, Key, NewAsset, Payee, Payment, Rules, Signature, Signer, Vault,
-    VaultClient,
+    Action, Answer, Contract, Key, NewAsset, Payee, Payment, Rules, Settings, Signature, Signer,
+    Vault, VaultClient,
 };
 
 mod asking;
@@ -195,6 +195,33 @@ impl World {
             acme,
             pool,
             env,
+        }
+    }
+
+    /// The same signers and money, but nobody to pay and nothing to call.
+    fn without_lists() -> Self {
+        let world = Self::new();
+        let env = &world.env;
+        let Settings {
+            name,
+            signers,
+            rules,
+            ..
+        } = world.vault.settings();
+        let assets = vec![
+            env,
+            NewAsset {
+                code: world.text("USDC"),
+                token: world.token.address.clone(),
+            },
+        ];
+        let (payees, contracts) = (Vec::<Payee>::new(env), Vec::<Contract>::new(env));
+        let vault = env.register(Vault, (name, signers, rules, assets, payees, contracts));
+        StellarAssetClient::new(env, &world.token.address).mint(&vault, &FUNDS);
+        world.pool.appoint(&vault);
+        World {
+            vault: VaultClient::new(env, &vault),
+            ..world
         }
     }
 

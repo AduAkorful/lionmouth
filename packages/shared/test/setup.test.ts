@@ -67,6 +67,7 @@ describe("checkTerms", () => {
     ["the most contracts", { contracts: contracts(20) }],
     ["nobody to pay, but something to call", { payees: [] }],
     ["nothing to call, but someone to pay", { contracts: [] }],
+    ["nobody to pay and nothing to call", { payees: [], contracts: [] }],
     ["a signer who is also a payee", { payees: [{ name: "Ama", wallet: wallet(1) }] }],
   ])("accepts %s", (_, change) => expect(checkTerms({ ...TERMS, ...change })).toBeNull());
 
@@ -88,7 +89,6 @@ describe("checkTerms", () => {
     ["no assets", { assets: [] }, "at least one asset"],
     ["an unknown asset", { assets: ["XLM", "DOGE"] }, "at least one asset"],
     ["an asset twice", { assets: ["XLM", "XLM"] }, "listed twice"],
-    ["nothing to do", { payees: [], contracts: [] }, "someone it can pay or a contract"],
     ["21 payees", { payees: payees(21) }, "up to 20 payees"],
     ["21 contracts", { contracts: contracts(21) }, "up to 20 contracts"],
     ["a nameless signer", { signers: [ama, kofi, { ...esi, name: " " }] }, '" "'],

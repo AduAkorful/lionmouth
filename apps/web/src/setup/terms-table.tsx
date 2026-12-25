@@ -41,6 +41,12 @@ export function TermsTable({ terms, signers = true }: { terms: SetupTerms; signe
           <th scope="row">Holds</th>
           <td>{list(terms.assets)}</td>
         </tr>
+        {terms.payees.length + terms.contracts.length === 0 && (
+          <tr>
+            <th scope="row">Can pay</th>
+            <td>Nobody, until the signers add a payee or a contract</td>
+          </tr>
+        )}
         {terms.payees.length > 0 && (
           <tr>
             <th scope="row">Can only pay</th>

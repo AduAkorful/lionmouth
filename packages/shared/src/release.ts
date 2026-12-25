@@ -2,7 +2,7 @@
  * The hash of the vault's code. The backend and the app only work with vaults that run it, because a
  * vault's code decides what every call to it means.
  */
-export const VAULT_CODE = "6e4a7d7c9a7b9e8e7406773eae5f265b1b09f668b70baac8be4d1ae2dec369c7";
+export const VAULT_CODE = "298d75b00bd6c5e0197ee9543eee09a464a93e4e48965fb821a1a4c229c36748";
 
 /**
  * A small lending pool on the test network to try calls with, built from `contracts/example-pool`.

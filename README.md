@@ -14,7 +14,7 @@ Here there is nothing to approve. A request only says what it is about, such as 
 
 The answers stay locked until a set time, so nobody can see or copy anyone else's. If everyone wrote the same, it happens at once. If enough match but not all, it waits, and any one signer can stop it. If too few match, nothing happens and everyone sees who differed.
 
-A multisig can only pay and call who is on its lists. The signers change those lists, and each other, in the same way: everyone writes the new address themselves. Such a change always waits, even if all of them agree, and a name can never come to mean another address. So a message that says "our bank details have changed" has to fool enough of them, and then stay unnoticed as well.
+A multisig can only pay and call who is on its lists, which can start empty. The signers change those lists, and each other, in the same way: everyone writes the new address themselves. Such a change always waits, even if all of them agree, and a name can never come to mean another address. So a message that says "our bank details have changed" has to fool enough of them, and then stay unnoticed as well.
 
 Most teams never find out who checks before signing until it matters. So signers can hold a fire drill: everyone gets a practice bill, about half of them false, with an account that begins and ends like the real one. Then the team sees who answered, how fast, and who got it right. No money moves. And anyone can download a multisig's records: who asked, who signed what, when, and the proof on Stellar.
 
@@ -43,17 +43,17 @@ How it works, and what can go wrong, is in [docs/architecture.md](docs/architect
 
 ## See it on Stellar
 
-This multisig was run on the hosted app, by three signers with test wallets, each in their own browser: [`CCVGIX73UG2O2J7CUC2P3CLM544DFRQ3IMVMHLQZKGN3EUNUMGK72YJU`](https://stellar.expert/explorer/testnet/contract/CCVGIX73UG2O2J7CUC2P3CLM544DFRQ3IMVMHLQZKGN3EUNUMGK72YJU). You can also [open it in the app](https://lionmouth.vercel.app/v/CCVGIX73UG2O2J7CUC2P3CLM544DFRQ3IMVMHLQZKGN3EUNUMGK72YJU).
+This multisig was run by three signers with test wallets, each in their own browser: [`CAHBTSM2TGUPNMTH4LVXYJCPZYG7KGAMKMHMXE6HDDVT2GGRVUTN4GP2`](https://stellar.expert/explorer/testnet/contract/CAHBTSM2TGUPNMTH4LVXYJCPZYG7KGAMKMHMXE6HDDVT2GGRVUTN4GP2). You can also [open it in the app](https://lionmouth.vercel.app/v/CAHBTSM2TGUPNMTH4LVXYJCPZYG7KGAMKMHMXE6HDDVT2GGRVUTN4GP2).
 
 | What happened | Transaction |
 |---|---|
-| All three wrote the same payment, and it was paid at once | [be06d06a](https://stellar.expert/explorer/testnet/tx/be06d06a8fd61056d8b2ee80b1614c4dca02536ee7fea33d28ffbfdc25d53c14) |
-| One of them wrote something else, so it waited, and was then paid | [18775a67](https://stellar.expert/explorer/testnet/tx/18775a67c74dbc0e3cb00d4b05166f513feeed03fc3ca2c66c0f3a0090884442) |
-| One of them wrote something else and stopped it, so nothing was paid | [96153aa0](https://stellar.expert/explorer/testnet/tx/96153aa0280b660f5ebdc5a67e9b0be96709b152a182084076ebb9689b1f1789) |
-| All three wrote the same contract call, and it ran | [d51d6d84](https://stellar.expert/explorer/testnet/tx/d51d6d841705c4b3e9f8c217722769de311981e990b1de85a6d11bfa6137b15c) |
-| A signer handed in an answer signed with a quantum-safe key as well | [42d3b037](https://stellar.expert/explorer/testnet/tx/42d3b0376d7e775797d887518220f1c43d63332c72182591058ca1eade2d6e79) |
+| All three wrote the same payment, and it was paid at once | [3e16a5d9](https://stellar.expert/explorer/testnet/tx/3e16a5d912844ab800faaddf6b8b8dacb15c2b8e6e11332b54e5432da8595099) |
+| One of them wrote something else, so it waited, and was then paid | [046ba7f5](https://stellar.expert/explorer/testnet/tx/046ba7f5e301e02f53568efb6f9a002397060e15026df63d8c17668762b0af41) |
+| One of them wrote something else and stopped it, so nothing was paid | [a5f206a4](https://stellar.expert/explorer/testnet/tx/a5f206a44bc88bd37b8d18c96263314dc702c45095cb61a462a47a199b0c5c95) |
+| All three wrote the same contract call, and it ran | [6b1cb50a](https://stellar.expert/explorer/testnet/tx/6b1cb50a38349ef19b75588f728797b5c200351b964cc877e94084f3b5b1ec98) |
+| A signer handed in an answer signed with a quantum-safe key as well | [265b70b2](https://stellar.expert/explorer/testnet/tx/265b70b2575a9e351ca0864052fa1cac476c06e2062f3ed903be0296002db69c) |
 
-Every multisig runs the same code. Its hash is `6e4a7d7c9a7b9e8e7406773eae5f265b1b09f668b70baac8be4d1ae2dec369c7`, and it was uploaded in [48b763ff](https://stellar.expert/explorer/testnet/tx/48b763fff283ccc608f5cae8c6a3327667b319bdf840cc936b00a3e49f873676).
+Every multisig runs the same code. Its hash is `298d75b00bd6c5e0197ee9543eee09a464a93e4e48965fb821a1a4c229c36748`, and it was uploaded in [dc61a89f](https://stellar.expert/explorer/testnet/tx/dc61a89f99ab683542cdb52c910142255f381b19aaba6b2a87673baea6167fc1).
 
 ## How to run
 

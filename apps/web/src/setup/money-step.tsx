@@ -6,6 +6,7 @@ import { reasonOf } from "../data/words.ts";
 import { Button } from "../ui/button.tsx";
 import { Hint } from "../ui/hint.tsx";
 import { ContractCheck, PayeeCheck } from "../ui/place-check.tsx";
+import { Slowly } from "../ui/slowly.tsx";
 import { makeTestPayee } from "../wallet/index.ts";
 import { fieldOf, isEmpty, person, type PersonDraft, type VaultDraft } from "./draft.ts";
 import { Field, type FieldStepProps } from "./step.tsx";
@@ -22,8 +23,8 @@ export function MoneyStep({ draft, onChange, wrong }: FieldStepProps) {
   return (
     <>
       <p>
-        A multisig needs at least one payee or one contract. Its signers can add and remove more
-        later, if enough of them agree.
+        Payees and contracts can wait. The signers can add and remove them later, if enough of them
+        agree.
       </p>
       <fieldset>
         <legend>The money it holds</legend>
@@ -54,9 +55,10 @@ export function MoneyStep({ draft, onChange, wrong }: FieldStepProps) {
         onChange={(payees) => onChange({ ...draft, payees })}
         example={
           <Button className="link" busy={makePayee.isPending} onClick={() => makePayee.mutate()}>
-            {makePayee.isPending ? "Making a test payee" : "Make a test payee"}
+            {makePayee.isPending ? "Making it" : "Make a test payee"}
           </Button>
         }
+        busy={makePayee.isPending && <Slowly />}
         problem={makePayee.error && reasonOf(makePayee.error)}
         done={makePayee.isSuccess && "A test payee was added to the list."}
       >
@@ -156,6 +158,8 @@ interface LinesProps {
   onChange: (lines: PersonDraft[]) => void;
   /** Makes one up, for whoever only wants to look around. */
   example: ReactNode;
+  /** What to say while it is being made. */
+  busy?: ReactNode;
   problem?: string | null;
   /** Said to whoever can't see the new line appear. */
   done?: string | false;
@@ -163,7 +167,8 @@ interface LinesProps {
 }
 
 function Lines(props: LinesProps) {
-  const { list, title, about, add, lines, onChange, example, problem, done, children } = props;
+  const { list, title, about, add, lines, onChange, example, busy, problem, done, children } =
+    props;
   return (
     <fieldset>
       <legend>{title}</legend>
@@ -193,6 +198,9 @@ function Lines(props: LinesProps) {
             {add}
           </button>
           {example}
+          <span className="small soft" role="status">
+            {busy}
+          </span>
         </div>
       )}
       {problem && <Hint>{problem}</Hint>}

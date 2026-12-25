@@ -212,6 +212,37 @@ fn a_new_payee_can_be_paid_and_a_removed_one_can_not() {
     assert_eq!(world.payees().len(), 2);
 }
 
+#[test]
+fn a_vault_without_lists_moves_nothing_until_its_signers_fill_them() {
+    let world = World::without_lists();
+    let pay = world.pay("Acme", USDC);
+    let call = world.set_fee(200);
+    assert_eq!(world.refuses(&pay), Error::UnknownPayee);
+    assert_eq!(world.refuses(&call), Error::UnknownContract);
+    for change in [world.remove_payee("Acme"), world.remove_contract("Pool")] {
+        let missing = world.refuses(&change);
+        assert!(matches!(
+            missing,
+            Error::UnknownPayee | Error::UnknownContract
+        ));
+    }
+    world.assert_nothing_moved();
+
+    // The first ones wait and can be stopped, like any other change.
+    let first = world.add_payee("Acme", &world.acme);
+    let id = world.waits(&first);
+    world.vault.stop(&world.people[2].wallet, &id);
+    assert!(world.payees().is_empty());
+    world.change(&first);
+    assert_eq!(world.agree(&pay).1, Ok(Status::Done(pay)));
+    assert_eq!(world.token.balance(&world.acme), USDC);
+
+    world.env.mock_all_auths();
+    world.change(&world.add_contract("Pool", &world.pool.address));
+    assert_eq!(world.agree(&call).1, Ok(Status::Done(call)));
+    assert_eq!(world.pool.calls(), 1);
+}
+
 /// "Our bank details have changed" is how most invoice fraud starts.
 #[test]
 fn a_name_never_comes_to_mean_another_address() {

@@ -77,9 +77,6 @@ function flawInRules(terms: SetupTerms): string | null {
   }
   if (assets.length === 0 || !assets.every(isAssetCode)) return "Pick at least one asset.";
   if (new Set(assets).size < assets.length) return "The same asset is listed twice.";
-  if (payees.length + contracts.length === 0) {
-    return "A multisig needs someone it can pay or a contract it can call.";
-  }
   if (payees.length > LIMITS.payees.max) {
     return `A multisig can have up to ${LIMITS.payees.max} payees.`;
   }

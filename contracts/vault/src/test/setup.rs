@@ -265,16 +265,20 @@ fn refuses_names_that_could_confuse_a_sentence() {
 }
 
 #[test]
-fn refuses_a_vault_that_could_never_do_anything() {
+fn needs_nobody_to_pay_and_nothing_to_call() {
     let mut setup = Setup::new(3, 2);
     setup.payees = vec![&setup.env];
-    assert_eq!(setup.refused(), Error::NothingToDo);
+    let vault = setup.create().unwrap();
+    assert!(vault.payees().is_empty());
+    assert!(vault.settings().contracts.is_empty());
 
-    // One that only runs contracts needs nobody to pay.
+    // One that only runs contracts.
     let mut setup = Setup::new(3, 2);
     setup.payees = vec![&setup.env];
     let pool = setup.some_contract();
-    assert!(setup.contract("Pool", pool).create().is_ok());
+    let vault = setup.contract("Pool", pool).create().unwrap();
+    assert!(vault.payees().is_empty());
+    assert_eq!(vault.settings().contracts.len(), 1);
 }
 
 #[test]

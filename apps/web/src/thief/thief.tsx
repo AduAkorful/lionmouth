@@ -84,7 +84,12 @@ function Start({ problem = null, isOver = false }: { problem?: string | null; is
             of them have to write the same thing before anything happens.
           </p>
           <p>You win when the money reaches your wallet. It can be done.</p>
-          <Button className="btn" busy={!alive || start.isPending} onClick={() => start.mutate()}>
+          <Button
+            className="btn"
+            busy={start.isPending}
+            waiting={!alive}
+            onClick={() => start.mutate()}
+          >
             Get a multisig to rob
           </Button>
           <Hint>{start.error ? reasonOf(start.error) : problem}</Hint>

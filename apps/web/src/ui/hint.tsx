@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 /** Something to tell someone about what they just did. */
 export interface Said {
@@ -21,7 +21,7 @@ export function useHint(): [said: Said | null, say: (text: string | null) => voi
 interface HintProps {
   children?: Said | string | null | undefined;
   /** What is happening meanwhile, for example while something is being sent. */
-  busy?: string | null;
+  busy?: ReactNode;
   /** For the field it is about. */
   id?: string;
 }
@@ -37,7 +37,7 @@ export function Hint({ children, busy, id }: HintProps) {
   }, [text, time]);
   return (
     <p className={busy ? "hint busy" : "hint"} role="status" ref={ref} id={id}>
-      <span key={busy ? "busy" : time}>{busy ?? text}</span>
+      <span key={busy ? "busy" : time}>{busy || text}</span>
     </p>
   );
 }

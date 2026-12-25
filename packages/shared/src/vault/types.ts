@@ -285,7 +285,7 @@ export const Error = {
    */
   7: { message: "PayeeNotAllowed" },
   /**
-   * A new vault needs at least one payee or contract. A change has to change something.
+   * A change has to change something.
    */
   8: { message: "NothingToDo" },
   /**

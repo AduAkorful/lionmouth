@@ -90,6 +90,19 @@ export function stageOf(question: QuestionView, now: number): Stage {
   return now < question.opensAt - SEALING_GAP ? "sealing" : "opening";
 }
 
+/** With nobody to pay and nothing to call, all a vault can do is change. */
+export const hasEmptyLists = ({ payees, contracts }: Pick<VaultView, "payees" | "contracts">) =>
+  payees.length + contracts.length === 0;
+
+/**
+ * Whether the list of requests has to say what to do first, with a button for it. That is so while
+ * nothing was asked, or while the lists are empty and nobody is about to change that.
+ */
+export const needsFirstStep = (vault: VaultView): boolean =>
+  vault.questions.length === 0 ||
+  (hasEmptyLists(vault) &&
+    vault.questions.every(({ status }) => status !== "asked" && status !== "waiting"));
+
 /** Whether a request's name sounds like a change to the vault itself, such as "Add Kwik Print". */
 export const isAboutChange = (label: string): boolean =>
   /^\s*(add|allow|remove|replace)\b|\bquantum-safe\b/i.test(label);

@@ -50,6 +50,9 @@ impl Vault {
     /// signers can change who they are and what it can pay and call, and nobody can change its name,
     /// its wait or its assets.
     ///
+    /// It can start with nobody to pay and nothing to call. Then no money can leave until the signers
+    /// have agreed on where it may go.
+    ///
     /// The signers should check every address given here before any money goes in.
     pub fn __constructor(
         env: Env,
@@ -65,9 +68,6 @@ impl Vault {
         }
         book::check_rules(&rules, &signers)?;
         book::check_signers(&env, &signers)?;
-        if payees.is_empty() && contracts.is_empty() {
-            return Err(Error::NothingToDo);
-        }
         for payee in payees.iter() {
             book::check_payee(&env, &Vec::new(&env), &payee)?;
             book::add_payee(&env, &payee);

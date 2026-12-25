@@ -1173,14 +1173,14 @@ checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
 name = "lionmouth-example-pool"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "soroban-sdk",
 ]
 
 [[package]]
 name = "lionmouth-vault"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "ed25519-dalek",
  "ml-dsa",

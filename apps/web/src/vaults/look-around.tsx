@@ -8,19 +8,19 @@ import { Ring, Seats } from "../ui/ring.tsx";
 import { vaultParts } from "../vault/question-parts.ts";
 
 /**
- * A multisig on testnet that `scripts/app-payment.ts` made with the hosted app on 25 December 2026. Its
- * signers' keys were thrown away afterwards, so none of this can change any more. That way nobody has to
- * wait for the server to see it here.
+ * A multisig on testnet that `scripts/app-payment.ts` made on 25 December 2026. Its signers' keys were
+ * thrown away afterwards, so none of this can change any more. That way nobody has to wait for the
+ * server to see it here.
  */
 const EXAMPLE = {
-  id: "CCVGIX73UG2O2J7CUC2P3CLM544DFRQ3IMVMHLQZKGN3EUNUMGK72YJU",
+  id: "CAHBTSM2TGUPNMTH4LVXYJCPZYG7KGAMKMHMXE6HDDVT2GGRVUTN4GP2",
   name: "Studio money",
   needed: 2,
   people: peopleOf(
     [
-      { name: "Ama", wallet: "GAEBD36Z3DZMRLUQ2H2DA2VV32CLKU7GK2SFFEPVAT756H5HJLHDPH7I" },
-      { name: "Kofi", wallet: "GCIMTJC2YEZRQRI66PE5QRKMPQ5LMIBYZ7TDFKYBZFZF3N3SXBYTRTMC" },
-      { name: "Esi", wallet: "GCV3ZV33VXCU3NT4CC4G3QDESDIXOLXEEVNDQTLEOXHQUP7TFEZDKQYB" },
+      { name: "Ama", wallet: "GAT3WLAL52TMV2CDM3X5JLOWZBOYVMDPIUESUPD2UUPSUTEZJVEOHZZK" },
+      { name: "Kofi", wallet: "GBLX4VDQQVAWRYQH4NVJHYVXM63WSKZS6CWPJ7YY766X5GW6XLRU2WJL" },
+      { name: "Esi", wallet: "GCWJEDYPIRSSKGXW5MWMIGDHIRHW57ITTSAIYSIOMTXYLEU36FZUIOGF" },
     ],
     null,
   ),

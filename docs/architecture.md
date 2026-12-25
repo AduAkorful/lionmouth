@@ -43,7 +43,7 @@ In most multisigs, signers are sent finished calldata and asked to approve it. H
 3. Sealing, opening and matching work as they do for a payment. Whoever got a false address stands out.
 4. **A change always waits, even if every signer wrote the same,** and any one signer can stop it.
 
-The signers can add and remove payees and contracts, and add, remove and replace signers. Nothing else about a vault can change: not its name, its assets, how long it waits, or its code.
+The signers can add and remove payees and contracts, and add, remove and replace signers. Nothing else about a vault can change: not its name, its assets, how long it waits, or its code. A vault can start with both lists empty, and then nothing can leave it until the signers have added the first payee or contract.
 
 - **A name never comes to mean another address.** The vault remembers every name it removed. Only the address it stood for can have it again, so a supplier with a new account gets a new name, such as "Acme 2". Nobody who picks "Acme" can end up paying someone else.
 - **How many must match** is part of adding or removing a signer, because the old number may not suit the new team. Replacing someone leaves it as it is.
@@ -129,7 +129,7 @@ The app reads what is waiting from the vault as well, so a hacked backend can't 
 | Too few match | Nothing happens |
 
 - **The wait:** set per vault, from a minute to 14 days. A day is a sensible choice. It starts when the answers are opened, so signers always get all of it.
-- **Why a missing signer means waiting:** someone who didn't answer may simply not have heard of the payment. An early version paid at once if everyone *who answered* agreed, so two signers could have paid while the third was asleep.
+- **Why a missing signer means waiting:** someone who didn't answer may simply not have heard of the payment. If it paid at once whenever everyone *who answered* agreed, two signers could pay while the third was asleep.
 - **Enough:** set per vault. It must be at least two, more than half the signers, and fewer than all of them, so one lost key never locks the money. That allows 2 of 3, 3 of 5 and 4 of 5, for example.
 - **Changes always wait.** See [Changing a vault](#changing-a-vault-start-to-finish).
 
@@ -218,7 +218,7 @@ contracts/vault/src
   types.rs, errors.rs, events.rs
 ```
 
-**Why sealing needs two approvals.** The signature on the sentence shows what a signer read. It can't show that they meant it for this question, because the vault only gets a hash and can't look inside. An early version took any valid signature by a signer, so a stranger could have handed in an old one and used up that signer's only answer. Now the signer's wallet approves the call as well.
+**Why sealing needs two approvals.** The signature on the sentence shows what a signer read. It can't show that they meant it for this question, because the vault only gets a hash and can't look inside. If any valid signature by a signer were enough, a stranger could hand in an old one and use up that signer's only answer. So the signer's wallet approves the call as well.
 
 `tally.rs` and `sentence.rs` hold the rules that matter most. They touch no storage and no clock, so they can be tested with thousands of random cases without a chain.
 
@@ -228,7 +228,7 @@ contracts/vault/src
 | Payees, removed names and their addresses, who stopped a change of signers, and each question with its result | Persistent | For good |
 | Sealed answers | Temporary | As long as the question can still be opened |
 
-Stellar archives records that nobody has used for a long time, and brings them back when they are next needed. So the vault doesn't prepay to keep them alive. An early version did, and creating a vault cost 270 XLM on testnet.
+Stellar archives records that nobody has used for a long time, and brings them back when they are next needed. So the vault doesn't prepay to keep them alive. Prepaying made creating a vault cost 270 XLM on testnet.
 
 ## Inside the backend
 
@@ -376,14 +376,14 @@ A drill is an ordinary request called "Fire drill". The contract knows nothing a
 
 ## Tested so far
 
-- **Contract:** 131 tests, run on the source and on the compiled code that is on testnet, and 4 for the example pool. One plays five people making random calls at random times, changes to the vault among them, and compares it with a separate record of who signed what. Others let a hostile token, and a hostile contract the vault calls, attack it from inside.
+- **Contract:** 132 tests, run on the source and on the compiled code that is on testnet, and 4 for the example pool. One plays five people making random calls at random times, changes to the vault among them, and compares it with a separate record of who signed what. Others let a hostile token, and a hostile contract the vault calls, attack it from inside.
 - **Shared library:** 334 tests, using a real key that drand has published. We also took 3,975 real calls from mainnet, and Rust and TypeScript put every one into the same words.
-- **Backend:** 391 tests.
-- **App:** 490 tests. They cover what it writes, checks and says, but not how it looks. For 5,192 made-up calls to 35 contracts on mainnet, its forms produced the same bytes as Stellar's own library.
+- **Backend:** 392 tests.
+- **App:** 499 tests. They cover what it writes, checks and says, but not how it looks. For 5,192 made-up calls to 35 contracts on mainnet, its forms produced the same bytes as Stellar's own library.
 - **Do the tests notice?** We broke copies of the contract in 80 ways, such as skipping the signature check or letting a call take more money than it names, copies of the backend in 65, such as paying before the wait is over or creating a vault twice, what the thief demo says in 6, the reminders in 32, keeping the database at Turso and the app on Vercel in 21, fire drills and records in 31, and quantum-safe keys made by a wallet in 62, such as taking the wallet's signature alone or saying that someone signed with a key they got later. The tests now catch all 297. Of those 80, we tried 38 before calls were added, 14 after, 19 once a vault could be changed, and 9 once an answer could need both signatures.
 - **Screens:** four AI testers went through the app: as a newcomer, as a team, with a keyboard and a screen reader, and with bad input and lost connections. We fixed the 63 problems they found.
 - **Speed:** measured in Chrome set to act like a phone on slow 4G with a processor four times slower than our computer. The front page shows after about 1.4 seconds and the thief's first page after 1. A vault's page shows its top within a second, and is complete after 3.5 to 4. Taps and keys got their answer in at most 0.4 seconds.
-- **Testnet:** eighteen payments, nine calls and five changes in seven vaults, with a fooled signer, a hidden answer, an attempt to be paid twice, a call that takes more than it says, signers with quantum-safe keys made by their wallets, one of whom got theirs later, and a backend that was killed halfway. Two fire drills as well: in one a signer fell for a false bill and another never answered, and in the other all three were right, and still nobody was paid. Every attack of the thief demo was played there too. See [testnet.md](testnet.md).
+- **Testnet:** eighteen payments, nine calls and five changes in seven vaults, with a fooled signer, a hidden answer, an attempt to be paid twice, a call that takes more than it says, signers with quantum-safe keys made by their wallets, one of whom got theirs later, and a backend that was killed halfway. Two fire drills as well: in one a signer took a real bill for a false one and another never answered, and in the other all three were right, and still nobody was paid. Every attack of the thief demo was played there too. See [testnet.md](testnet.md).
 - **Other wallets:** a stand-in phone that uses WalletConnect's own library connected to the app and signed a testnet transaction, through a stand-in for WalletConnect's server. In Chrome, stand-ins for four extensions were found, one signed on testnet, and one that signed for the wrong network was refused.
 - **Hosting:** on one computer, with the app at one address and the backend at another. The backend had a tenth of a processor, as on Render's free plan, and a Turso server of our own. Three signers created a multisig there and asked for two calls and three payments, one of which was stopped, and all 148 saves arrived. It used under 100 MB of memory. We also killed it right after it had accepted an invite, and the invite was still there. Then it went online, and three signers did the same with the app on Vercel, the backend on Render and its database at Turso.
 - **Reminders:** in Chrome on one computer, sent through Google's service. What we encrypt is exactly the example in the standard.

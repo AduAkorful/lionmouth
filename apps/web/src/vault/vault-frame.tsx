@@ -16,7 +16,7 @@ import { QuestionScreen } from "./question-screen.tsx";
 import { RequestsScreen } from "./requests-screen.tsx";
 import { RulesScreen } from "./rules-screen.tsx";
 import { SignersScreen } from "./signers-screen.tsx";
-import { hasSealed, stageOf } from "./tally.ts";
+import { hasEmptyLists, hasSealed, needsFirstStep, stageOf } from "./tally.ts";
 import { hereFor, VaultContext, useVaultHere } from "./vault-context.tsx";
 import { VaultSwitcher } from "./vault-switcher.tsx";
 
@@ -98,8 +98,10 @@ function VaultHeader() {
     : 0;
   const [asking] = useRoute("/ask");
   const [home] = useRoute("/");
-  // An empty list of requests has its own button, for this or for what comes before it.
-  const offered = home && vault.questions.length === 0;
+  const [allowed] = useRoute("/allowed");
+  const [signers] = useRoute("/signers");
+  // With empty lists a change is all there is to ask for, and these two pages offer that themselves.
+  const offered = home ? needsFirstStep(vault) : (allowed || signers) && hasEmptyLists(vault);
   const [inRequest] = useRoute("/q/:question");
   return (
     <Header {...(me && { colour: me.colour })}>

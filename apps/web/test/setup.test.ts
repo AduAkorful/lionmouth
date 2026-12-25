@@ -61,9 +61,9 @@ describe("filling in a new vault", () => {
     expect(money?.field).toBe(fieldOf("payees", 0, "address"));
   });
 
-  it("needs a payee or a contract, and not both", () => {
-    const none = { ...filled(), payees: [], contracts: [] };
-    expect(checkStep("money", none)?.says).toMatch(/pay or a contract it can call/);
+  it("needs no payee and no contract", () => {
+    expect(checkStep("money", { ...filled(), payees: [], contracts: [] })).toBeNull();
+    expect(checkStep("money", { ...filled(), payees: [person()], contracts: [] })).toBeNull();
     expect(checkStep("money", { ...filled(), payees: [] })).toBeNull();
     expect(checkStep("money", { ...filled(), contracts: [] })).toBeNull();
   });

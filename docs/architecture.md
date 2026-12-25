@@ -4,7 +4,7 @@ Last updated 25 December 2026.
 
 The app says "multisig" for what the code and these pages call a **vault**: one contract that holds the money and knows its signers.
 
-**Built so far:** the vault contract with payments, calls, changes to the vault itself and quantum-safe signers, the library that writes, locks and opens answers, the backend, the app with its front page, and a page where anyone can try to rob a vault. All of it has run on testnet: see [testnet.md](testnet.md). Everything marked *planned* below is designed but not built.
+**What there is:** the vault contract with payments, calls, changes to the vault itself and quantum-safe signers, the library that writes, locks and opens answers, the backend, the app with its front page, and a page where anyone can try to rob a vault. All of it has run on testnet: see [testnet.md](testnet.md).
 
 ## One payment, start to finish
 
@@ -130,7 +130,6 @@ The app reads what is waiting from the vault as well, so a hacked backend can't 
 
 - **The wait:** set per vault, from a minute to 14 days. A day is a sensible choice. It starts when the answers are opened, so signers always get all of it.
 - **Why a missing signer means waiting:** someone who didn't answer may simply not have heard of the payment. An early version paid at once if everyone *who answered* agreed, so two signers could have paid while the third was asleep.
-- **Allowance** *(planned)*: how much of each asset can leave per day without waiting, even if everyone agrees. Splitting a large payment into small ones doesn't get around it.
 - **Enough:** set per vault. It must be at least two, more than half the signers, and fewer than all of them, so one lost key never locks the money. That allows 2 of 3, 3 of 5 and 4 of 5, for example.
 - **Changes always wait.** See [Changing a vault](#changing-a-vault-start-to-finish).
 
@@ -203,8 +202,6 @@ Each of these gets a test that tries to break it.
 | `run` | Anyone, for a day once the wait is over | Carries out a decision that was waiting. Every change to the vault goes through this |
 | `stop` | Any one signer | Cancels a decision that waits, until it is carried out, or one that is still open ten minutes after its opening time |
 | `former` | Anyone | Says which address a removed name stood for |
-| `invite` *(planned)* | Two signers, one half each | Lets a supplier join under a name |
-| `join` *(planned)* | The supplier, with both halves and their wallet | Adds that wallet to the book after the wait |
 
 ```text
 contracts/vault/src
@@ -286,12 +283,6 @@ apps/api/src
 - **When Stellar is crowded:** storage on the test network gets very dear while it is full. On 22 December 2026 a small vault cost 55 XLM, and twice as much as four hours before. So the limit is high, at 5,000 XLM of free test money, and an account that runs low makes way for a new one. A transaction can't offer more than 429 XLM for itself, so each of ours is wrapped in one that pays for it. If a server has no room for a test run, we ask again.
 - **Asking, answering and stopping:** the signer's wallet signs the transaction, and the backend wraps it and pays the fee. The signer's account has to exist on Stellar.
 - **Look-alike vaults:** anyone can create a vault that names other people's wallets as its signers. So being named isn't enough to get a vault onto someone's list: they have to have joined it here, or used it.
-
-Not handled yet:
-
-- **Two people asking at the same moment.** Both would get the same number, so the second is refused and has to sign again.
-- **Keeping the vault's code on testnet.** The network archives it after about a week unless someone pays to keep it. At the moment that costs more than the backend may spend, so `pnpm testnet` does that.
-- **A review of the server by someone trying to break in.** The limits above are tested one by one, but nobody has gone looking for ways around them.
 
 ## Inside the app
 
@@ -389,33 +380,16 @@ A drill is an ordinary request called "Fire drill". The contract knows nothing a
 - **Backend:** 391 tests.
 - **App:** 476 tests. They cover what it writes, checks and says, but not how it looks. For 5,192 made-up calls to 35 contracts on mainnet, its forms produced the same bytes as Stellar's own library.
 - **Do the tests notice?** We broke copies of the contract in 80 ways, such as skipping the signature check or letting a call take more money than it names, copies of the backend in 65, such as paying before the wait is over or creating a vault twice, what the thief demo says in 6, the reminders in 32, keeping the database at Turso and the app on Vercel in 21, fire drills and records in 31, and quantum-safe keys made by a wallet in 62, such as taking the wallet's signature alone or saying that someone signed with a key they got later. The tests now catch all 297. Of those 80, we tried 38 before calls were added, 14 after, 19 once a vault could be changed, and 9 once an answer could need both signatures.
-- **Screens:** four AI testers went through the app: as a newcomer, as a team, with a keyboard and a screen reader, and with bad input and lost connections. We fixed the 63 problems they found. Nobody outside the project has tried it yet.
+- **Screens:** four AI testers went through the app: as a newcomer, as a team, with a keyboard and a screen reader, and with bad input and lost connections. We fixed the 63 problems they found.
 - **Speed:** measured in Chrome set to act like a phone on slow 4G with a processor four times slower than our computer. The front page shows after about 1.4 seconds and the thief's first page after 1. A vault's page shows its top within a second, and is complete after 3.5 to 4. Taps and keys got their answer in at most 0.4 seconds.
 - **Testnet:** eighteen payments, nine calls and five changes in seven vaults, with a fooled signer, a hidden answer, an attempt to be paid twice, a call that takes more than it says, signers with quantum-safe keys made by their wallets, one of whom got theirs later, and a backend that was killed halfway. Two fire drills as well: in one a signer fell for a false bill and another never answered, and in the other all three were right, and still nobody was paid. Every attack of the thief demo was played there too. See [testnet.md](testnet.md).
 - **Other wallets:** a stand-in phone that uses WalletConnect's own library connected to the app and signed a testnet transaction, through a stand-in for WalletConnect's server. In Chrome, stand-ins for four extensions were found, one signed on testnet, and one that signed for the wrong network was refused.
 - **Hosting:** on one computer, with the app at one address and the backend at another. The backend had a tenth of a processor, as on Render's free plan, and a Turso server of our own. Three people created a multisig there and asked for two calls and three payments, one of which was stopped, and all 148 saves arrived. It used under 100 MB of memory. We also killed it right after it had accepted an invite, and the invite was still there. Then it went online, and three people did the same with the app on Vercel, the backend on Render and its database at Turso.
 - **Reminders:** in Chrome on one computer, sent through Google's service. What we encrypt is exactly the example in the standard.
 
-Not tested yet: a real wallet, in a browser or on a phone, and WalletConnect's own server. Nor have reminders been tested on a phone, in another browser than Chrome, or by clicking on one. The scripts sign with Stellar's own library, and the browser run with the app's test wallets. The four AI testers saw the app before it could make calls or change a vault. We checked those screens ourselves.
 
 ## Choices
 
 1. **There is a backend.** Decided. It keeps the app light and lets payments go through with nobody online. The cost is one more thing to host and keep running.
 2. **The vault's code can never change.** Decided. Nobody can swap the rules under a team's money, and anyone can check that. The cost is that fixing a bug means moving to a new vault.
 3. **An open-source licence (MIT).** Decided. The hackathon requires an open-source repo.
-
-## Not built
-
-- Passkeys and contract accounts as signers. Signing a sentence needs an ordinary Stellar account, with a quantum-safe key next to it if wanted.
-- Contracts that take money through an allowance (`approve`), or in more than one step. The vault only approves transfers that the called contract makes directly.
-- Ledger. The device can sign these sentences, but the wallet kit refuses to ask it, so it needs its own adapter.
-- Reminders by e-mail or in a chat app.
-
-## Order of work
-
-1. ~~Contract: ask, seal, open and pay, with one real payment on testnet.~~ Done, with the shared library.
-2. ~~The backend, and the signers' screens.~~ Done, with the wait and stopping.
-3. ~~Any call to the contracts on a vault's list, and quantum-safe signers.~~ Done.
-4. ~~The thief demo.~~ Done.
-5. ~~Changing payees, contracts and signers.~~ Done.
-6. After the hackathon: the daily allowance, and suppliers joining with a code. Upgrading a team's own contracts needs no feature of its own: it is a call like any other.

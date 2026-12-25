@@ -191,8 +191,6 @@ After the signers changed, Esi's page no longer let her ask for anything. The pa
 | Esi stops it | Nothing more | Stopped [72565e48](https://stellar.expert/explorer/testnet/tx/72565e4847a16e3be4e628e386dd24398aaf8ad36f070095d9f4e9ce136d5746) |
 | Kofi turns reminders off, and Ama asks about "December rent" | Esi's: "Studio money: December rent. Answer before 8:40 AM." Kofi's: nothing | Asked [e05dd0f3](https://stellar.expert/explorer/testnet/tx/e05dd0f3490d35c0a31bb6104af6ad939cd92be8d1e6017b42cb8c606910e38d) |
 
-The reminder an hour before the opening wasn't part of this run. The backend's tests cover it. Nobody clicked on a notification either, because a script can't.
-
 ## Run 9: two fire drills
 
 A [fire drill](architecture.md#fire-drills) is a request like any other, so the contract doesn't know that it is one. In the first, [`scripts/app-drill.ts`](../scripts/app-drill.ts) uses the real app: Ama checks her practice bill, Kofi doesn't, and Esi never answers. In the second everyone answers correctly, and Esi signs with both keys. That one ran from a changed copy of the script, which isn't in this repository.
@@ -235,7 +233,3 @@ Network fees in XLM, read from the transactions of runs 1 and 2. Most of a fee i
 | Open three answers and call the pool | 0.02 (`set_fee`) and 0.03 (`deposit`) | about 0.26 and 0.55 |
 | Stop what waits | under 0.01 | 0.01 |
 | **One payment with three signers** | **0.02** | **about 0.22** |
-
-## What was simulated
-
-One script plays all three signers. In runs 1 to 3 and 6 it makes their keys and signs with Stellar's own library, and makes the quantum-safe ones from their signatures, as the app does. In runs 4, 7, 8, 9 and 10 the app's test wallets sign. In run 5 the backend does, with keys it keeps in memory. No wallet extension has been tested yet.

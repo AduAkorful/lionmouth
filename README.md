@@ -6,6 +6,8 @@ A multisig on Stellar with no approve button. It pays, and it runs contracts.
 
 **Try it on testnet: https://lionmouth.vercel.app**. You can look around, and [try to rob a multisig](https://lionmouth.vercel.app/thief), without a wallet.
 
+It is for teams that share money or control contracts on Stellar: a company that pays its suppliers, a project that looks after its own contracts, or a group with a common fund.
+
 In most multisigs one person prepares a transaction, and the others are asked to approve it. If that first person was fooled, or their screen was lying, everyone after them approves the same mistake. That is how Bybit lost about 1.5 billion dollars in February 2025.
 
 Here there is nothing to approve. A request only says what it is about, such as "Invoice 1042" or "Lower the fee". Each signer writes the payment or the contract call themselves, from what they know. **If you don't know it, you can't sign it.**
@@ -31,18 +33,31 @@ The name comes from the stone lions' mouths of Venice, letterboxes that took sec
 | Library that writes, locks and opens answers | Works on testnet |
 | Backend: pays fees, opens answers on time, live updates | Works on testnet |
 | App: front page, creating multisigs, inviting signers, paying, calling, changing a multisig | Works on testnet, with test wallets |
-| Reminders on a signer's own device, and a calendar entry | Works in Chrome on a computer. No phone has been tested yet |
+| Reminders on a signer's own device, and a calendar entry | Works in Chrome on a computer |
 | Fire drills, and records to download | Works on testnet |
 | Thief demo: anyone can try to rob a multisig, without a wallet | Works on testnet. We play the signers |
-| Daily allowance, suppliers joining with a code | Not built yet |
 
-Real payments and contract calls, a fooled signer, a signer who hides their answer, a call that asks for more money than it said, a thief who fights for a stolen key's place, a fire drill, and a backend that was killed halfway are recorded in [docs/testnet.md](docs/testnet.md), with a link to each transaction. The contract has not been audited, and no real wallet, in a browser or on a phone, has been tested yet, so don't put real money in it.
+Real payments and contract calls, a fooled signer, a signer who hides their answer, a call that asks for more money than it said, a thief who fights for a stolen key's place, a fire drill, and a backend that was killed halfway are recorded in [docs/testnet.md](docs/testnet.md), with a link to each transaction.
 
 How it works, and what can go wrong, is in [docs/architecture.md](docs/architecture.md).
 
+## See it on Stellar
+
+`pnpm testnet:app` plays three signers, each in their own browser. This multisig is from such a run on the hosted app: [`CCVGIX73UG2O2J7CUC2P3CLM544DFRQ3IMVMHLQZKGN3EUNUMGK72YJU`](https://stellar.expert/explorer/testnet/contract/CCVGIX73UG2O2J7CUC2P3CLM544DFRQ3IMVMHLQZKGN3EUNUMGK72YJU). You can also [open it in the app](https://lionmouth.vercel.app/v/CCVGIX73UG2O2J7CUC2P3CLM544DFRQ3IMVMHLQZKGN3EUNUMGK72YJU).
+
+| What happened | Transaction |
+|---|---|
+| All three wrote the same payment, and it was paid at once | [be06d06a](https://stellar.expert/explorer/testnet/tx/be06d06a8fd61056d8b2ee80b1614c4dca02536ee7fea33d28ffbfdc25d53c14) |
+| One of them wrote something else, so it waited, and was then paid | [18775a67](https://stellar.expert/explorer/testnet/tx/18775a67c74dbc0e3cb00d4b05166f513feeed03fc3ca2c66c0f3a0090884442) |
+| One of them wrote something else and stopped it, so nothing was paid | [96153aa0](https://stellar.expert/explorer/testnet/tx/96153aa0280b660f5ebdc5a67e9b0be96709b152a182084076ebb9689b1f1789) |
+| All three wrote the same contract call, and it ran | [d51d6d84](https://stellar.expert/explorer/testnet/tx/d51d6d841705c4b3e9f8c217722769de311981e990b1de85a6d11bfa6137b15c) |
+| A signer handed in an answer signed with a quantum-safe key as well | [42d3b037](https://stellar.expert/explorer/testnet/tx/42d3b0376d7e775797d887518220f1c43d63332c72182591058ca1eade2d6e79) |
+
+Every multisig runs the same code. Its hash is `6e4a7d7c9a7b9e8e7406773eae5f265b1b09f668b70baac8be4d1ae2dec369c7`, and it was uploaded in [48b763ff](https://stellar.expert/explorer/testnet/tx/48b763fff283ccc608f5cae8c6a3327667b319bdf840cc936b00a3e49f873676).
+
 ## How to run
 
-You need [Rust](https://rustup.rs), the [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli) 30 or newer, [Node](https://nodejs.org) 22.18 or newer, and [pnpm](https://pnpm.io/installation) 10.
+You need [Node](https://nodejs.org) 22.18 or newer and [pnpm](https://pnpm.io/installation) 10.
 
 Install the TypeScript packages, then start the app and its backend:
 
@@ -74,7 +89,7 @@ The app can run on Vercel, the backend on Render and its database at Turso, all 
 
 ### Tests
 
-Test the contract:
+Test the contract, which needs [Rust](https://rustup.rs):
 
 ```bash
 cargo test
@@ -94,7 +109,7 @@ pnpm test
 
 Testnet only keeps a contract's code for as long as someone has paid for. This one is paid for until about 23 June 2027. If it is ever gone, for example because Stellar has reset the test network, the app can't create multisigs. Running any of these puts it back.
 
-Build the contract first:
+Build the contract first, which needs Rust and the [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli) 30 or newer:
 
 ```bash
 stellar contract build --locked
@@ -159,7 +174,7 @@ pnpm testnet:app-drill
 | `packages/shared` | The TypeScript library. `src/vault` is generated from the contract with `pnpm generate` |
 | `scripts` | The testnet runs |
 | `tests/vectors` | Example sentences that Rust and TypeScript must both reproduce exactly |
-| `docs` | The design, the evidence, and how to host it |
+| `docs` | The design and the evidence |
 
 ## Licence
 

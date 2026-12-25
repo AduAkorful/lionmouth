@@ -51,16 +51,6 @@ const COPY = `
   ) STRICT;
   CREATE INDEX due ON questions (status, next_try);
   CREATE INDEX standing ON questions (vault, status);
-  CREATE TABLE changes (
-    id TEXT PRIMARY KEY,
-    vault TEXT NOT NULL,
-    question INTEGER NOT NULL,
-    kind TEXT NOT NULL,
-    signer TEXT,
-    transaction_hash TEXT NOT NULL,
-    at INTEGER NOT NULL
-  ) STRICT;
-  CREATE INDEX history ON changes (vault, question, id);
   CREATE TABLE unread (
     vault TEXT NOT NULL,
     question INTEGER NOT NULL,
@@ -74,6 +64,9 @@ const COPY = `
  * Vaults that are being set up, and the devices of signers who want to be reminded. They exist nowhere
  * else, so these tables are never thrown away. To change one, alter it and keep its rows. If a server
  * keeps its database in Turso (see `mirror.ts`), alter it there too.
+ *
+ * `changes` is what happened to each question, and when. Stellar's servers forget that after a week,
+ * but a team has to keep its records for years.
  *
  * `push_key` is the private key that browsers know this server by.
  */
@@ -122,6 +115,16 @@ const KEPT = `
     at INTEGER NOT NULL,
     PRIMARY KEY (device, vault, question, moment)
   ) STRICT, WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS changes (
+    id TEXT PRIMARY KEY,
+    vault TEXT NOT NULL,
+    question INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    signer TEXT,
+    transaction_hash TEXT NOT NULL,
+    at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS history ON changes (vault, question, id);
   CREATE TABLE IF NOT EXISTS push_key (
     only INTEGER PRIMARY KEY CHECK (only = 1),
     value BLOB NOT NULL
@@ -133,6 +136,7 @@ export const KEPT_TABLES: ReadonlySet<string> = new Set([
   "attempts",
   "devices",
   "reminded",
+  "changes",
   "push_key",
 ]);
 

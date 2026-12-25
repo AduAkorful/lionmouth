@@ -228,8 +228,8 @@ export class FakeStellar implements Reader, Sender, Changes {
     return found;
   }
 
-  ask(opensAt = OPENS_AT): number {
-    this.#ask(VAULT, keys.Ama.publicKey(), "Invoice 1042", opensAt);
+  ask(opensAt = OPENS_AT, label = "Invoice 1042"): number {
+    this.#ask(VAULT, keys.Ama.publicKey(), label, opensAt);
     return this.questions.size;
   }
 

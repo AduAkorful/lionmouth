@@ -4,6 +4,7 @@ import { Face } from "../ui/face.tsx";
 import { Needed } from "../ui/needed.tsx";
 import { usePage } from "../ui/page.ts";
 import { Ring, Seats } from "../ui/ring.tsx";
+import { Drills } from "./drill-screen.tsx";
 import { vaultParts } from "./question-parts.ts";
 import { HowToChange } from "./how-to-change.tsx";
 import { useVaultHere } from "./vault-context.tsx";
@@ -77,6 +78,7 @@ export function SignersScreen() {
               })}
             </tbody>
           </table>
+          <Drills />
           <HowToChange to="To add, replace or remove a signer" />
           <CopyButton text={linkToVault(vault.id)}>Copy a link to this multisig</CopyButton>
         </div>

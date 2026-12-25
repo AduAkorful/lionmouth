@@ -1,4 +1,4 @@
-import { type QuestionView, sayAction } from "@lionmouth/shared";
+import { isDrill, type QuestionView, sayAction } from "@lionmouth/shared";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link } from "wouter";
 
@@ -16,6 +16,7 @@ import { Names, Ring, Seats } from "../ui/ring.tsx";
 import { type Flaw, isFlaw } from "./answering.ts";
 import { CallFields, CallMouth, useCallAnswer } from "./call-answer.tsx";
 import { ChangeFields, ChangeMouth, useChangeAnswer } from "./change-answer.tsx";
+import { DrillFields, DrillMouth, useDrillAnswer } from "./drill-answer.tsx";
 import { PayFields, PayMouth, usePayAnswer } from "./pay-answer.tsx";
 import { partsOf } from "./question-parts.ts";
 import { hasSealed, isAboutChange, SEALING_GAP, standingOf } from "./tally.ts";
@@ -23,9 +24,10 @@ import { useSeal } from "./use-seal.ts";
 import { useVaultHere } from "./vault-context.tsx";
 import { linkTo, seatWords } from "./words.ts";
 
-type Kind = "pay" | "call" | "change";
+type Kind = "pay" | "call" | "change" | "drill";
 
-const KINDS: Record<Kind, string> = {
+/** What a signer can choose from. A drill is one from the start. */
+const KINDS: Record<Exclude<Kind, "drill">, string> = {
   pay: "Pay someone",
   call: "Call a contract",
   change: "Change the multisig",
@@ -34,6 +36,7 @@ const HOW: Record<Kind, string> = {
   pay: "Read your own copy. Type the amount in the middle of the ring, and pick who it pays.",
   call: "Work out for yourself what should be called, and fill it in.",
   change: "Fill in the change yourself.",
+  drill: "You got this practice bill. Is it real? Check it the way you would check any other.",
 };
 
 const HINT = "answer-hint";
@@ -42,12 +45,15 @@ const HINT = "answer-hint";
 export function AnswerScreen({ question, me }: { question: QuestionView; me: Person }) {
   const { vault, people } = useVaultHere();
   const key = `answer.${vault.id}.${question.id}.${me.wallet}`;
-  const canCall = vault.contracts.length > 0;
+  const drilling = isDrill(question);
+  const canCall = vault.contracts.length > 0 && !drilling;
   /** What this vault can do as it is now. */
   const kinds = (["pay", "call", "change"] as const).filter(
     (kind) => ({ pay: vault.payees.length > 0, call: canCall, change: true })[kind],
   );
-  const [chosen, setChosen] = useState<Kind | null>(() => drafts.read(`${key}.kind`, null));
+  const [chosen, setChosen] = useState<keyof typeof KINDS | null>(() =>
+    drafts.read(`${key}.kind`, null),
+  );
   useEffect(() => drafts.write(`${key}.kind`, chosen), [key, chosen]);
   /**
    * Null until a signer has said which, unless it is clear: from what the request is called, or because
@@ -59,13 +65,14 @@ export function AnswerScreen({ question, me }: { question: QuestionView; me: Per
     : usual.length < 2
       ? (usual[0] ?? kinds[0] ?? null)
       : null;
-  const kind = chosen && kinds.includes(chosen) ? chosen : likely;
+  const kind: Kind | null = drilling ? "drill" : chosen && kinds.includes(chosen) ? chosen : likely;
   const pay = usePayAnswer(`${key}.pay`);
   const call = useCallAnswer(`${key}.call`);
   const change = useChangeAnswer(`${key}.change`);
-  const answer = kind && { pay, call, change }[kind];
+  const drill = useDrillAnswer(`${key}.drill`, question, me);
+  const answer = kind && { pay, call, change, drill }[kind];
   /** Whether the fields can be longer than the ring is high. */
-  const isTall = canCall || kind === "change";
+  const isTall = canCall || kind === "change" || kind === "drill";
 
   const [hint, setHint] = useHint();
   const [flaw, setFlaw] = useState<Flaw | null>(null);
@@ -146,6 +153,8 @@ export function AnswerScreen({ question, me }: { question: QuestionView; me: Per
               <CallMouth call={call} />
             ) : kind === "change" ? (
               <ChangeMouth change={change} />
+            ) : kind === "drill" ? (
+              <DrillMouth drill={drill} />
             ) : (
               <span className="cap">What should happen?</span>
             )}
@@ -154,7 +163,7 @@ export function AnswerScreen({ question, me }: { question: QuestionView; me: Per
         <div className="words">
           <Names people={people} />
           <fieldset className="fields" disabled={step !== null}>
-            {kinds.length > 1 && (
+            {kinds.length > 1 && !drilling && (
               <div className="pair" role="radiogroup" aria-label="What should happen">
                 {kinds.map((one, index) => (
                   <label className="pick" key={one}>
@@ -176,6 +185,7 @@ export function AnswerScreen({ question, me }: { question: QuestionView; me: Per
             {kind === "pay" && <PayFields pay={pay} {...form} />}
             {kind === "call" && <CallFields call={call} {...form} />}
             {kind === "change" && <ChangeFields change={change} {...form} />}
+            {kind === "drill" && <DrillFields drill={drill} {...form} />}
           </fieldset>
           <p className="says">
             {action ? (
@@ -187,6 +197,8 @@ export function AnswerScreen({ question, me }: { question: QuestionView; me: Per
                 Then it asks once more, to hand the locked answer in.
                 {answer?.note && ` ${answer.note}`}
               </>
+            ) : drilling ? (
+              "No money moves, whatever you sign. Everyone has a different bill."
             ) : (
               `It happens if at least ${vault.needed} of the ${people.length} of you sign exactly the same answer.`
             )}

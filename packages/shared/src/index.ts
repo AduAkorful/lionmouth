@@ -12,6 +12,17 @@ export type * from "./api.js";
 export { ASSETS, isAssetCode, type AssetCode, type KnownAsset } from "./assets.js";
 export { base64ToBytes, bytesToBase64 } from "./base64.js";
 export { readKey, viewKey } from "./changes.js";
+export {
+  billFor,
+  DRILL,
+  DRILL_LIMIT,
+  type DrillBill,
+  type DrillVerdict,
+  falseBillAmount,
+  hasPassed,
+  isDrill,
+  verdictOf,
+} from "./drill.js";
 export { hasJoined, provenKey } from "./joining.js";
 export { accountKey, quantumSafeKey } from "./keys.js";
 export {
@@ -24,8 +35,8 @@ export {
   type DrandClient,
   type LockedAnswer,
 } from "./lock.js";
-export { isCode, isName, NAME_RULE } from "./names.js";
-export { EXAMPLE_POOL, VAULT_CODE } from "./release.js";
+export { isCode, isName, NAME_RULE, recordsName } from "./names.js";
+export { EXAMPLE_POOL, EXPLORER, VAULT_CODE } from "./release.js";
 export { openAnswers, sealAnswer, type SealedAnswer, type SignSentence } from "./sealing.js";
 export { hashSentence, sayAction, writeSentence, type Sentence } from "./sentence.js";
 export {

@@ -1,21 +1,27 @@
-import type { QuestionView, VaultView } from "@lionmouth/shared";
+import { type QuestionView, recordsName, type VaultView } from "@lionmouth/shared";
+import { useMutation } from "@tanstack/react-query";
 import type { MouseEvent, ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 
+import { api } from "../data/api.ts";
 import { arcOf } from "../data/people.ts";
 import { byWhen, dateOf, whenOf } from "../data/time.ts";
-import { count, list, moneyOf, sentence } from "../data/words.ts";
+import { count, list, moneyOf, reasonOf, sentence } from "../data/words.ts";
+import { Button } from "../ui/button.tsx";
 import { Countdown, useNow } from "../ui/clock.tsx";
 import { Face } from "../ui/face.tsx";
+import { Hint } from "../ui/hint.tsx";
 import { MiniRing } from "../ui/mini-ring.tsx";
 import { Headline, sized } from "../ui/money.tsx";
 import { usePage } from "../ui/page.ts";
 import { Ring, Seats, SignerRow } from "../ui/ring.tsx";
+import { saveFile } from "../ui/save-file.ts";
 import { deedOf, happens, headlineOf, moneyOut, nounOf, onlyPays } from "./action.ts";
+import { drillOf, scoreOf } from "./drill.ts";
 import { Holdings } from "./holdings.tsx";
 import { agreedParts, partsOf, seedOf } from "./question-parts.ts";
 import { answerOf, hasSealed, isStuck, stageOf, standingOf, tallyOf, wasOpened } from "./tally.ts";
-import { hereAt, useVaultHere } from "./vault-context.tsx";
+import { hereAt, useVaultHere, type VaultHere } from "./vault-context.tsx";
 import { cantAct, changedAt, isHeldUp, isWaiting, seatWords, tooFew } from "./words.ts";
 
 /** Within this long, a card counts down instead of naming the time. */
@@ -24,7 +30,8 @@ const SOON = 86_400;
 const NAMED = 5;
 
 export function RequestsScreen() {
-  const { vault, people, me } = useVaultHere();
+  const here = useVaultHere();
+  const { vault, people, me } = here;
   const now = useNow();
   const mustSign = (question: QuestionView) =>
     me !== null && stageOf(question, now) === "sealing" && !hasSealed(question, me);
@@ -56,7 +63,7 @@ export function RequestsScreen() {
   const heading = usePage(toSign + waiting.length > 0 && me ? title : vault.name, "requests");
   /** Read out as it changes: what waits, and what was just settled. */
   const news = [...waiting, ...settled.slice(0, 1)].map(
-    (question) => `${question.label}: ${newsOf(question, vault.assets)}`,
+    (question) => `${question.label}: ${newsOf(question, here)}`,
   );
   /** A vault that can only pay is of no use without money. A call often needs none. */
   const needsMoney =
@@ -140,7 +147,10 @@ export function RequestsScreen() {
 
       {settled.length > 0 && (
         <section className="ledger">
-          <h2>Settled</h2>
+          <div className="heading">
+            <h2>Settled</h2>
+            <Records />
+          </div>
           {settled.map((question) => (
             <SettledRow key={question.id} question={question} />
           ))}
@@ -150,14 +160,31 @@ export function RequestsScreen() {
   );
 }
 
-const newsOf = ({ status, action }: QuestionView, assets: VaultView["assets"]) =>
-  status === "waiting"
-    ? "waiting"
-    : status === "done" && action
-      ? deedOf(action, assets).done
-      : status === "stopped"
-        ? "stopped"
-        : "nothing was done";
+function newsOf(question: QuestionView, here: VaultHere): string {
+  const { status, action } = question;
+  const { vault, people } = hereAt(here, question);
+  const drill = drillOf(vault, question, people);
+  if (drill) return scoreOf(drill);
+  if (status === "done" && action) return deedOf(action, vault.assets).done;
+  return status === "waiting" || status === "stopped" ? status : "nothing was done";
+}
+
+/** What a team has to keep: who asked, who signed what, when, and the proof of it. */
+function Records() {
+  const { vault } = useVaultHere();
+  const download = useMutation({
+    mutationFn: () => api.records(vault.id),
+    onSuccess: (records) => saveFile(recordsName(vault), "text/csv", records),
+  });
+  return (
+    <>
+      <Button className="link" busy={download.isPending} onClick={() => download.mutate()}>
+        {download.isPending ? "Getting the records" : "Download records"}
+      </Button>
+      <Hint>{download.error && reasonOf(download.error)}</Hint>
+    </>
+  );
+}
 
 interface OpenCardProps {
   question: QuestionView;
@@ -264,12 +291,14 @@ function OpenCard({ question, lead, mustSign, now }: OpenCardProps) {
 
 function SettledRow({ question }: { question: QuestionView }) {
   const { vault, people } = hereAt(useVaultHere(), question);
-  const { agreed } = tallyOf(question, people);
   const { action, status } = question;
+  const drill = drillOf(vault, question, people);
+  const agreed = drill?.passed ?? (status === "done" ? tallyOf(question, people).agreed : []);
   const at = changedAt(question);
   const stopper = people.find(({ wallet }) => wallet === question.stoppedBy);
-  const says =
-    status === "done" && action
+  const says = drill
+    ? scoreOf(drill)
+    : status === "done" && action
       ? deedOf(action, vault.assets).brief
       : status === "stopped"
         ? `Stopped by ${stopper?.isMe ? "you" : (stopper?.name ?? "a signer")}`
@@ -286,7 +315,7 @@ function SettledRow({ question }: { question: QuestionView }) {
     <Link href={`/q/${question.id}`} className="item">
       <MiniRing
         parts={people.map((person) => {
-          const answer = answerOf(question, person);
+          const answer = answerOf(drill?.drawn ?? question, person);
           return {
             colour: person.colour,
             seed: answer && seedOf(question, answer),
@@ -297,26 +326,27 @@ function SettledRow({ question }: { question: QuestionView }) {
       <b>{question.label}</b>
       <span className="payee">{says}</span>
       <span className="who">
-        {status === "done" &&
-          agreed.map((person) => (
-            <span key={person.index}>
-              <Face of={person.wallet!} colour={person.colour} />
-              {people.length > 5 ? null : person.isMe ? "You" : person.name}
-            </span>
-          ))}
+        {agreed.map((person) => (
+          <span key={person.index}>
+            <Face of={person.wallet!} colour={person.colour} />
+            {people.length > 5 ? null : person.isMe ? "You" : person.name}
+          </span>
+        ))}
       </span>
       <span className="num">
-        {status !== "done" || !action
-          ? onlyPays(question)
-            ? "Not paid"
-            : "Not done"
-          : action.kind === "pay"
-            ? moneyOf(action, vault.assets)
-            : action.kind === "change"
-              ? "Changed"
-              : action.money.length > 0
-                ? moneyOut(action, vault.assets).replace(/ to .*/, "")
-                : "Called"}
+        {drill
+          ? null
+          : status !== "done" || !action
+            ? onlyPays(question)
+              ? "Not paid"
+              : "Not done"
+            : action.kind === "pay"
+              ? moneyOf(action, vault.assets)
+              : action.kind === "change"
+                ? "Changed"
+                : action.money.length > 0
+                  ? moneyOut(action, vault.assets).replace(/ to .*/, "")
+                  : "Called"}
       </span>
       <time className="soft" dateTime={new Date(at * 1000).toISOString()}>
         {dateOf(at)}

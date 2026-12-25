@@ -642,6 +642,22 @@ main > .how {
   margin-bottom: 14px;
 }
 
+.ledger .heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 20px;
+}
+
+.ledger .heading .hint {
+  flex-basis: 100%;
+}
+
+.ledger .heading .hint:has(span:empty) {
+  position: absolute;
+}
+
 .page .ledger {
   margin-top: 48px;
 }

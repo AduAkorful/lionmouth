@@ -30,8 +30,13 @@ const LONGEST_LIFE = 2 * 86_400;
 const LONGEST_NOTICE = 14 * 86_400;
 /** The most questions to read when we meet a vault. */
 const MOST = 500;
+/** The most older questions to read while someone waits for a vault's records. */
+const OLDER = 250;
 /** How often to look for something that Stellar already told us happened. */
 const LOOKS = 15;
+
+/** Every question, for SQLite. */
+const ALL = -1;
 
 /** In milliseconds. */
 export interface Waits {
@@ -54,6 +59,7 @@ export class Vaults {
   readonly #now: Clock;
   readonly #waits: Waits;
   readonly #reads: Latest;
+  readonly #olderReads: Latest;
   /** When we last heard everything the followed vaults had announced. */
   #heardAt = 0;
 
@@ -72,6 +78,7 @@ export class Vaults {
     this.#now = now;
     this.#waits = waits;
     this.#reads = new Latest((vault) => this.#read(vault));
+    this.#olderReads = new Latest((vault) => this.#readOlder(vault));
   }
 
   /** A vault as of a few seconds ago. If Stellar is slow or silent, an older copy is better than none. */
@@ -101,6 +108,21 @@ export class Vaults {
     const view = this.#store.view(vault, this.#now());
     if (!view) throw new NotAVault();
     return view;
+  }
+
+  /**
+   * A vault with every question it was ever asked. Those from before we met it are read first. It is
+   * all of them or none, because records with a gap that nobody mentions are worse than no records.
+   */
+  async withAll(vault: string): Promise<VaultView> {
+    await this.view(vault);
+    await this.#olderReads.run(vault);
+    if (this.#store.missing(vault).length > 0) {
+      throw new Unavailable(
+        "This multisig has a long past, and Lionmouth is still reading it from Stellar. Please try again in a minute.",
+      );
+    }
+    return this.#store.view(vault, this.#now(), ALL)!;
   }
 
   /** Reads a vault again, and tells open pages about it. */
@@ -211,6 +233,12 @@ export class Vaults {
       }
     }
     return found;
+  }
+
+  /** Questions from before we met a vault. Their sealed answers are gone, so nobody asks for those. */
+  async #readOlder(vault: string): Promise<void> {
+    const ids = this.#store.missing(vault).slice(0, OLDER);
+    this.#store.addOlder(vault, await this.#questions(vault, [], ids), this.#now());
   }
 
   async #questions(

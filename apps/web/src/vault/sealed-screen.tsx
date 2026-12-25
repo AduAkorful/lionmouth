@@ -1,4 +1,4 @@
-import type { QuestionView } from "@lionmouth/shared";
+import { isDrill, type QuestionView, verdictOf } from "@lionmouth/shared";
 import { useQuery } from "@tanstack/react-query";
 import { type CSSProperties, useRef, useState } from "react";
 import { Link } from "wouter";
@@ -18,6 +18,7 @@ import { usePage } from "../ui/page.ts";
 import { Mark, Ring } from "../ui/ring.tsx";
 import { testWallets, useTestWallet as switchTo } from "../wallet/index.ts";
 import { headlineOf, inShort } from "./action.ts";
+import { meansOf, saidOf } from "./drill.ts";
 import { partsOf } from "./question-parts.ts";
 import { StopButton } from "./stop-button.tsx";
 import { answerOf, hasSealed, isLate, isStuck, SEALING_GAP, stageOf, standingOf } from "./tally.ts";
@@ -42,6 +43,7 @@ export function SealedScreen({ question, revealed }: { question: QuestionView; r
   const stuck = isStuck(question, now);
   const mine = me && hasSealed(question, me);
   const taking = stageOf(question, now) === "sealing";
+  const drilling = isDrill(question);
   const missing = people.filter((person) => !person.isMe && !hasSealed(question, person));
   const lost = me && !mine && !taking && answers.find(vault.id, question.id, me.wallet!) !== null;
   /** Until its turn comes, an answer that has arrived is still drawn as a sealed one. */
@@ -79,9 +81,9 @@ export function SealedScreen({ question, revealed }: { question: QuestionView; r
         </p>
         {!isOpen && !due && (
           <p className="soft wide">
-            If every signer wrote the same, it happens at once. If enough match but someone differs
-            or doesn't answer, or it changes the multisig itself, it waits{" "}
-            {lengthInWords(vault.wait)}, and any one signer can stop it.
+            {drilling
+              ? "Then everyone sees who answered, how fast, and who got it right. No money moves."
+              : `If every signer wrote the same, it happens at once. If enough match but someone differs or doesn't answer, or it changes the multisig itself, it waits ${lengthInWords(vault.wait)}, and any one signer can stop it.`}
           </p>
         )}
         {mine && !isOpen && !due && (
@@ -125,7 +127,10 @@ export function SealedScreen({ question, revealed }: { question: QuestionView; r
           {people.map((person) => {
             const shown = isShown(person);
             const answer = shown ? answerOf(question, person) : null;
-            const headline = answer && headlineOf(answer, vault, all);
+            const seat = { vault: vault.id, question: question.id, wallet: person.wallet! };
+            const headline =
+              answer &&
+              (drilling ? saidOf(verdictOf(seat, answer)) : headlineOf(answer, vault, all));
             const view = shown ? question : hidden;
             const standing = standingOf(hidden, person);
             return (
@@ -218,6 +223,7 @@ function OwnAnswer({ question, me }: { question: QuestionView; me: Person }) {
   return shown ? (
     <p className="wide whole">
       You signed: {answer.says}.{" "}
+      {isDrill(question) && `${meansOf(answer.says, me.index, vault.assets[0]!)} `}
       <button type="button" className="link" onClick={() => setShown(false)}>
         Hide it
       </button>

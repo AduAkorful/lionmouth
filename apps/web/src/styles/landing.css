@@ -130,6 +130,10 @@
   font-weight: 680;
 }
 
+.invoice .address-text {
+  color: inherit;
+}
+
 .quantum {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

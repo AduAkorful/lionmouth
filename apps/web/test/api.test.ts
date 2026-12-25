@@ -42,6 +42,16 @@ describe("a vault the backend answers with", () => {
   });
 });
 
+describe("a vault's records", () => {
+  it("arrive as they were sent, or with the reason why they don't", async () => {
+    vi.stubGlobal("fetch", async () => new Response("Request,Name\r\n1,Invoice 7\r\n"));
+    await expect(api.records(contract(1))).resolves.toBe("Request,Name\r\n1,Invoice 7\r\n");
+    const error = { code: "Unavailable", message: "Please try again in a minute." };
+    vi.stubGlobal("fetch", async () => Response.json({ error }, { status: 503 }));
+    await expect(api.records(contract(1))).rejects.toThrow(error.message);
+  });
+});
+
 describe("an invite", () => {
   const wallet = () => Keypair.random().publicKey();
   const names = ["Ama", "Kofi", "Esi"];

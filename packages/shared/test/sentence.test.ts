@@ -11,6 +11,7 @@ import {
   isName,
   type Payment,
   readAction,
+  recordsName,
   type Sentence,
   viewAction,
   writeSentence,
@@ -134,6 +135,12 @@ describe("names and codes", () => {
     "refuses %j",
     (name) => expect(isName(name)).toBe(false),
   );
+  it("name a file with records after any multisig", () => {
+    const named = (name: string) => recordsName({ name, id: `CABCDEFG${"A".repeat(48)}` });
+    expect(named("Studio money")).toBe("Studio-money-CABCDEFG-records.csv");
+    expect(named("June/July #7")).toBe("June-July-7-CABCDEFG-records.csv");
+    expect(named("//")).toBe("Multisig-CABCDEFG-records.csv");
+  });
   it("knows asset codes", () => {
     expect(["USDC", "TWELVECHARS1"].every(isCode)).toBe(true);
     expect(["", "THIRTEENCHARS", "US DC", "USDC\n"].some(isCode)).toBe(false);

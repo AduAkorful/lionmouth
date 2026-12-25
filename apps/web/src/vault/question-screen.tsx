@@ -1,9 +1,11 @@
-import type { QuestionView } from "@lionmouth/shared";
+import { isDrill, type QuestionView } from "@lionmouth/shared";
 import { Suspense, useEffect, useRef, useState } from "react";
 
 import { useNow } from "../ui/clock.tsx";
 import { Message } from "../ui/not-found.tsx";
 import { screen } from "../ui/screen.tsx";
+import { drillOf } from "./drill.ts";
+import { DrillScreen } from "./drill-screen.tsx";
 import { ResultScreen } from "./result-screen.tsx";
 import { SealedScreen } from "./sealed-screen.tsx";
 import { hasSealed, stageOf, wasOpened } from "./tally.ts";
@@ -28,14 +30,24 @@ export function QuestionScreen({ id }: { id: number }) {
     );
   }
   if (shown === "result") {
+    const then = hereAt(here, question);
+    const drill = drillOf(then.vault, question, then.people);
     return (
-      <VaultContext value={hereAt(here, question)}>
-        <ResultScreen question={question} />
+      <VaultContext value={then}>
+        {drill ? (
+          <DrillScreen question={question} result={drill} />
+        ) : (
+          <ResultScreen question={question} />
+        )}
       </VaultContext>
     );
   }
   const mustAnswer =
-    me !== null && stageOf(question, now) === "sealing" && !hasSealed(question, me);
+    me !== null &&
+    stageOf(question, now) === "sealing" &&
+    !hasSealed(question, me) &&
+    // The bills of a drill are made out by the payees, so without any there is nothing to answer.
+    !(isDrill(question) && vault.payees.length === 0);
   return mustAnswer ? (
     // Another wallet starts with an empty form, and never hands in what this one signed.
     <Suspense

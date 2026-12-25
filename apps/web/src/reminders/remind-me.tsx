@@ -6,6 +6,7 @@ import { now } from "../data/time.ts";
 import { reasonOf } from "../data/words.ts";
 import { Button } from "../ui/button.tsx";
 import { Hint } from "../ui/hint.tsx";
+import { saveFile } from "../ui/save-file.ts";
 import { useVaultHere } from "../vault/vault-context.tsx";
 import { linkTo } from "../vault/words.ts";
 import { calendarFile, calendarName } from "./calendar.ts";
@@ -77,13 +78,7 @@ export function AddToCalendar({
   const { vault } = useVaultHere();
   const save = () => {
     const entry = { question, vault, link: linkTo(vault.id, question.id), answered };
-    const file = new Blob([calendarFile(entry, now())], { type: "text/calendar" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(file);
-    link.download = calendarName(question.label);
-    link.click();
-    // The browser has to have read it by then.
-    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+    saveFile(calendarName(question.label), "text/calendar", calendarFile(entry, now()));
   };
   return (
     <button type="button" className="link" onClick={save}>

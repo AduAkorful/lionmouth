@@ -1,4 +1,4 @@
-import { isName, NAME_RULE, type QuestionView } from "@lionmouth/shared";
+import { DRILL, isName, NAME_RULE, type QuestionView, type VaultView } from "@lionmouth/shared";
 import { type FormEvent, Fragment, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 
@@ -48,6 +48,12 @@ const ABOUT = {
     how: "Name it in the middle of the ring, with the name that everyone should write. Leave out the address: every signer gets it from its owner, and not from you.",
     twice: "One of them is enough.",
   },
+  drill: {
+    title: "Start a fire drill",
+    example: DRILL,
+    how: "Everyone gets a practice bill of their own, some of them false, and signs whether it is real. Then you all see who answered, how fast, and who got it right. No money moves.",
+    twice: "One at a time is enough.",
+  },
 } as const;
 
 type Choice = "soon" | "hour" | "tomorrow" | "other";
@@ -86,6 +92,18 @@ const findIn = (
       askedBy === signer && sent.some(({ name, at }) => name === label && at === opensAt),
   );
 
+const isDrillName = (name: string) => name.toLowerCase() === DRILL.toLowerCase();
+
+/** Why a request can't be called this. */
+const flawInName = (name: string, vault: VaultView): string | null =>
+  isDrillName(name.trim())
+    ? `That name is kept for fire drills. ${
+        vault.payees.length > 0
+          ? "You can start one from Signers."
+          : "They need a payee, and this multisig has none."
+      }`
+    : leakIn(name, vault);
+
 /** Where a signer names something the vault should do. What exactly is for everyone to find. */
 export function AskScreen() {
   const { vault, people, me } = useVaultHere();
@@ -96,10 +114,15 @@ export function AskScreen() {
   const again = search.get("label");
   /** Whoever comes from a list or the signers wants to change them, and not to pay anyone. */
   const changes = search.get("about") === "change";
+  /** The bills are made out by the payees, so there have to be some. */
+  const drilling =
+    vault.payees.length > 0 && (search.get("about") === "drill" || isDrillName(again ?? ""));
   const key = `ask.${vault.id}.${me?.wallet ?? ""}`;
   const [kept] = useState(() => draft.read<Partial<Asking>>(key, {}));
   const [label, setLabel] = useState(
-    again ?? (kept.label && changes === isAboutChange(kept.label) ? kept.label : ""),
+    drilling
+      ? DRILL
+      : (again ?? (kept.label && changes === isAboutChange(kept.label) ? kept.label : "")),
   );
   const [choice, setChoice] = useState<Choice>(kept.choice ?? "tomorrow");
   const [other, setOther] = useState(() => kept.other ?? forField(tomorrow() + DAY));
@@ -113,7 +136,13 @@ export function AskScreen() {
   const sent = useRef<{ name: string; at: number }[]>([]);
   const field = useRef<HTMLInputElement>(null);
   /** What to call it depends on what this vault can do. */
-  const about = changes ? "change" : vault.contracts.length === 0 ? "pay" : "any";
+  const about = drilling
+    ? "drill"
+    : changes
+      ? "change"
+      : vault.contracts.length === 0
+        ? "pay"
+        : "any";
   const { title, example, how, twice } = ABOUT[about];
   const heading = usePage("Ask the signers", onItsWay);
   const name = label.trim().replace(/\s+/g, " ");
@@ -127,7 +156,9 @@ export function AskScreen() {
     (question) => question !== twin && isLate(question, now()),
   );
 
-  useEffect(() => draft.write(key, { label, choice, other }), [key, label, choice, other]);
+  useEffect(() => {
+    if (!drilling) draft.write(key, { label, choice, other });
+  }, [drilling, key, label, choice, other]);
   // Whether the reply came or not, a question that shows up in the vault has been asked.
   useEffect(() => {
     const asked = findIn(vault.questions, sent.current, me?.wallet);
@@ -166,7 +197,9 @@ export function AskScreen() {
         ? `"${name}" can't be used. ${NAME_RULE}`
         : twin && twin.status !== "done"
           ? "Stop the one that is still open first."
-          : leakIn(name, vault);
+          : drilling
+            ? null
+            : flawInName(name, vault);
     if (problem) {
       say(problem, true);
       field.current?.focus();
@@ -255,6 +288,7 @@ export function AskScreen() {
           >
             <input
               ref={field}
+              readOnly={drilling}
               className="num text"
               style={sized(Math.max(9, label.length || example.length))}
               maxLength={LONGEST_NAME}
@@ -270,7 +304,7 @@ export function AskScreen() {
                 const problem =
                   value.length === LONGEST_NAME
                     ? `A name can have ${LONGEST_NAME} letters at most.`
-                    : leakIn(value, vault);
+                    : flawInName(value, vault);
                 // Not again with every letter.
                 if (problem !== (hint?.text ?? null)) say(problem, true);
               }}
@@ -319,7 +353,7 @@ export function AskScreen() {
               </Link>
             </p>
           )}
-          {undecided.length > 0 && (
+          {undecided.length > 0 && !drilling && (
             <p className="note">
               <span>
                 {undecided.map(({ id, label }, index) => (
@@ -345,7 +379,7 @@ export function AskScreen() {
           )}
           <div className="row">
             <Button type="submit" className="btn" busy={busy !== null} disabled={!me}>
-              Ask the signers
+              {drilling ? "Start the drill" : "Ask the signers"}
             </Button>
             <Link href="/" className="link">
               Not now

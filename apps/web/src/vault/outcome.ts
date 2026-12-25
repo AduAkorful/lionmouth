@@ -128,5 +128,5 @@ function whileWaiting(
   };
 }
 
-const called = (person: Person) => (person.isMe ? "you" : person.name);
+export const called = (person: Person) => (person.isMe ? "you" : person.name);
 const whose = (person: Person) => (person.isMe ? "your" : `${person.name}'s`);

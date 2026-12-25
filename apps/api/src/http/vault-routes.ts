@@ -1,4 +1,4 @@
-import type { CallRequest } from "@lionmouth/shared";
+import { type CallRequest, recordsName } from "@lionmouth/shared";
 import { StrKey } from "@stellar/stellar-sdk";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { streamSSE } from "hono/streaming";
@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { NotAVault } from "../errors.ts";
 import type { Live } from "../vaults/live.ts";
+import { recordsOf } from "../vaults/records.ts";
 import type { Vaults } from "../vaults/vaults.ts";
 import { check, limitBody, readBody, wallet } from "./request.ts";
 
@@ -31,6 +32,14 @@ export function vaultRoutes(vaults: Vaults, live: Live, limitCalls: MiddlewareHa
   );
 
   app.get("/vaults/:id", async (c) => c.json(await vaults.view(addressOf(c))));
+
+  app.get("/vaults/:id/records", async (c) => {
+    const vault = await vaults.withAll(addressOf(c));
+    return c.body(recordsOf(vault), 200, {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${recordsName(vault)}"`,
+    });
+  });
 
   app.get("/vaults/:id/live", async (c) => {
     const vault = addressOf(c);

@@ -80,7 +80,8 @@ export type Trouble = Pick<QuestionView, "problem" | "short">;
 /**
  * A local copy of what the vaults say, so the app gets everything in one quick reply.
  *
- * Nothing here is the only copy of anything. It can be thrown away and read from Stellar again.
+ * Stellar has all of it as well, so it can be thrown away and read again. Only the times of what
+ * happened stay, because Stellar's servers forget those after a week.
  */
 export class Store {
   readonly #db: DatabaseSync;
@@ -143,6 +144,22 @@ export class Store {
       )
       .all(now, limit)
       .map((row) => String(row["vault"]));
+  }
+
+  /** The questions we never read, because they were over before we met the vault. Newest first. */
+  missing(vault: string): number[] {
+    const rows = this.#db.prepare("SELECT id FROM questions WHERE vault = ?").all(vault);
+    const here = new Set(rows.map((row) => Number(row["id"])));
+    const missing: number[] = [];
+    for (let id = this.seen(vault); id > 0; id -= 1) if (!here.has(id)) missing.push(id);
+    return missing;
+  }
+
+  /** Saves questions that were missing. */
+  addOlder(vault: string, questions: readonly QuestionState[], now: number): void {
+    together(this.#db, () => {
+      for (const question of questions) this.#saveQuestion(vault, question, now);
+    });
   }
 
   /** A question changed in this ledger, so an older reading of it won't do. */
@@ -210,17 +227,18 @@ export class Store {
     });
   }
 
-  view(vault: string, now: number): VaultView | null {
+  /** A vault with its newest questions, and any older one that can still change. */
+  view(vault: string, now: number, newest = SHOWN): VaultView | null {
     const row = this.#db.prepare("SELECT terms, balances FROM vaults WHERE id = ?").get(vault);
     if (!row) return null;
     const questions = this.#db
       .prepare(
         `SELECT id, state, problem, short, former FROM questions
          WHERE vault = ?1 AND (${OPEN} AND expires_at > ?2 OR id IN (
-           SELECT id FROM questions WHERE vault = ?1 ORDER BY id DESC LIMIT ${SHOWN}
+           SELECT id FROM questions WHERE vault = ?1 ORDER BY id DESC LIMIT ?3
          )) ORDER BY id DESC`,
       )
-      .all(vault, now);
+      .all(vault, now, newest);
     const history = this.#db.prepare(
       `SELECT kind, signer, transaction_hash, at FROM changes
        WHERE vault = ? AND question = ? ORDER BY id`,

@@ -1,4 +1,4 @@
-import { formatAmount, type PaymentView, type VaultView } from "@lionmouth/shared";
+import { EXPLORER, formatAmount, type PaymentView, type VaultView } from "@lionmouth/shared";
 
 /** "GBK3…9WXD". Never enough to send money to, only to recognise. */
 export const short = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`;
@@ -45,7 +45,6 @@ export function reasonOf(error: unknown): string {
   return UNEXPECTED;
 }
 
-const EXPLORER = "https://stellar.expert/explorer/testnet";
 export const explorer = {
   transaction: (hash: string) => `${EXPLORER}/tx/${hash}`,
   contract: (id: string) => `${EXPLORER}/contract/${id}`,

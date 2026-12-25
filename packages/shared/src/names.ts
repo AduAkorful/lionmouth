@@ -13,3 +13,7 @@ export const NAME_RULE =
 export function isCode(text: string): boolean {
   return /^[A-Za-z0-9]{1,12}$/.test(text);
 }
+
+/** What to call the file with a vault's records: "Studio-money-CBS7ACFD-records.csv". */
+export const recordsName = ({ name, id }: { name: string; id: string }): string =>
+  `${name.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "Multisig"}-${id.slice(0, 8)}-records.csv`;

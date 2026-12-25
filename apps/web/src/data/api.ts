@@ -48,6 +48,20 @@ function ageOf(url: string): number {
 }
 
 async function call<T>(method: string, path: string, body?: unknown, code?: string): Promise<T> {
+  const reply = await request(method, path, body, code);
+  if (reply.status === 204) return undefined as T;
+  const said: unknown = await reply.json().catch(() => null);
+  if (said === null) throw new ApiError("Offline", OFFLINE);
+  return said as T;
+}
+
+/** Throws unless the backend did what it was asked. */
+async function request(
+  method: string,
+  path: string,
+  body?: unknown,
+  code?: string,
+): Promise<Response> {
   const url = `${API}${path}`;
   const age = ageOf(url);
   const reply = await fetch(url, {
@@ -61,10 +75,8 @@ async function call<T>(method: string, path: string, body?: unknown, code?: stri
     throw new ApiError("Offline", OFFLINE);
   });
   learnTime(Date.parse(reply.headers.get("Date") ?? "") / 1000, age);
-  if (reply.status === 204) return undefined as T;
-  const said: unknown = await reply.json().catch(() => null);
-  if (reply.ok && said !== null) return said as T;
-  const { error } = (said ?? {}) as Partial<ErrorReply>;
+  if (reply.ok) return reply;
+  const { error } = ((await reply.json().catch(() => null)) ?? {}) as Partial<ErrorReply>;
   throw new ApiError(error?.code ?? "Offline", error?.message ?? OFFLINE);
 }
 
@@ -109,6 +121,8 @@ export const api = {
     const reply = await call<CallReply>("POST", `/vaults/${id}/calls`, request);
     return { ...reply, vault: checkVault(id, reply.vault) };
   },
+  /** Everything the vault was ever asked, as a table for a spreadsheet. */
+  records: async (id: string) => (await request("GET", `/vaults/${id}/records`)).text(),
   wallet: (address: string) => call<WalletView>("GET", `/wallets/${address}/vaults`),
   propose: (terms: SetupTerms) => call<SetupReply>("POST", "/setups", { terms }),
   setup: async (id: string) => checkSetup(id, await call("GET", `/setups/${id}`)),

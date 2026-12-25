@@ -54,11 +54,13 @@ describe("the database", () => {
     expect(await using((store) => store.readAt(VAULT))).toBe(10);
   });
 
-  it("starts its copy over when the tables have changed, but never loses a setup or a device", async () => {
+  it("starts its copy over when the tables have changed, but never loses what only it has", async () => {
     const [terms, standing] = await aVault();
     const device = { endpoint: "https://push.example/1", p256dh: "p", auth: "a" };
+    const asked = { id: "1", vault: VAULT, question: 1, kind: "asked", signer: "G" } as const;
     const key = await using((store, setups, reminders) => {
       store.save(VAULT, terms, standing, [], 10);
+      store.addChanges([{ ...asked, transaction: "tx", ledger: 5, at: 9 }]);
       reminders.add("G", device, 10);
       setups.add(SETUP, TERMS, new Uint8Array(32), 10, 100);
       setups.takeSeat(SETUP, 1, "G", "00", "ab");
@@ -83,6 +85,10 @@ describe("the database", () => {
     const again = new DatabaseSync(path);
     expect(again.prepare("SELECT wallet, endpoint FROM devices").all()).toEqual([
       { wallet: "G", endpoint: device.endpoint },
+    ]);
+    // Stellar's servers forget this after a week, and a team has to keep it for years.
+    expect(again.prepare("SELECT question, kind, at FROM changes").all()).toEqual([
+      { question: 1, kind: "asked", at: 9 },
     ]);
     again.close();
   });

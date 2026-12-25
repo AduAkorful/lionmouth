@@ -17,11 +17,20 @@ if render services --output json | grep -q "\"name\": *\"$name-api\""; then
   exit 1
 fi
 
-# Ireland is the closest place Turso has to Render's servers in Frankfurt. An account that keeps its
-# databases somewhere else gets this one there too.
+# Render's server is in Frankfurt, so the best place for the database is there, or else in Europe. An
+# account that keeps its databases in groups somewhere else gets this one there too.
 if ! turso db show "$name" >/dev/null 2>&1; then
-  turso db create "$name" --location aws-eu-west-1 --wait 2>/dev/null ||
-    turso db create "$name" --wait
+  group=$(turso group list | awk '
+    NR == 1 || NF < 2 { next }
+    { rank = $2 == "aws-eu-central-1" ? 3 : $2 ~ /^aws-eu-/ ? 2 : 1 }
+    rank > best { best = rank; name = $1 }
+    END { print name }
+  ')
+  if [ -n "$group" ]; then
+    turso db create "$name" --group "$group" --wait
+  else
+    turso db create "$name" --location aws-eu-west-1 --wait
+  fi
 fi
 # On lines of their own, because the script only stops for a command that fails if it stands alone.
 url=$(turso db show "$name" --url)

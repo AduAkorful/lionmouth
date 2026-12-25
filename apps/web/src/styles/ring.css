@@ -58,6 +58,11 @@ label.mouth {
   font-stretch: 104%;
 }
 
+/* A long name doesn't fit a small ring. The dots say that there is more of it. */
+.mouth input.text:not(:focus) {
+  text-overflow: ellipsis;
+}
+
 .mouth input::placeholder {
   color: var(--soft);
   opacity: 0.75;
@@ -123,6 +128,22 @@ label.mouth {
   stroke: var(--soft);
   stroke-width: 1.6;
   stroke-dasharray: 2.6 2.6;
+}
+
+/* Whoever has a quantum-safe key, after their name */
+.key-mark {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.block > .key-mark {
+  vertical-align: -3px;
 }
 
 /* A signer sits on the part of the ring they hold. */
@@ -198,8 +219,16 @@ html.dark .seat {
   text-overflow: ellipsis;
 }
 
+.seat .name .called {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .seat .name b {
   font-weight: 640;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .seat .name .soft {

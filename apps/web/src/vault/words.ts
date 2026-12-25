@@ -42,6 +42,9 @@ export function seatWords(
   }[standingOf(question, person)];
 }
 
+/** Where a signer asks the others to add their quantum-safe key. */
+export const KEY_PATH = "/ask?about=key";
+
 /** What to send to the other signers. Lionmouth itself only reaches those who turned on reminders. */
 export const linkToVault = (vault: string) => `${location.origin}/v/${vault}`;
 export const linkTo = (vault: string, question: number) => `${linkToVault(vault)}/q/${question}`;

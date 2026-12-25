@@ -58,7 +58,10 @@ const BELONGS = `(
 export type SavedTerms = Omit<VaultView, "id" | "questions" | "assets"> & {
   assets: Omit<VaultView["assets"][number], "balance">[];
 };
-type SavedQuestion = Omit<QuestionView, "problem" | "short" | "history" | "former">;
+type SavedQuestion = Omit<
+  QuestionView,
+  "signedWithBoth" | "problem" | "short" | "history" | "former"
+>;
 
 /** What there is to do: open a question that was asked, or act on one that was waiting. */
 export type DueStatus = "asked" | "waiting";
@@ -187,13 +190,18 @@ export class Store {
     return row !== undefined;
   }
 
-  /** Saves what was read. `questions` must have every one after `seen` that can still change. */
+  /**
+   * Saves what was read. `questions` must have every one after `seen` that can still change.
+   * `lastChange` is the newest question there was when the signers last changed. It only matters for a
+   * vault that is new here: after that, we notice every change. Null if nobody knows.
+   */
   save(
     vault: string,
     terms: SavedTerms,
     { latest, balances, ledger }: VaultStanding,
     questions: readonly QuestionState[],
     now: number,
+    lastChange: number | null = null,
   ): void {
     const held = JSON.stringify(balances.map((balance) => balance?.toString() ?? null));
     together(this.#db, () => {
@@ -203,8 +211,9 @@ export class Store {
       const before = find.get(vault);
       this.#db
         .prepare(
-          `INSERT INTO vaults (id, terms, balances, seen, ledger, met_at, read_at, visited_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, ?6)
+          `INSERT INTO vaults
+             (id, terms, balances, seen, unsure, ledger, met_at, read_at, visited_at)
+           VALUES (?1, ?2, ?3, ?4, ?7, ?5, ?6, ?6, ?6)
            ON CONFLICT (id) DO UPDATE SET
              terms = excluded.terms,
              balances = excluded.balances,
@@ -213,7 +222,7 @@ export class Store {
              read_at = excluded.read_at
            WHERE excluded.ledger >= vaults.ledger`,
         )
-        .run(vault, JSON.stringify(terms), held, latest, ledger, now);
+        .run(vault, JSON.stringify(terms), held, latest, ledger, now, lastChange ?? latest);
       for (const question of questions) this.#saveQuestion(vault, question, now);
       const after = find.get(vault);
       if (!before || !after) return;
@@ -229,8 +238,11 @@ export class Store {
 
   /** A vault with its newest questions, and any older one that can still change. */
   view(vault: string, now: number, newest = SHOWN): VaultView | null {
-    const row = this.#db.prepare("SELECT terms, balances FROM vaults WHERE id = ?").get(vault);
+    const row = this.#db
+      .prepare("SELECT terms, balances, unsure FROM vaults WHERE id = ?")
+      .get(vault);
     if (!row) return null;
+    const about = withBalances(row);
     const questions = this.#db
       .prepare(
         `SELECT id, state, problem, short, former FROM questions
@@ -245,17 +257,23 @@ export class Store {
     );
     return {
       id: vault,
-      ...withBalances(row),
-      questions: questions.map((row) => {
-        const saved = JSON.parse(String(row["state"])) as SavedQuestion;
+      ...about,
+      questions: questions.map((found) => {
+        const saved = JSON.parse(String(found["state"])) as SavedQuestion;
+        const former = parsed<QuestionView["former"]>(found["former"]);
+        const isTheirs = saved.id > Number(row["unsure"]);
+        // The contract takes no answer from someone with two keys unless both have signed it.
+        const signers = former?.signers ?? (isTheirs ? about.signers : []);
+        const both = signers.filter(({ key }) => key.quantumSafe !== null);
         const open = saved.status === "asked" || saved.status === "waiting";
         const expired = open && saved.expiresAt <= now;
         return {
           ...saved,
           status: expired ? "expired" : saved.status,
-          problem: expired ? null : (row["problem"] as string | null),
-          short: expired || !row["short"] ? null : JSON.parse(String(row["short"])),
-          former: row["former"] ? JSON.parse(String(row["former"])) : null,
+          signedWithBoth: saved.sealedBy.filter((one) => both.some(({ wallet }) => wallet === one)),
+          problem: expired ? null : (found["problem"] as string | null),
+          short: expired ? null : parsed<QuestionView["short"]>(found["short"]),
+          former,
           history: history.all(vault, saved.id).map((change) => ({
             kind: change["kind"] as ChangeKind,
             signer: change["signer"] as string | null,
@@ -494,10 +512,8 @@ export class Store {
    */
   #noticeSigners(vault: string, old: SavedTerms, at: { ledger: number; seen: number }): void {
     const { ledger, seen } = at;
-    const former = {
-      signers: old.signers.map(({ name, wallet }) => ({ name, wallet })),
-      needed: old.needed,
-    };
+    const { signers, needed } = old;
+    const former: QuestionView["former"] = { signers, needed };
     this.#db
       .prepare(
         `UPDATE questions SET former = ?2
@@ -538,6 +554,9 @@ export function savedTerms({ settings, payees }: VaultTerms): SavedTerms {
 export function sameSigners(one: SavedTerms, other: SavedTerms): boolean {
   return JSON.stringify(one.signers) === JSON.stringify(other.signers);
 }
+
+const parsed = <T>(column: unknown): T | null =>
+  column === null ? null : (JSON.parse(String(column)) as T);
 
 function withBalances(row: Record<string, unknown>): Omit<VaultView, "id" | "questions"> {
   const terms = JSON.parse(String(row["terms"])) as SavedTerms;

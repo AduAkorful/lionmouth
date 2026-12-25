@@ -59,6 +59,7 @@ const shown = (id: number, part: Partial<QuestionView> = {}): QuestionView => ({
   expiresAt: 0,
   status: "asked",
   sealedBy: [],
+  signedWithBoth: [],
   answers: [],
   action: null,
   waitsUntil: null,

@@ -352,7 +352,9 @@ describe("filling in a change", () => {
   });
 
   it("knows a request about the vault itself by its name", () => {
-    expect(["Add Kwik Print", " replace Esi", "Remove Acme"].every(isAboutChange)).toBe(true);
+    expect(
+      ["Add Kwik Print", " replace Esi", "A quantum-safe key for Esi"].every(isAboutChange),
+    ).toBe(true);
     expect(["Address labels", "Invoice 7", "Addis trip"].some(isAboutChange)).toBe(false);
   });
 });
@@ -361,11 +363,7 @@ describe("who a request belongs to", () => {
   const me = kofi.publicKey();
   const former = {
     needed: 2,
-    signers: [
-      { name: "Ama", wallet: ama.publicKey() },
-      { name: "Kofi", wallet: me },
-      { name: "Yaw", wallet: yaw },
-    ],
+    signers: [signer("Ama", ama.publicKey()), signer("Kofi", me), signer("Yaw", yaw)],
   };
   const paid = { kind: "pay", payee: "Acme", asset: "USDC", amount: "1" } as const;
   const names = (question: QuestionView, wallet = me) =>

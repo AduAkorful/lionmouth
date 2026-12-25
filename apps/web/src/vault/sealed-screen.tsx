@@ -13,6 +13,7 @@ import { useNight } from "../rings/night.ts";
 import { Countdown, useNow } from "../ui/clock.tsx";
 import { CopyButton } from "../ui/copy.tsx";
 import { Face } from "../ui/face.tsx";
+import { KeyMark } from "../ui/key-mark.tsx";
 import { Headline } from "../ui/money.tsx";
 import { usePage } from "../ui/page.ts";
 import { Mark, Ring } from "../ui/ring.tsx";
@@ -144,6 +145,7 @@ export function SealedScreen({ question, revealed }: { question: QuestionView; r
                 <b>
                   <Face of={person.wallet!} colour={person.colour} />
                   {person.isMe ? "You" : person.name}
+                  {person.hasKey && <KeyMark colour={person.colour} />}
                 </b>
                 <span className="soft small state">
                   {!shown && <Mark person={person} standing={standing} />}

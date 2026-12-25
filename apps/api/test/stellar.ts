@@ -119,6 +119,8 @@ type Questions = Map<number, Omit<QuestionState, "ledger">>;
 interface FakeVault extends Omit<VaultTerms, "ledger"> {
   balance: bigint;
   questions: Questions;
+  /** The newest question when the signers last changed. */
+  calledOff?: number;
 }
 
 /** What a reader sees of one moment. */
@@ -163,6 +165,7 @@ export class FakeStellar implements Reader, Sender, Changes {
     terms: 0,
     standing: 0,
     question: 0,
+    lastChange: 0,
     forward: 0,
     open: 0,
     run: 0,
@@ -350,6 +353,13 @@ export class FakeStellar implements Reader, Sender, Changes {
     return { question: { ...question }, seals: new Map(seals), ledger };
   }
 
+  async lastChange(vault: string): Promise<{ question: number; ledger: number }> {
+    this.#read("lastChange");
+    const { ledger } = this.#stuck ?? this;
+    const { calledOff = 0 } = this.#stuck?.vaults.get(vault) ?? this.#at(vault);
+    return { question: calledOff, ledger };
+  }
+
   async open(vault: string, id: number, answers: Answer[]): Promise<Sent> {
     this.calls.open += 1;
     const terms = this.#at(vault);
@@ -527,7 +537,7 @@ export class FakeStellar implements Reader, Sender, Changes {
     return `tx-${id}`;
   }
 
-  #read(name: "check" | "terms" | "standing" | "question" | "since"): void {
+  #read(name: "check" | "terms" | "standing" | "question" | "lastChange" | "since"): void {
     this.calls[name] += 1;
     if (this.readerDown) throw new Error("fetch failed");
   }
@@ -571,6 +581,7 @@ function make(vault: FakeVault, change: VaultChange): void {
   if (typeof second === "number") {
     vault.settings.rules = { ...settings.rules, needed: second };
   }
+  vault.calledOff = questions.size;
   for (const { question } of questions.values()) {
     const { tag } = question.status;
     if (tag === "Asked" || tag === "Waiting") {

@@ -1,3 +1,4 @@
+import { Address, xdr } from "@stellar/stellar-sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NotAVault } from "../src/errors.ts";
@@ -86,6 +87,52 @@ describe("StellarReader", () => {
       question,
       seals: new Map([["Kofi", seal]]),
       ledger: 98,
+    });
+  });
+
+  describe("reads when the signers last changed", () => {
+    const entry = (storage: xdr.ScMapEntry[] | null) => ({
+      latestLedger: 7,
+      entries: [
+        {
+          val: xdr.LedgerEntryData.contractData(
+            new xdr.ContractDataEntry({
+              ext: xdr.ExtensionPoint.v0(),
+              contract: new Address(VAULT).toScAddress(),
+              key: xdr.ScVal.scvLedgerKeyContractInstance(),
+              durability: xdr.ContractDataDurability.persistent,
+              val: xdr.ScVal.scvContractInstance(
+                new xdr.ScContractInstance({
+                  executable: xdr.ContractExecutable.contractExecutableWasm(Buffer.alloc(32)),
+                  storage,
+                }),
+              ),
+            }),
+          ),
+        },
+      ],
+    });
+    const kept = (name: string, value: number) =>
+      new xdr.ScMapEntry({
+        key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(name)]),
+        val: xdr.ScVal.scvU32(value),
+      });
+    const readFrom = (found: unknown) =>
+      new StellarReader(
+        { server: { getLedgerEntries: async () => found } } as unknown as Network,
+        RELEASED,
+      ).lastChange(VAULT);
+
+    it.each([
+      ["from the vault's own notes", [kept("Latest", 9), kept("CalledOff", 5)], 5],
+      ["as never, if it has none", [kept("Latest", 9)], 0],
+      ["as never, if it has nothing", null, 0],
+    ])("%s", async (_, storage, question) => {
+      expect(await readFrom(entry(storage))).toEqual({ question, ledger: 7 });
+    });
+
+    it("and refuses an address with nothing at it", async () => {
+      await expect(readFrom({ latestLedger: 7, entries: [] })).rejects.toThrow(NotAVault);
     });
   });
 });

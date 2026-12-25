@@ -64,6 +64,8 @@ export interface QuestionView {
   status: QuestionStatus;
   /** The wallets of everyone who has sealed an answer. */
   sealedBy: string[];
+  /** Those of them who signed it with a quantum-safe key too. Whoever we aren't sure about is left out. */
+  signedWithBoth: string[];
   /** Empty until the question is opened. */
   answers: { signer: string; action: ActionView }[];
   /** What was done, is waiting to be, or was stopped. */
@@ -78,7 +80,7 @@ export interface QuestionView {
   /** Oldest first. Stellar keeps a week of these, so older ones can be missing. */
   history: ChangeView[];
   /** Who could answer it, and how many had to match, if the signers have changed since. */
-  former: (Pick<VaultView, "needed"> & { signers: { name: string; wallet: string }[] }) | null;
+  former: Pick<VaultView, "needed" | "signers"> | null;
 }
 
 /** What a signer's answers are checked with. All of it is in hex. */

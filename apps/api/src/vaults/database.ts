@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
  * Raise this when the copy's tables change, or the rules for what may be in them. The old copy is then
  * thrown away and rebuilt.
  */
-export const VERSION = 9;
+export const VERSION = 10;
 /** Marks the file as ours ("LION"), so we never clear a database that belongs to something else. */
 const APPLICATION = 0x4c494f4e;
 
@@ -16,6 +16,8 @@ const APPLICATION = 0x4c494f4e;
  * `ledger` is the ledger a row was read from. `seen` is the newest question when the vault was last
  * read. `unread` holds the questions that changed in a ledger we haven't read yet. `former` is who
  * could answer a question, if that isn't who the signers are now. Stellar can't tell that afterwards.
+ * `unsure` is the newest question that may have had other signers without us noticing, because it was
+ * asked before we first read the vault.
  */
 const COPY = `
   CREATE TABLE vaults (
@@ -23,6 +25,7 @@ const COPY = `
     terms TEXT NOT NULL,
     balances TEXT NOT NULL,
     seen INTEGER NOT NULL,
+    unsure INTEGER NOT NULL,
     ledger INTEGER NOT NULL,
     met_at INTEGER NOT NULL,
     read_at INTEGER NOT NULL,

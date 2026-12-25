@@ -158,9 +158,18 @@ export async function makeKey(page: Page): Promise<void> {
   await sign(page);
 }
 
-/** Asks the signers something, from the screen for that. Returns where it can be answered. */
-export async function ask(page: Page, label: string, opens = "In 3 minutes"): Promise<string> {
-  await page.getByLabel(/^What (needs doing|should change|needs paying)/).fill(label);
+/**
+ * Asks the signers something, from the screen for that. Returns where it can be answered. Without a
+ * name, it keeps the one that the page filled in.
+ */
+export async function ask(
+  page: Page,
+  label: string | null,
+  opens = "In 3 minutes",
+): Promise<string> {
+  if (label !== null) {
+    await page.getByLabel(/^What (needs doing|should change|needs paying)/).fill(label);
+  }
   await page.getByLabel(opens).check();
   await press(page, "Ask the signers");
   await sign(page);

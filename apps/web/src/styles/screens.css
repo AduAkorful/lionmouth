@@ -562,6 +562,15 @@ main > .how {
   font-weight: 640;
 }
 
+.with-both {
+  display: flex;
+  gap: 9px;
+}
+
+.with-both .key-mark {
+  margin-top: 0.25em;
+}
+
 .open {
   display: grid;
   grid-template-columns: 1.62fr 1fr 1fr;
@@ -1305,6 +1314,32 @@ a.item:hover b {
 }
 
 @media (max-width: 560px) {
+  /* Three columns don't fit here, so how often someone signed stands under their wallet. */
+  .members tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .members th[scope="row"] {
+    grid-row: span 2;
+    display: flex;
+    align-items: center;
+  }
+
+  .members td {
+    text-align: right;
+  }
+
+  .members td:nth-child(2) {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .members td:nth-child(3) {
+    padding-top: 0;
+    border-top: 0;
+  }
+
   .top-bar {
     gap: 0 12px;
     padding-block: 12px 4px;
@@ -1450,10 +1485,6 @@ a.item:hover b {
   .open.one {
     grid-template-columns: minmax(0, 1fr);
     gap: 40px;
-  }
-
-  .members th[scope="row"] {
-    width: 42%;
   }
 
   .open .named,

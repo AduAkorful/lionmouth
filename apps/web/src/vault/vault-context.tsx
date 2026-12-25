@@ -34,8 +34,11 @@ export function hereAt(here: VaultHere, question: QuestionView): VaultHere {
   const others = [...new Set([...question.sealedBy, ...question.answers.map((one) => one.signer)])]
     .filter((wallet) => !known.has(wallet))
     .map((wallet) => ({ name: `Former signer ${short(wallet)}`, wallet }));
-  if (!former && others.length === 0) return here;
-  const people = peopleOf([...signers, ...others], here.wallet);
+  // Someone may have got their key later, so it only shows where they signed with it.
+  const people = peopleOf([...signers, ...others], here.wallet).map((person) => ({
+    ...person,
+    hasKey: question.signedWithBoth.includes(person.wallet!),
+  }));
   return {
     ...here,
     vault: { ...here.vault, needed: former?.needed ?? here.vault.needed },

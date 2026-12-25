@@ -20,6 +20,7 @@ import {
 } from "./drill.ts";
 import { partsOf } from "./question-parts.ts";
 import { ROOM } from "./scene.tsx";
+import { SignedWithBoth } from "./signed-with-both.tsx";
 import { standingOf } from "./tally.ts";
 import { hereAt, useVaultHere } from "./vault-context.tsx";
 import { changedAt } from "./words.ts";
@@ -71,6 +72,7 @@ export function DrillScreen({ question, result }: { question: QuestionView; resu
               })}
             </tbody>
           </table>
+          <SignedWithBoth question={question} />
           <div className="row">
             {me && vault.payees.length > 0 && (
               <Link className="btn line" href={DRILL_PATH}>

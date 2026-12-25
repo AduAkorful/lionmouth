@@ -1,7 +1,7 @@
 /**
  * Four people use the real app, each in their own browser, on Stellar's test network. Three of them
  * share a vault. They let it pay someone new, and give the place of one of them to the fourth, who then
- * signs a payment.
+ * signs a payment. At the end another one gets a quantum-safe key and keeps their wallet.
  *
  * It needs Chrome, and the app has to be built first. Their test wallets are made by the app, and are
  * gone when the browser closes.
@@ -25,7 +25,7 @@ import {
 import { expect, say, step } from "./report.ts";
 import { newAccount, txLink, xlmBalance } from "./testnet.ts";
 
-say("Changing a multisig in four browsers, on Stellar testnet. This takes about ten minutes.");
+say("Changing a multisig in four browsers, on Stellar testnet. This takes about fifteen minutes.");
 
 await withApp(async ({ origin, newPerson }) => {
   const [ama, kofi, esi, yaw] = await Promise.all(["Ama", "Kofi", "Esi", "Yaw"].map(newPerson));
@@ -100,6 +100,52 @@ await withApp(async ({ origin, newPerson }) => {
   await people.Yaw.goto(invoice);
   await heading(people.Yaw, "Kwik Print was paid 250 XLM");
   expect((await xlmBalance(kwik)) - before === 250n * UNIT, "Kwik Print received 250 XLM");
+
+  step("Kofi's wallet makes a quantum-safe key too. Kofi asks the others to add it");
+  await people.Kofi.goto(`${home}/signers`);
+  await people.Kofi.getByText("1 of 3 signers has a quantum-safe key. Once 2 have one").waitFor();
+  await press(people.Kofi, "Show my quantum-safe key");
+  await makeKey(people.Kofi);
+  const copy = people.Kofi.getByRole("button", { name: "Copy", exact: true });
+  const key = await copied(people.Kofi, copy);
+  await people.Kofi.getByRole("link", { name: "Ask them to add it" }).click();
+  const secure = await ask(people.Kofi, null);
+  const { signers } = await read(origin, vault);
+  const change = `replace signer Kofi, new signer Kofi at ${signers[1]!.wallet}`;
+  expect(
+    (await people.Kofi.getByLabel("Your quantum-safe key").inputValue()) === key,
+    "Kofi's own answer is filled in, with the key that Kofi's wallet made",
+  );
+  await seal(people.Kofi, change);
+  say("  Kofi tells the others its code, and they fill it in themselves");
+  await Promise.all(
+    [people.Ama, people.Yaw].map(async (page) => {
+      await page.goto(secure);
+      await page.getByLabel("Which change?").selectOption("Give a signer a quantum-safe key");
+      await page.getByRole("radio", { name: "Kofi" }).check();
+      await page.getByLabel("The quantum-safe key of Kofi").fill(key);
+      await seal(page, change);
+    }),
+  );
+  await people.Ama.goto(secure);
+  await heading(people.Ama, /^Kofi will be given new keys/);
+  await heading(people.Ama, "Kofi was given new keys");
+  await people.Ama.goto(`${home}/signers`);
+  await people.Ama.getByText("2 of 3 signers have a quantum-safe key, so forged").waitFor();
+  say("  Now forged ordinary signatures alone couldn't make anything happen");
+
+  step("Kofi signs a payment with both keys");
+  await people.Kofi.goto(`${home}/ask`);
+  const last = await ask(people.Kofi, "Invoice 8");
+  await Promise.all(
+    [people.Ama, people.Kofi, people.Yaw].map((page) => pay(page, last, "Kwik Print", 50)),
+  );
+  await people.Kofi.goto(last);
+  await heading(people.Kofi, "Kwik Print was paid 50 XLM");
+  await people.Kofi.getByText("You and Yaw signed with both keys").waitFor();
+  await people.Kofi.goto(invoice);
+  await people.Kofi.getByText(/^Yaw signed with both keys/).waitFor();
+  say("  The payment from before Kofi had one still says that only Yaw signed with both");
 
   step("Their browsers compare the page with the contract");
   await people.Yaw.getByRole("link", { name: "Rules" }).click();

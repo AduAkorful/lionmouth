@@ -16,12 +16,14 @@ import { StrKey } from "@stellar/stellar-sdk";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
+import { useAccount } from "../account/account-context.tsx";
 import { useWallet } from "../account/use-wallet.ts";
 import { toHex } from "../data/hex.ts";
 import { draft as drafts, standIns } from "../data/keep.ts";
 import { lengthInWords } from "../data/time.ts";
 import { count, reasonOf, short } from "../data/words.ts";
 import { Button } from "../ui/button.tsx";
+import { CopyButton } from "../ui/copy.tsx";
 import { Face } from "../ui/face.tsx";
 import { Field, Pick } from "../ui/field.tsx";
 import { Headline } from "../ui/money.tsx";
@@ -308,7 +310,8 @@ function Leaving({ kind, changing, set, wrong, hint }: FieldsProps) {
             type="radio"
             name="leaves"
             checked={changing.leaves === name}
-            onChange={() => set({ leaves: name })}
+            // One signer's key is never another's.
+            onChange={() => set({ leaves: name, quantumSafe: null })}
           />
           <b>{name}</b>
           <span className="mono soft key">
@@ -442,6 +445,8 @@ function KeyField({ label, changing, set, wrong, hint }: KeyProps & { label: str
 
 /** A quantum-safe key for someone who signs already, and keeps their name and their wallet. */
 function NewKey({ who, ...props }: KeyProps & { who: string }) {
+  const { me } = useVaultHere();
+  if (me && who === me.name) return <OwnKey {...props} />;
   return (
     <div className="joining">
       <KeyField label={`The quantum-safe key of ${who || "this signer"}`} {...props} />
@@ -454,7 +459,35 @@ function NewKey({ who, ...props }: KeyProps & { who: string }) {
   );
 }
 
-/** Someone who plays this signer in the same browser has nobody to ask. */
+/** Nobody has to tell a signer their own key, because their wallet makes it. */
+function OwnKey(props: KeyProps) {
+  const { quantumSafe } = props.changing;
+  const { makeQuantumSafeKey } = useAccount();
+  const make = useMutation({
+    mutationFn: makeQuantumSafeKey,
+    onSuccess: ({ fingerprint }) => props.set({ quantumSafe: toHex(fingerprint) }),
+  });
+  return (
+    <div className="joining">
+      <KeyField label="Your quantum-safe key" {...props} />
+      {quantumSafe ? (
+        <p className="small soft">
+          The others need it from you. <CopyButton text={quantumSafe}>Copy it</CopyButton>
+        </p>
+      ) : (
+        <p className="small soft">
+          Your wallet makes it.{" "}
+          <Button className="link" busy={make.isPending} onClick={() => make.mutate()}>
+            {make.isPending ? "Asking your wallet" : "Fill it in"}
+          </Button>
+          {make.error && ` ${reasonOf(make.error)}`}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Someone who plays this signer in the same browser has nobody to ask either. */
 function TestKey({ who, set }: Pick<KeyProps, "set"> & { who: string }) {
   const { vault } = useVaultHere();
   const player = findTestWallet(vault.signers.find(({ name }) => name === who)?.wallet ?? "");

@@ -56,13 +56,15 @@ A signer can have a second key that a quantum computer can't forge signatures fo
 
 1. **Making it:** the wallet signs one fixed sentence: "Make my quantum-safe key for Lionmouth. Never sign this anywhere else, because whoever has this signature has the key." The app turns that signature into the key, in the browser. The same wallet signs the same words the same way each time, so it always gives the same key. There is nothing to install or to back up. The key is never stored: it is gone when the page closes, and the wallet makes it again when it is needed.
 2. **Answering:** the wallet signs the answer as always, and the key signs the same words. The vault checks both signatures itself, and one alone isn't enough. Stellar has allowed contracts to do this since Protocol 30.
-3. **Switching later:** on the Signers screen, a signer without such a key has their wallet make one. The others get its code from them, and each writes it down alone. It waits, like any change.
+3. **Switching later:** on the Signers screen, a signer without such a key has their wallet make one, and asks the others to add it. Their own answer to that is then filled in, with the key their wallet made on that page and never one from a link. The others get its code from them, and each writes it down alone. It waits, like any change.
 
 The vault's code can never change, so this had to be in it from the start.
 
 **What it protects.** Money leaves only when enough signers have signed the same answer. So as soon as the signers without such a key are too few to decide alone, someone who can forge ordinary signatures can't make the vault do anything. In a 2-of-3 that takes two of the three. The Signers screen counts this. They could still ask, and stop things, as with any stolen key.
 
 **Why breaking the address doesn't reveal the key.** A Stellar wallet keeps a seed, and makes two secrets from it: a number that belongs to the address, and another that goes into each signature. A quantum computer could work out the first one from the address. It gets neither the seed nor the second one that way ([Baldimtsi, Chalkias, Roy and Sedaghat, 2025](https://eprint.iacr.org/2025/1368)). Without the second one it can't work out what the wallet signed, and that signature is never published. On chains such as Ethereum the signature follows from the number alone, so this wouldn't work there. This is our reading of published work. No cryptographer has reviewed it.
+
+**Who signed with both.** A small key follows the name of every signer who has one. On a request that is over, it marks who signed it with both keys, and their names lead to the transactions. The vault takes no answer from a signer with two keys unless both have signed it, so the backend only has to know who the signers were then. It notes that down whenever they change. For a vault it hasn't seen before, it reads which request was the newest when they last changed, which the contract keeps for itself. About anyone's signature from before that, it says nothing.
 
 What it doesn't protect:
 

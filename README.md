@@ -128,7 +128,7 @@ Or have three people use the app, each in their own browser. This needs Google C
 pnpm testnet:app
 ```
 
-And have four people change a multisig in the app:
+And have four people change a multisig in the app: someone new to pay, a new signer, and a quantum-safe key for a signer who had none. It takes about a quarter of an hour:
 
 ```bash
 pnpm testnet:app-change

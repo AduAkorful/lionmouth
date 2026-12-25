@@ -9,7 +9,7 @@ import { api, ApiError } from "../data/api.ts";
 import { useForged, useNewVault } from "../data/checks.ts";
 import { toHex } from "../data/hex.ts";
 import { setups } from "../data/keep.ts";
-import { peopleOf } from "../data/people.ts";
+import { peopleIn } from "../data/people.ts";
 import { useSetup, useShowSetup } from "../data/queries.ts";
 import { dateOf } from "../data/time.ts";
 import { count, list, reasonOf, short } from "../data/words.ts";
@@ -19,6 +19,7 @@ import { CopyButton } from "../ui/copy.tsx";
 import { Dialog } from "../ui/dialog.tsx";
 import { Face } from "../ui/face.tsx";
 import { Header } from "../ui/header.tsx";
+import { KeyMark } from "../ui/key-mark.tsx";
 import { Needed } from "../ui/needed.tsx";
 import { Message } from "../ui/not-found.tsx";
 import { usePage } from "../ui/page.ts";
@@ -58,7 +59,7 @@ export function JoinScreen({ id }: { id: string }) {
 function Setup({ setup, offline }: { setup: SetupView; offline: boolean }) {
   const { id, terms, seats, vault, creating } = setup;
   const wallet = useWallet();
-  const people = peopleOf(seats, wallet?.address ?? null);
+  const people = peopleIn(seats, wallet?.address ?? null);
   const mine = people.find((person) => person.isMe) ?? null;
   const free = people.filter((person) => person.wallet === null);
   const ownerCode = setups.find(id)?.ownerCode ?? null;
@@ -193,8 +194,10 @@ function Setup({ setup, offline }: { setup: SetupView; offline: boolean }) {
                       {person.wallet ? (
                         <>
                           <span className="mono soft">{short(person.wallet)}</span>
-                          {seats[person.index]!.quantumSafe && (
-                            <span className="small soft block">Quantum-safe key</span>
+                          {person.hasKey && (
+                            <span className="small soft block">
+                              <KeyMark colour={person.colour} named /> Quantum-safe key
+                            </span>
                           )}
                         </>
                       ) : (

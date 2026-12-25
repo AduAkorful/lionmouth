@@ -11,6 +11,7 @@ import { happens } from "./action.ts";
 import { AnswerTable } from "./answer-table.tsx";
 import { outcomeOf } from "./outcome.ts";
 import { ROOM, Scene } from "./scene.tsx";
+import { SignedWithBoth } from "./signed-with-both.tsx";
 import { StopButton } from "./stop-button.tsx";
 import { type Tally, tallyOf } from "./tally.ts";
 import { useVaultHere } from "./vault-context.tsx";
@@ -91,6 +92,7 @@ export function ResultScreen({ question }: { question: QuestionView }) {
           )}
           {me && status === "done" && <TellNewcomer question={question} />}
           <p className="tally">{score(question, tally, people.length)}</p>
+          <SignedWithBoth question={question} />
           <AnswerTable question={question} tally={tally} />
           <div className="row">
             {me && ["no-match", "stopped", "expired", "called-off"].includes(status) && (
@@ -120,11 +122,13 @@ export function ResultScreen({ question }: { question: QuestionView }) {
 }
 
 /** Whoever signs from now on doesn't know that yet, or where. */
-function TellNewcomer({ question: { action } }: { question: QuestionView }) {
+export function TellNewcomer({ question: { action, former } }: { question: QuestionView }) {
   const { vault } = useVaultHere();
   if (action?.kind !== "change" || !("signer" in action)) return null;
   const { name, wallet } = action.signer;
-  if (!vault.signers.some((signer) => signer.wallet === wallet)) return null;
+  const isTheirs = (signer: { wallet: string }) => signer.wallet === wallet;
+  // Someone who only got a new key signed here before.
+  if (!vault.signers.some(isTheirs) || former?.signers.some(isTheirs)) return null;
   return (
     <div className="note">
       <span>{name} can sign now, but nobody has told them yet. Send them the link.</span>

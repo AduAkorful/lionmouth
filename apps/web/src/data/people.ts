@@ -1,3 +1,5 @@
+import type { SeatView } from "@lionmouth/shared";
+
 import type { Colour } from "../rings/painter.ts";
 
 /** One colour for each signer a vault can have. The first few are the easiest to tell apart. */
@@ -36,21 +38,34 @@ export interface Person {
   wallet: string | null;
   colour: string;
   isMe: boolean;
+  /** They have a quantum-safe key. On a request that is over: they signed it with one. */
+  hasKey: boolean;
+}
+
+interface Signing {
+  name: string;
+  wallet: string | null;
+  key?: { quantumSafe: string | null };
 }
 
 /** The signers in the vault's own order. Each keeps the same colour on everyone's screen. */
-export function peopleOf(
-  signers: readonly { name: string; wallet: string | null }[],
-  me: string | null,
-): Person[] {
-  return signers.map(({ name, wallet }, index) => ({
+export function peopleOf(signers: readonly Signing[], me: string | null): Person[] {
+  return signers.map(({ name, wallet, key }, index) => ({
     index,
     name,
     wallet,
     colour: colourOf(index),
     isMe: wallet !== null && wallet === me,
+    hasKey: Boolean(key?.quantumSafe),
   }));
 }
+
+/** The same for an invite, where not everyone may have joined yet. */
+export const peopleIn = (seats: readonly SeatView[], me: string | null): Person[] =>
+  peopleOf(
+    seats.map(({ name, wallet, quantumSafe }) => ({ name, wallet, key: { quantumSafe } })),
+    me,
+  );
 
 /** Whoever is looking sees themselves at the top of the ring, and the others around it in order. */
 export function arcOf(index: number, people: readonly Person[]): { at: number; half: number } {

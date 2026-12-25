@@ -2,7 +2,7 @@ import { isDrill, type QuestionView, sayAction } from "@lionmouth/shared";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link } from "wouter";
 
-import { draft as drafts } from "../data/keep.ts";
+import { answerKey, draft as drafts } from "../data/keep.ts";
 import type { Person } from "../data/people.ts";
 import { whenOf } from "../data/time.ts";
 import { list, reasonOf } from "../data/words.ts";
@@ -13,6 +13,7 @@ import { CopyButton } from "../ui/copy.tsx";
 import { Hint, useHint } from "../ui/hint.tsx";
 import { usePage } from "../ui/page.ts";
 import { Names, Ring, Seats } from "../ui/ring.tsx";
+import { Unbroken } from "../ui/unbroken.tsx";
 import { type Flaw, isFlaw } from "./answering.ts";
 import { CallFields, CallMouth, useCallAnswer } from "./call-answer.tsx";
 import { ChangeFields, ChangeMouth, useChangeAnswer } from "./change-answer.tsx";
@@ -44,7 +45,7 @@ const HINT = "answer-hint";
 /** Where a signer writes down what the vault should do. Nobody else's answer is shown. */
 export function AnswerScreen({ question, me }: { question: QuestionView; me: Person }) {
   const { vault, people } = useVaultHere();
-  const key = `answer.${vault.id}.${question.id}.${me.wallet}`;
+  const key = answerKey(vault.id, question.id, me.wallet!);
   const drilling = isDrill(question);
   const canCall = vault.contracts.length > 0 && !drilling;
   /** What this vault can do as it is now. */
@@ -122,7 +123,7 @@ export function AnswerScreen({ question, me }: { question: QuestionView; me: Per
       >
         <div className="title">
           <h1 ref={heading} tabIndex={-1}>
-            {question.label}
+            <Unbroken>{question.label}</Unbroken>
           </h1>
           <p className="soft">
             Sign within <Countdown until={closesAt} />. The answers open {whenOf(question.opensAt)}.

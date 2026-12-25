@@ -1,6 +1,9 @@
+import { Link } from "wouter";
+
 import { count, explorer, short } from "../data/words.ts";
 import { CopyButton } from "../ui/copy.tsx";
 import { Face } from "../ui/face.tsx";
+import { KeyMark } from "../ui/key-mark.tsx";
 import { Needed } from "../ui/needed.tsx";
 import { usePage } from "../ui/page.ts";
 import { Ring, Seats } from "../ui/ring.tsx";
@@ -11,7 +14,7 @@ import { HowToChange } from "./how-to-change.tsx";
 import { useWallet } from "../account/use-wallet.ts";
 import { QuantumSafeKey } from "../account/quantum-safe-key.tsx";
 import { useVaultHere } from "./vault-context.tsx";
-import { linkToVault } from "./words.ts";
+import { KEY_PATH, linkToVault } from "./words.ts";
 
 export function SignersScreen() {
   const { vault, people } = useVaultHere();
@@ -38,7 +41,7 @@ export function SignersScreen() {
               </tr>
             </thead>
             <tbody>
-              {people.map(({ index, name, wallet, colour, isMe }) => {
+              {people.map(({ index, name, wallet, colour, isMe, hasKey }) => {
                 // Nobody missed a request from before they signed here.
                 const theirs = opened.filter(
                   ({ former }) => !former || former.signers.some((one) => one.wallet === wallet),
@@ -61,8 +64,10 @@ export function SignersScreen() {
                       >
                         {short(wallet!)}
                       </a>
-                      {vault.signers[index]!.key.quantumSafe && (
-                        <span className="small block">Quantum-safe key</span>
+                      {hasKey && (
+                        <span className="small block whole-words">
+                          <KeyMark colour={colour} named /> Quantum-safe key
+                        </span>
                       )}
                     </td>
                     <td className="end small">
@@ -103,16 +108,24 @@ export function SignersScreen() {
 
 /** How a signer who has no quantum-safe key gets one, and keeps their wallet. */
 function OwnKey() {
-  const { vault, me } = useVaultHere();
+  const { me } = useVaultHere();
   const wallet = useWallet();
-  if (!me || !wallet || vault.signers[me.index]!.key.quantumSafe) return null;
+  if (!me || !wallet || me.hasKey) return null;
   return (
     <div className="how">
       <p className="soft wide">
         Your wallet can make yours. The other signers have to add it, and need its code from you.
       </p>
       <div className="row">
-        <QuantumSafeKey wallet={wallet} className="btn line slim">
+        <QuantumSafeKey
+          wallet={wallet}
+          className="btn line slim"
+          then={
+            <Link href={KEY_PATH} className="btn slim">
+              Ask them to add it
+            </Link>
+          }
+        >
           Show my quantum-safe key
         </QuantumSafeKey>
       </div>

@@ -16,6 +16,7 @@ import { Headline, sized } from "../ui/money.tsx";
 import { usePage } from "../ui/page.ts";
 import { Ring, Seats, SignerRow } from "../ui/ring.tsx";
 import { saveFile } from "../ui/save-file.ts";
+import { Unbroken } from "../ui/unbroken.tsx";
 import { deedOf, happens, headlineOf, moneyOut, nounOf, onlyPays } from "./action.ts";
 import { drillOf, scoreOf } from "./drill.ts";
 import { Holdings } from "./holdings.tsx";
@@ -279,7 +280,9 @@ function OpenCard({ question, lead, mustSign, now }: OpenCardProps) {
         </Ring>
         <SignerRow people={people} standing={(person) => standingOf(question, person)} />
       </div>
-      <h2>{question.label}</h2>
+      <h2>
+        <Unbroken>{question.label}</Unbroken>
+      </h2>
       <p className="tally">{says}</p>
       <Link href={href} className={mustSign ? "btn" : "btn line slim"}>
         {action}

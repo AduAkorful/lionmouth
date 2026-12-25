@@ -92,7 +92,7 @@ export function stageOf(question: QuestionView, now: number): Stage {
 
 /** Whether a request's name sounds like a change to the vault itself, such as "Add Kwik Print". */
 export const isAboutChange = (label: string): boolean =>
-  /^\s*(add|allow|remove|replace)\b/i.test(label);
+  /^\s*(add|allow|remove|replace)\b|\bquantum-safe\b/i.test(label);
 
 /**
  * A request's name must not give the answer away, or everyone would copy it. Returns what to change,

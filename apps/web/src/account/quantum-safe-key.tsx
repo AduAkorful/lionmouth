@@ -14,13 +14,15 @@ interface Props {
   /** What the button says, and what it looks like. */
   children?: ReactNode;
   className?: string;
+  /** What can be done with it, once it shows. */
+  then?: ReactNode;
 }
 
 /**
  * What the others need to know a wallet's quantum-safe key by. Every wallet has one, but it takes a
  * signature to work it out.
  */
-export function QuantumSafeKey({ wallet, children = "Show it", className = "link" }: Props) {
+export function QuantumSafeKey({ wallet, children = "Show it", className = "link", then }: Props) {
   const { makeQuantumSafeKey } = useAccount();
   const make = useMutation({ mutationFn: makeQuantumSafeKey });
   const key = make.data ?? madeKey(wallet.address);
@@ -29,6 +31,7 @@ export function QuantumSafeKey({ wallet, children = "Show it", className = "link
     return (
       <>
         <span className="mono">{short(name)}</span> <CopyButton text={name}>Copy</CopyButton>
+        {then}
       </>
     );
   }

@@ -256,7 +256,7 @@ describe("a multisig's records", () => {
     const question = {
       ...{ id: 1, label: "-1&cmd", askedBy: "G", opensAt: 10, expiresAt: 20, status: "expired" },
       ...{ sealedBy: ["G"], answers: [], action: null, waitsUntil: null, stoppedBy: null },
-      ...{ problem: null, short: null, history: [], former: null },
+      ...{ signedWithBoth: [], problem: null, short: null, history: [], former: null },
     } as QuestionView;
     const vault = {
       ...{ id: VAULT, name: "A", needed: 2, wait: 60, assets: [], payees: [], contracts: [] },

@@ -5,6 +5,7 @@ import { useRing } from "../rings/stage-context.tsx";
 import type { Part } from "../rings/stage.ts";
 import type { Standing } from "../vault/tally.ts";
 import { Face } from "./face.tsx";
+import { KeyMark } from "./key-mark.tsx";
 
 /** With more signers than this, a ring only has room for their faces. */
 const NAMED = 7;
@@ -95,7 +96,10 @@ export function Seat({ person, repeated = false, at, standing, words }: SeatProp
         )}
       </span>
       <span className="name">
-        <b>{person.isMe ? "You" : person.name}</b>
+        <span className="called">
+          <b>{person.isMe ? "You" : person.name}</b>
+          {person.hasKey && <KeyMark colour={person.colour} />}
+        </span>
         {words && <span className="soft">{words}</span>}
       </span>
     </span>
@@ -149,6 +153,7 @@ export function SignerRow({
         <li key={person.index} className={standing(person)}>
           <Mark person={person} standing={standing(person)} />
           {person.isMe ? "You" : person.name}
+          {person.hasKey && <KeyMark colour={person.colour} />}
           <span className="hidden">, {MEANS[standing(person)]}</span>
         </li>
       ))}
@@ -163,10 +168,11 @@ export function SignerRow({
 export function Names({ people }: { people: readonly Person[] }) {
   return (
     <p className={`names${roomFor(people.length)}`} aria-hidden="true">
-      {people.map(({ index, name, wallet, colour, isMe }) => (
+      {people.map(({ index, name, wallet, colour, isMe, hasKey }) => (
         <span key={index}>
           <Face of={wallet ?? name} colour={colour} />
           {isMe ? "You" : name}
+          {hasKey && <KeyMark colour={colour} />}
         </span>
       ))}
     </p>

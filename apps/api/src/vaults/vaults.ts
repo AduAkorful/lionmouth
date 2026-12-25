@@ -175,12 +175,13 @@ export class Vaults {
     const before = this.#store.terms(vault);
     // Its assets can't change, so they are checked once.
     const { assets } = before ?? checkAssets(savedTerms(await reading));
-    const [read, standing] = await Promise.all([
+    const [read, standing, change] = await Promise.all([
       reading,
       this.#reader.standing(
         vault,
         assets.map(({ token }) => token),
       ),
+      before ? null : this.#lastChange(vault),
     ]);
     const terms = savedTerms(read);
     // The server may be behind and still name the signers of a moment ago, so ask for the answers of
@@ -192,8 +193,21 @@ export class Vaults {
       ...(await this.#readNew(vault, wallets, terms.wait, standing.latest)),
     ];
     const ledger = Math.min(read.ledger, standing.ledger);
-    this.#store.save(vault, terms, { ...standing, ledger }, questions, this.#now());
+    // An older reading could miss that the signers we have just read are new.
+    const lastChange = change && change.ledger >= read.ledger ? change.question : null;
+    this.#store.save(vault, terms, { ...standing, ledger }, questions, this.#now(), lastChange);
     this.#live.changed(vault);
+  }
+
+  /**
+   * When a vault's signers became who they are, or null if we can't tell. Then its older requests
+   * don't say how they were signed, which is no reason to show nothing of the vault.
+   */
+  #lastChange(vault: string): Promise<{ question: number; ledger: number } | null> {
+    return this.#reader.lastChange(vault).catch((error: unknown) => {
+      log("Couldn't read when the signers last changed", error);
+      return null;
+    });
   }
 
   /**

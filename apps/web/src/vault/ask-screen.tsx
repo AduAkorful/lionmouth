@@ -1,12 +1,13 @@
 import { DRILL, isName, NAME_RULE, type QuestionView, type VaultView } from "@lionmouth/shared";
-import { type FormEvent, Fragment, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 
 import { useAccount } from "../account/account-context.tsx";
 import { api } from "../data/api.ts";
 import { findAsked, writeAsk } from "../data/stellar.ts";
-import { draft } from "../data/keep.ts";
-import { arcOf, rgb } from "../data/people.ts";
+import { toHex } from "../data/hex.ts";
+import { answerKey, draft } from "../data/keep.ts";
+import { arcOf, type Person, rgb } from "../data/people.ts";
 import { useShowVault } from "../data/queries.ts";
 import { dateOf, now, whenOf } from "../data/time.ts";
 import { reasonOf, sentence } from "../data/words.ts";
@@ -14,9 +15,13 @@ import { BLANK } from "../rings/shapes.ts";
 import type { Part } from "../rings/stage.ts";
 import { Button } from "../ui/button.tsx";
 import { Hint, useHint } from "../ui/hint.tsx";
+import { Listed } from "../ui/listed.tsx";
 import { sized } from "../ui/money.tsx";
 import { usePage } from "../ui/page.ts";
 import { Names, Ring, Seats } from "../ui/ring.tsx";
+import { Unbroken } from "../ui/unbroken.tsx";
+import { madeKey } from "../wallet/index.ts";
+import type { Changing } from "./change-answer.tsx";
 import { isAboutChange, isLate, leakIn } from "./tally.ts";
 import { useVaultHere } from "./vault-context.tsx";
 import { changedAt } from "./words.ts";
@@ -46,6 +51,12 @@ const ABOUT = {
     title: "What should change?",
     example: "Add Acme",
     how: "Name it in the middle of the ring, with the name that everyone should write. Leave out the address: every signer gets it from its owner, and not from you.",
+    twice: "One of them is enough.",
+  },
+  key: {
+    title: "Add your quantum-safe key",
+    example: "Quantum-safe key",
+    how: "The other signers fill in its code themselves, so give it to each of them yourself. Your own answer is filled in for you.",
     twice: "One of them is enough.",
   },
   drill: {
@@ -94,6 +105,21 @@ const findIn = (
 
 const isDrillName = (name: string) => name.toLowerCase() === DRILL.toLowerCase();
 
+/**
+ * Fills in someone's own answer to their request for a key. The key is the one that their wallet made
+ * on this page, and never something a link could bring along.
+ */
+function startKeyAnswer(vault: string, question: number, { name, wallet }: Person): void {
+  const key = madeKey(wallet!);
+  const answer = answerKey(vault, question, wallet!);
+  draft.write(`${answer}.kind`, "change");
+  draft.write(`${answer}.change`, {
+    kind: "new-key",
+    leaves: name,
+    quantumSafe: key && toHex(key.fingerprint),
+  } satisfies Partial<Changing>);
+}
+
 /** Why a request can't be called this. */
 const flawInName = (name: string, vault: VaultView): string | null =>
   isDrillName(name.trim())
@@ -104,6 +130,12 @@ const flawInName = (name: string, vault: VaultView): string | null =>
       }`
     : leakIn(name, vault);
 
+/** What a signer's own request for their key is called. */
+export function keyName(name: string): string {
+  const label = `${ABOUT.key.example} for ${name}`;
+  return label.length <= LONGEST_NAME ? label : ABOUT.key.example;
+}
+
 /** Where a signer names something the vault should do. What exactly is for everyone to find. */
 export function AskScreen() {
   const { vault, people, me } = useVaultHere();
@@ -113,7 +145,11 @@ export function AskScreen() {
   const search = new URLSearchParams(useSearch());
   const again = search.get("label");
   /** Whoever comes from a list or the signers wants to change them, and not to pay anyone. */
-  const changes = search.get("about") === "change";
+  const changes =
+    ["change", "key"].includes(search.get("about") ?? "") || isAboutChange(again ?? "");
+  /** A signer wants the others to add the key that their own wallet makes. */
+  const addsKey =
+    me !== null && !me.hasKey && (search.get("about") === "key" || again === keyName(me.name));
   /** The bills are made out by the payees, so there have to be some. */
   const drilling =
     vault.payees.length > 0 && (search.get("about") === "drill" || isDrillName(again ?? ""));
@@ -122,7 +158,9 @@ export function AskScreen() {
   const [label, setLabel] = useState(
     drilling
       ? DRILL
-      : (again ?? (kept.label && changes === isAboutChange(kept.label) ? kept.label : "")),
+      : addsKey
+        ? keyName(me.name)
+        : (again ?? (kept.label && changes === isAboutChange(kept.label) ? kept.label : "")),
   );
   const [choice, setChoice] = useState<Choice>(kept.choice ?? "tomorrow");
   const [other, setOther] = useState(() => kept.other ?? forField(tomorrow() + DAY));
@@ -138,11 +176,13 @@ export function AskScreen() {
   /** What to call it depends on what this vault can do. */
   const about = drilling
     ? "drill"
-    : changes
-      ? "change"
-      : vault.contracts.length === 0
-        ? "pay"
-        : "any";
+    : addsKey
+      ? "key"
+      : changes
+        ? "change"
+        : vault.contracts.length === 0
+          ? "pay"
+          : "any";
   const { title, example, how, twice } = ABOUT[about];
   const heading = usePage("Ask the signers", onItsWay);
   const name = label.trim().replace(/\s+/g, " ");
@@ -157,15 +197,16 @@ export function AskScreen() {
   );
 
   useEffect(() => {
-    if (!drilling) draft.write(key, { label, choice, other });
-  }, [drilling, key, label, choice, other]);
+    if (!drilling && !addsKey) draft.write(key, { label, choice, other });
+  }, [drilling, addsKey, key, label, choice, other]);
   // Whether the reply came or not, a question that shows up in the vault has been asked.
   useEffect(() => {
     const asked = findIn(vault.questions, sent.current, me?.wallet);
     if (!asked) return;
-    draft.write(key, null);
+    if (addsKey) startKeyAnswer(vault.id, asked.id, me);
+    else draft.write(key, null);
     go(`/q/${asked.id}`, { replace: true });
-  }, [vault.questions, me, key, go]);
+  }, [vault, me, addsKey, key, go]);
 
   const opensAt = () =>
     ({
@@ -236,7 +277,7 @@ export function AskScreen() {
         after = (await api.send(vault.id, { transaction })).vault;
       }
       showVault(after);
-      draft.write(key, null);
+      if (!addsKey) draft.write(key, null);
       if (!findIn(after.questions, sent.current, me.wallet)) setOnItsWay(name);
     } catch (error) {
       say(reasonOf(error));
@@ -273,7 +314,7 @@ export function AskScreen() {
       <form className="one-request form" onSubmit={(event) => void submit(event)} noValidate>
         <div className="title">
           <h1 ref={heading} tabIndex={-1}>
-            {title}
+            <Unbroken>{title}</Unbroken>
           </h1>
           <p>{how}</p>
         </div>
@@ -356,14 +397,13 @@ export function AskScreen() {
           {undecided.length > 0 && !drilling && (
             <p className="note">
               <span>
-                {undecided.map(({ id, label }, index) => (
-                  <Fragment key={id}>
-                    {index > 0 && (index === undecided.length - 1 ? " and " : ", ")}
-                    <Link href={`/q/${id}`} className="link">
+                <Listed
+                  of={undecided.map(({ id, label }) => (
+                    <Link key={id} href={`/q/${id}`} className="link">
                       {label}
                     </Link>
-                  </Fragment>
-                ))}{" "}
+                  ))}
+                />{" "}
                 {undecided.length === 1 ? "hasn't" : "haven't"} been decided yet, and can still go
                 ahead. If this is for the same thing, stop that one first.
               </span>

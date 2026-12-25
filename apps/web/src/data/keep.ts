@@ -56,7 +56,8 @@ export interface KeptAnswer {
   hash: string;
 }
 
-const answerKey = (vault: string, question: number, signer: string) =>
+/** Also where the answer is kept while it is being written. */
+export const answerKey = (vault: string, question: number, signer: string) =>
   `answer.${vault}.${question}.${signer}`;
 
 export const answers = {

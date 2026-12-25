@@ -1,4 +1,5 @@
 import type { Payee, Question, Seal, Settings } from "@lionmouth/shared";
+import { Contract, scValToNative } from "@stellar/stellar-sdk";
 
 import { NotAVault } from "../errors.ts";
 import type { Network } from "./network.ts";
@@ -39,6 +40,11 @@ export interface Reader {
   /** `tokens` are the vault's own. */
   standing(vault: string, tokens: readonly string[]): Promise<VaultStanding>;
   question(vault: string, id: number, signers: readonly string[]): Promise<QuestionState>;
+  /**
+   * The newest question there was when the signers last changed, or 0 if they never did. The ones after
+   * it are the present signers' own.
+   */
+  lastChange(vault: string): Promise<{ question: number; ledger: number }>;
 }
 
 export class StellarReader implements Reader {
@@ -103,6 +109,22 @@ export class StellarReader implements Reader {
       seals,
       ledger: Math.min(ledgerOf(question), ...found.map(ledgerOf)),
     };
+  }
+
+  async lastChange(vault: string): Promise<{ question: number; ledger: number }> {
+    // The contract keeps this for itself, so it has no function that tells it.
+    const { entries, latestLedger } = await this.#network.server.getLedgerEntries(
+      new Contract(vault).getFootprint(),
+    );
+    const instance = entries[0]?.val;
+    if (instance?.type !== "contractData") throw new NotAVault();
+    const { val } = instance.contractData;
+    if (val.type !== "scvContractInstance") throw new NotAVault();
+    const found = val.instance.storage?.find(({ key }) => {
+      const name: unknown = scValToNative(key);
+      return Array.isArray(name) && name[0] === "CalledOff";
+    });
+    return { question: found ? Number(scValToNative(found.val)) : 0, ledger: latestLedger };
   }
 }
 

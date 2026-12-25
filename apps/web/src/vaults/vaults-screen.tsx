@@ -7,7 +7,7 @@ import { useWallet } from "../account/use-wallet.ts";
 import { ApiError } from "../data/api.ts";
 import { useNewVault } from "../data/checks.ts";
 import { type KeptSetup, setups } from "../data/keep.ts";
-import { peopleOf } from "../data/people.ts";
+import { peopleIn, peopleOf } from "../data/people.ts";
 import { useSetup, useWalletVaults } from "../data/queries.ts";
 import { count, reasonOf, short } from "../data/words.ts";
 import { Header } from "../ui/header.tsx";
@@ -160,7 +160,7 @@ function SetupCard({ kept, listed, onForget }: SetupCardProps) {
     );
   }
   if (!setup) return null;
-  const people = peopleOf(setup.seats, wallet?.address ?? null);
+  const people = peopleIn(setup.seats, wallet?.address ?? null);
   if (setup.vault && !flaw) {
     const isMine = kept.ownerCode !== null || people.some(({ isMe }) => isMe);
     if (!isMine || !listed || listed.includes(setup.vault)) return null;

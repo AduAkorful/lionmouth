@@ -1,4 +1,4 @@
-import type { Action } from "@lionmouth/shared";
+import { type Action, hybridKey } from "@lionmouth/shared";
 import { Keypair } from "@stellar/stellar-sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,6 +12,7 @@ import {
   type Name,
   OPENS_AT,
   pay,
+  quantumOf,
   signerOf,
   VAULT,
   WAIT,
@@ -113,14 +114,12 @@ describe("a vault that changes", () => {
     ]);
     const open = stellar.ask(stellar.now_ + WAIT + 600);
     await backend.watcher.tick();
+    const { signers } = view();
     expect(view().questions.map(({ former }) => former)).toEqual([null, null, null]);
 
     await afterTheWait();
     expect(view()).toMatchObject({ needed: 3 });
-    const former = {
-      signers: EVERYONE.map((name) => ({ name, wallet: keys[name].publicKey() })),
-      needed: 2,
-    };
+    const former = { signers, needed: 2 };
     for (const id of [paid, added, open]) expect(question(id).former).toEqual(former);
 
     const next = stellar.ask(stellar.now_ + 600);
@@ -134,6 +133,65 @@ describe("a vault that changes", () => {
     expect(names()).toEqual(["Ama", "Kofi", "Yaw"]);
     expect(question(next).former!.signers).toHaveLength(4);
     expect(question(paid).former).toEqual(former);
+  });
+
+  describe("says who signed with both keys", () => {
+    const Kofi = keys.Kofi.publicKey();
+    const Esi = keys.Esi.publicKey();
+    const withKey = { ...signerOf("Kofi"), key: hybridKey(Kofi, quantumOf("Kofi").fingerprint) };
+    const giveKofiAKey = change({ tag: "ReplaceSigner", values: ["Kofi", withKey] });
+    const both = (from = view()) =>
+      Object.fromEntries(from.questions.map((one) => [one.id, one.signedWithBoth]));
+
+    /** One payment, the change that gives Kofi a key, and one payment after it. */
+    async function threeRequests(): Promise<void> {
+      await agree(pay());
+      await agree(giveKofiAKey);
+      await afterTheWait();
+      const last = stellar.ask(stellar.now_ + 600);
+      await stellar.sealAll(last, ["Kofi", "Ama"]);
+      await backend.watcher.tick();
+    }
+
+    it("by the keys they had when they signed", async () => {
+      await threeRequests();
+      expect(view().signers.map(({ key }) => key.quantumSafe !== null)).toEqual([
+        false,
+        true,
+        true,
+      ]);
+      // Kofi signed all three, and the change that brought the key was signed without it.
+      expect(both()).toEqual({ 1: [Esi], 2: [Esi], 3: [Kofi] });
+      expect(stellar.calls.lastChange).toBe(1);
+    });
+
+    it("but nothing about requests from before it knew the vault, if the signers changed", async () => {
+      await threeRequests();
+      const other = startBackend(stellar);
+      expect(both(await other.vaults.view(VAULT))).toMatchObject({ 3: [Kofi] });
+      expect(both(other.vaults.saved(VAULT))[2] ?? []).toEqual([]);
+      expect(both(other.vaults.saved(VAULT))[1] ?? []).toEqual([]);
+    });
+
+    it("and everything about them if the signers never changed", async () => {
+      const id = await agree(pay());
+      const other = startBackend(stellar);
+      expect(both(await other.vaults.view(VAULT))).toEqual({ [id]: [Esi] });
+    });
+
+    it.each([
+      ["can't be read", () => Promise.reject(new Error("fetch failed"))],
+      ["is older than the signers", async () => ({ question: 0, ledger: 1 })],
+    ])("and leaves the old ones out if the last change %s", async (_, lastChange) => {
+      const id = await agree(pay());
+      const other = startBackend(stellar);
+      vi.spyOn(stellar, "lastChange").mockImplementation(lastChange);
+      expect(both(await other.vaults.view(VAULT))).toEqual({ [id]: [] });
+      const next = stellar.ask(stellar.now_ + 600);
+      await stellar.sealAll(next, EVERYONE);
+      await other.watcher.tick();
+      expect(both(other.vaults.saved(VAULT))).toEqual({ [id]: [], [next]: [Esi] });
+    });
   });
 
   it("lists the vault for a new signer once they have used it", async () => {

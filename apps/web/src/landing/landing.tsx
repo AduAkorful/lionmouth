@@ -39,6 +39,12 @@ export function Landing() {
               </a>
               <span className="badge quiet">Test money only</span>
             </div>
+            <p>
+              Supports{" "}
+              <a href="#quantum" className="link">
+                quantum-safe signers
+              </a>
+            </p>
           </div>
           <HeroRing />
         </section>

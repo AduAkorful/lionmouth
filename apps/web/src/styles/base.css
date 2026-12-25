@@ -374,7 +374,8 @@ button:disabled {
 }
 
 /* In the middle of a sentence. */
-.note > span > .link {
+.note > span > .link,
+.with-both .link {
   display: inline;
   min-height: 0;
 }

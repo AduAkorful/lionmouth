@@ -297,7 +297,7 @@ Not handled yet:
 
 ```text
 apps/web/src
-  landing/     the front page, with an answer to try
+  landing/     the front page, with an answer to try, and "How it works"
   thief/       robbing a demo vault
   setup/       writing a vault's terms, the invite, and joining
   vaults/      every vault of a wallet
@@ -330,7 +330,7 @@ apps/web/worker  shows a reminder while no page of the app is open
 
 An invite is often opened on a phone, so a page has to show before its code has arrived.
 
-- **Pages drawn ahead:** the front page and the thief's first page are drawn when the app is built, and are complete without any code. Every other page starts with its top. Until the code is there, whatever can't answer a tap yet says so.
+- **Pages drawn ahead:** the front page, "How it works" and the thief's first page are drawn when the app is built, and are complete without any code. Every other page starts with its top. Until the code is there, whatever can't answer a tap yet says so.
 - **Only what a page needs:** Stellar's library and the encryption are most of the code, and no page needs them to appear. They arrive once the page has nothing better to do. The build fails if a page starts with them again.
 - **Nothing found out late:** each page carries its styles, and names the files it needs. For a vault, an invite or a robbery, the backend also names the data, so the browser asks for that while the code is still on its way.
 - **Small files:** everything is compressed once, when the app is built. Files whose names change with their contents are kept for good, and a page is only sent again if it changed.
@@ -386,17 +386,17 @@ A drill is an ordinary request called "Fire drill". The contract knows nothing a
 
 - **Contract:** 131 tests, run on the source and on the compiled code that is on testnet, and 4 for the example pool. One plays five people making random calls at random times, changes to the vault among them, and compares it with a separate record of who signed what. Others let a hostile token, and a hostile contract the vault calls, attack it from inside.
 - **Shared library:** 334 tests, using a real key that drand has published. We also took 3,975 real calls from mainnet, and Rust and TypeScript put every one into the same words.
-- **Backend:** 383 tests.
-- **App:** 472 tests. They cover what it writes, checks and says, but not how it looks. For 5,192 made-up calls to 35 contracts on mainnet, its forms produced the same bytes as Stellar's own library.
+- **Backend:** 391 tests.
+- **App:** 476 tests. They cover what it writes, checks and says, but not how it looks. For 5,192 made-up calls to 35 contracts on mainnet, its forms produced the same bytes as Stellar's own library.
 - **Do the tests notice?** We broke copies of the contract in 80 ways, such as skipping the signature check or letting a call take more money than it names, copies of the backend in 65, such as paying before the wait is over or creating a vault twice, what the thief demo says in 6, the reminders in 32, keeping the database at Turso and the app on Vercel in 21, fire drills and records in 31, and quantum-safe keys made by a wallet in 62, such as taking the wallet's signature alone or saying that someone signed with a key they got later. The tests now catch all 297. Of those 80, we tried 38 before calls were added, 14 after, 19 once a vault could be changed, and 9 once an answer could need both signatures.
 - **Screens:** four AI testers went through the app: as a newcomer, as a team, with a keyboard and a screen reader, and with bad input and lost connections. We fixed the 63 problems they found. Nobody outside the project has tried it yet.
 - **Speed:** measured in Chrome set to act like a phone on slow 4G with a processor four times slower than our computer. The front page shows after about 1.4 seconds and the thief's first page after 1. A vault's page shows its top within a second, and is complete after 3.5 to 4. Taps and keys got their answer in at most 0.4 seconds.
-- **Testnet:** sixteen payments, seven calls and five changes in six vaults, with a fooled signer, a hidden answer, an attempt to be paid twice, a call that takes more than it says, signers with quantum-safe keys made by their wallets, one of whom got theirs later, and a backend that was killed halfway. Two fire drills as well: in one a signer fell for a false bill and another never answered, and in the other all three were right, and still nobody was paid. Every attack of the thief demo was played there too. See [testnet.md](testnet.md).
+- **Testnet:** eighteen payments, nine calls and five changes in seven vaults, with a fooled signer, a hidden answer, an attempt to be paid twice, a call that takes more than it says, signers with quantum-safe keys made by their wallets, one of whom got theirs later, and a backend that was killed halfway. Two fire drills as well: in one a signer fell for a false bill and another never answered, and in the other all three were right, and still nobody was paid. Every attack of the thief demo was played there too. See [testnet.md](testnet.md).
 - **Other wallets:** a stand-in phone that uses WalletConnect's own library connected to the app and signed a testnet transaction, through a stand-in for WalletConnect's server. In Chrome, stand-ins for four extensions were found, one signed on testnet, and one that signed for the wrong network was refused.
-- **Hosting:** on one computer, with the app at one address and the backend at another. The backend had a tenth of a processor, as on Render's free plan, and a Turso server of our own. Three people created a multisig there and asked for two calls and three payments, one of which was stopped, and all 148 saves arrived. It used under 100 MB of memory. We also killed it right after it had accepted an invite, and the invite was still there.
+- **Hosting:** on one computer, with the app at one address and the backend at another. The backend had a tenth of a processor, as on Render's free plan, and a Turso server of our own. Three people created a multisig there and asked for two calls and three payments, one of which was stopped, and all 148 saves arrived. It used under 100 MB of memory. We also killed it right after it had accepted an invite, and the invite was still there. Then it went online, and three people did the same with the app on Vercel, the backend on Render and its database at Turso.
 - **Reminders:** in Chrome on one computer, sent through Google's service. What we encrypt is exactly the example in the standard.
 
-Not tested yet: a real wallet, in a browser or on a phone, WalletConnect's own server, and the backend on Render with its database at Turso itself. Nor have reminders been tested on a phone, in another browser than Chrome, or by clicking on one. The scripts sign with Stellar's own library, and the browser run with the app's test wallets. The four AI testers saw the app before it could make calls or change a vault. We checked those screens ourselves.
+Not tested yet: a real wallet, in a browser or on a phone, and WalletConnect's own server. Nor have reminders been tested on a phone, in another browser than Chrome, or by clicking on one. The scripts sign with Stellar's own library, and the browser run with the app's test wallets. The four AI testers saw the app before it could make calls or change a vault. We checked those screens ourselves.
 
 ## Choices
 

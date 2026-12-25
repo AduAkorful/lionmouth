@@ -4,6 +4,8 @@
 
 A multisig on Stellar with no approve button. It pays, and it runs contracts.
 
+**Try it on testnet: https://lionmouth.vercel.app**. You can look around, and [try to rob a multisig](https://lionmouth.vercel.app/thief), without a wallet.
+
 In most multisigs one person prepares a transaction, and the others are asked to approve it. If that first person was fooled, or their screen was lying, everyone after them approves the same mistake. That is how Bybit lost about 1.5 billion dollars in February 2025.
 
 Here there is nothing to approve. A request only says what it is about, such as "Invoice 1042" or "Lower the fee". Each signer writes the payment or the contract call themselves, from what they know. **If you don't know it, you can't sign it.**

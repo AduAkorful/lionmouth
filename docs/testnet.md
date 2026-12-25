@@ -1,6 +1,6 @@
 # Testnet evidence
 
-Nine runs on Stellar's public test network, on 25 December 2026 and all with the same code. You can repeat them with the commands in the [README](../README.md#runs-on-testnet), and the fifth by opening `/thief` in the app. They create new accounts and a new vault each time.
+Ten runs on Stellar's public test network, on 25 December 2026 and all with the same code. You can repeat them with the commands in the [README](../README.md#runs-on-testnet), and the fifth by opening `/thief` in the app. They create new accounts and a new vault each time.
 
 The hash of the vault's code is `6e4a7d7c9a7b9e8e7406773eae5f265b1b09f668b70baac8be4d1ae2dec369c7`. It was uploaded in [48b763ff](https://stellar.expert/explorer/testnet/tx/48b763fff283ccc608f5cae8c6a3327667b319bdf840cc936b00a3e49f873676), and [5138d756](https://stellar.expert/explorer/testnet/tx/5138d7562b1601f9e428f1c27a1c8540fa5b8a13f64c0f249b321df05dfcf7f0) paid to keep it on testnet until about 23 June 2027.
 
@@ -204,6 +204,22 @@ A [fire drill](architecture.md#fire-drills) is a request like any other, so the 
 
 After the first drill, someone who isn't a signer downloaded the records. They say who was right, who was wrong and who didn't sign, and link to all four transactions.
 
+## Run 10: the hosted app
+
+The same as run 4, but on the app that anyone can open: https://lionmouth.vercel.app, with its backend on Render and its database at Turso. The script then talks to those instead of starting a backend of its own.
+
+**Vault:** [`CCVGIX73UG2O2J7CUC2P3CLM544DFRQ3IMVMHLQZKGN3EUNUMGK72YJU`](https://stellar.expert/explorer/testnet/contract/CCVGIX73UG2O2J7CUC2P3CLM544DFRQ3IMVMHLQZKGN3EUNUMGK72YJU). The app shows it as [an example](https://lionmouth.vercel.app/v/CCVGIX73UG2O2J7CUC2P3CLM544DFRQ3IMVMHLQZKGN3EUNUMGK72YJU).
+
+| Request | What they wrote | Result | Transactions |
+|---|---|---|---|
+| Invoice 1042 | All three the same | **Paid at once** | Asked [51b54e9d](https://stellar.expert/explorer/testnet/tx/51b54e9d23e83ca68883df334cc77e68114654b9a610f6c17617966670d69c96), sealed [393d3cff](https://stellar.expert/explorer/testnet/tx/393d3cff7eb8b5d5747655d03a237e339d2590b2cb10b473bec11e8dfa00165c) [b6573166](https://stellar.expert/explorer/testnet/tx/b6573166cefebf97b89237d2766ebf524aaaba6f701c4526b56ffba7f3c89fc7) [1dc70d32](https://stellar.expert/explorer/testnet/tx/1dc70d3228e3c9f3c4929342679d63334a64de77ca0c2aff26332c957ae7274a), paid [be06d06a](https://stellar.expert/explorer/testnet/tx/be06d06a8fd61056d8b2ee80b1614c4dca02536ee7fea33d28ffbfdc25d53c14) |
+| December rent | Esi differs | Waited, nobody stopped it, **paid** | Asked [5e09dcf4](https://stellar.expert/explorer/testnet/tx/5e09dcf43664e71aab5dd5e2430dbd3f10bd47d6f901a02d42ddb65f54467690), sealed [820922cb](https://stellar.expert/explorer/testnet/tx/820922cb75481813a04f19a221dfeb5f424abf871b61817d66a8ff1a8dd33fef) [a44da9f9](https://stellar.expert/explorer/testnet/tx/a44da9f9b701f2be1a442527daf5d7a81693e59a434427c419afa7ad3208f416) [d019e210](https://stellar.expert/explorer/testnet/tx/d019e2108c94456007e660e30348b5c79849148b70ebb4d8564ada7f4a880377), waiting [9429e476](https://stellar.expert/explorer/testnet/tx/9429e47620fc38ab83733ad814153ff89e01776e25a4622266fd301936d27b20), paid [18775a67](https://stellar.expert/explorer/testnet/tx/18775a67c74dbc0e3cb00d4b05166f513feeed03fc3ca2c66c0f3a0090884442) |
+| New printer | Esi differs | Waited, Esi stopped it, **nothing paid** | Asked [80f37f40](https://stellar.expert/explorer/testnet/tx/80f37f4013b50b66e403e46ec2212a0556ace6dec45c3ca8e1a54cc0f66039a1), sealed [48906fa0](https://stellar.expert/explorer/testnet/tx/48906fa0435077806e8a4f57e5fe45e6cb60a4052e57c8e8cfc7dbba0345c872) [4e806461](https://stellar.expert/explorer/testnet/tx/4e806461a8a7dc469fed8617c203e6679ce59f29b20b7f6b7cb683628f145d1c) [403bc2f1](https://stellar.expert/explorer/testnet/tx/403bc2f1cd8849b4da15d8d15957c7ff7eade07a6c6b9ba3f520d4f04cf37559), waiting [c89b5a13](https://stellar.expert/explorer/testnet/tx/c89b5a1349e59e227bc4f689d7a83bbec0072b6aa3e70b0ac8b750da6aac4087), stopped [96153aa0](https://stellar.expert/explorer/testnet/tx/96153aa0280b660f5ebdc5a67e9b0be96709b152a182084076ebb9689b1f1789) |
+| The fee for January | All three the same | **Called at once** | Asked [1a8dfc7d](https://stellar.expert/explorer/testnet/tx/1a8dfc7d18c3fb13085a5da0b38409664e4e0fa6a263c201872f0a28c8533d61), sealed [a51722b0](https://stellar.expert/explorer/testnet/tx/a51722b05c21f6dedfd536778b0926fc0d249b7889925f59e01d015b5f649921) [0046a1d9](https://stellar.expert/explorer/testnet/tx/0046a1d9cb03fe876f628e9ca1564efc5f52091ee404362950a3a18381ffa832) [32ad196b](https://stellar.expert/explorer/testnet/tx/32ad196be18e7c96d59c3a7961318aeeafe7d7955e2d9345f5c5edacad82597b), called [d51d6d84](https://stellar.expert/explorer/testnet/tx/d51d6d841705c4b3e9f8c217722769de311981e990b1de85a6d11bfa6137b15c) |
+| Put savings to work | All three the same | **Called at once** | Asked [51fc202c](https://stellar.expert/explorer/testnet/tx/51fc202cf6c088fc517edbb0583dc0063d8a2fe448709039e1006d717573fa72), sealed [b35a9b26](https://stellar.expert/explorer/testnet/tx/b35a9b260459fedd7bf55b167fa9854fca806125831fe2f9c7df83a1e7236ce9) [42d3b037](https://stellar.expert/explorer/testnet/tx/42d3b0376d7e775797d887518220f1c43d63332c72182591058ca1eade2d6e79) [8be09094](https://stellar.expert/explorer/testnet/tx/8be09094c6102cde1e901bf7bd25924409b8eb59044fd8631c14627a994d43c5), called [469806b0](https://stellar.expert/explorer/testnet/tx/469806b06877762ca352b78cb22d96f27aad1711f2e5befbf75616bbf88d2145) |
+
+The vault ended with exactly 250 XLM, and none of the three browsers showed an error. The run took five and a half minutes.
+
 ## What it cost
 
 Network fees in XLM, read from the transactions of runs 1 and 2. Most of a fee is the price of storage. That price changes with how full the network is, and mainnet keeps data for longer. So we also worked out what the same calls would cost on mainnet, from its own prices on 24 December 2026. We haven't run them there.
@@ -222,4 +238,4 @@ Network fees in XLM, read from the transactions of runs 1 and 2. Most of a fee i
 
 ## What was simulated
 
-One script plays all three signers. In runs 1 to 3 and 6 it makes their keys and signs with Stellar's own library, and makes the quantum-safe ones from their signatures, as the app does. In runs 4, 7, 8 and 9 the app's test wallets sign. In run 5 the backend does, with keys it keeps in memory. No wallet extension has been tested yet.
+One script plays all three signers. In runs 1 to 3 and 6 it makes their keys and signs with Stellar's own library, and makes the quantum-safe ones from their signatures, as the app does. In runs 4, 7, 8, 9 and 10 the app's test wallets sign. In run 5 the backend does, with keys it keeps in memory. No wallet extension has been tested yet.

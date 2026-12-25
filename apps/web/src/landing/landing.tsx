@@ -11,7 +11,6 @@ import { NOBODY, TEAM } from "./people.ts";
 import { QuantumKey } from "./quantum-key.tsx";
 import { TryIt } from "./try-it.tsx";
 
-const SOURCE = "https://github.com/AduAkorful/lionmouth";
 const FBI = "https://www.ic3.gov/PSA/2025/PSA250226";
 
 export function Landing() {
@@ -157,15 +156,6 @@ export function Landing() {
           The name comes from the stone lions' mouths of Venice, letterboxes that took secret
           letters for the state.
         </span>
-        <a href={SOURCE} target="_blank" rel="noreferrer">
-          Source code
-        </a>
-        <a href={`${SOURCE}/blob/main/docs/architecture.md`} target="_blank" rel="noreferrer">
-          How it is built
-        </a>
-        <a href={`${SOURCE}/blob/main/docs/testnet.md`} target="_blank" rel="noreferrer">
-          Real runs on testnet
-        </a>
       </footer>
     </div>
   );

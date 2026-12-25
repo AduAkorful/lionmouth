@@ -266,22 +266,12 @@
   max-width: 1360px;
   margin: 90px auto 0;
   padding: 26px clamp(18px, 3.4vw, 48px) 40px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 30px;
   font-size: 15px;
 }
 
 .landing footer span {
-  flex: 1 1 40ch;
+  display: block;
   max-width: 60ch;
-}
-
-.landing footer a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  text-underline-offset: 4px;
 }
 
 @media (max-width: 900px) {

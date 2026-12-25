@@ -34,6 +34,7 @@ render services create \
   --name "$name-api" \
   --repo https://github.com/AduAkorful/lionmouth \
   --branch main \
+  --auto-deploy \
   --region frankfurt \
   --plan free \
   --runtime node \
@@ -49,4 +50,12 @@ render services create \
   --env-var VISITOR_HEADER=CF-Connecting-IP \
   --confirm \
   --output text >/dev/null
+services=$(render services --output json)
+if ! echo "$services" | SERVICE="$name-api" node -e '
+  const all = JSON.parse(require("node:fs").readFileSync(0, "utf8")).map((one) => one.service ?? one);
+  const { autoDeploy } = all.find(({ name }) => name === process.env.SERVICE) ?? {};
+  process.exit(autoDeploy === "yes" ? 0 : 1);
+'; then
+  echo "Render says it won't run new versions by itself. Turn on Auto-Deploy in its settings." >&2
+fi
 echo "The backend is being built. It will be at https://$name-api.onrender.com/api/health"

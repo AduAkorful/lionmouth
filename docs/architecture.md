@@ -235,7 +235,7 @@ Stellar archives records that nobody has used for a long time, and brings them b
 
 ## Inside the backend
 
-One Node process serves the app and its API, and runs a few small jobs. When it is hosted, Vercel serves the app instead, by the rules in `vercel.json` (see [hosting.md](hosting.md)). Everything the backend does on Stellar, anyone else could do too, so it has no special rights over a vault.
+One Node process serves the app and its API, and runs a few small jobs. When it is hosted, Vercel serves the app instead, by the rules in [`vercel.json`](../vercel.json). Everything the backend does on Stellar, anyone else could do too, so it has no special rights over a vault.
 
 | Request | What it does |
 |---|---|

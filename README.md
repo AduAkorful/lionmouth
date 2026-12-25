@@ -68,7 +68,7 @@ This works at http://localhost:8787 on your own computer, while the browser is r
 
 ### Hosting
 
-The app can run on Vercel, the backend on Render and its database at Turso, all on their free plans. [docs/hosting.md](docs/hosting.md) says how.
+The app can run on Vercel, the backend on Render and its database at Turso, all on their free plans. [`scripts/host-api.sh`](scripts/host-api.sh) puts the backend and its database online the first time, and [`vercel.json`](vercel.json) has the settings of the app. After that, a push to `main` updates both.
 
 ### Tests
 

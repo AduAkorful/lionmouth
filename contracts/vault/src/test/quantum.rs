@@ -1,11 +1,11 @@
-//! Signers with quantum-safe keys.
+//! Signers with a quantum-safe key next to their ordinary one.
 
 use ml_dsa::signature::Keypair;
-use ml_dsa::{MlDsa65, SigningKey};
+use ml_dsa::{MlDsa65, Seed, SigningKey};
 use soroban_sdk::testutils::Address as _;
 use soroban_sdk::{contract, contractimpl, Address, BytesN, Env, Symbol, Val, Vec};
 
-use super::{person, quantum_person, quiet_env, World, USDC};
+use super::{person, quantum_person, quiet_env, Person, PrivateKey, World, USDC};
 use crate::{Error, Key, Signature, Status};
 
 /// The key a signer shows when they sign.
@@ -14,7 +14,12 @@ pub fn shown(env: &Env, key: &SigningKey<MlDsa65>) -> BytesN<1952> {
     BytesN::from_array(env, key.as_slice().try_into().unwrap())
 }
 
-/// Ama and Esi have quantum-safe keys, and Kofi an ordinary one.
+/// The key of an ordinary wallet, as anyone can see it.
+pub fn ordinary(env: &Env, key: &ed25519_dalek::SigningKey) -> BytesN<32> {
+    BytesN::from_array(env, &key.verifying_key().to_bytes())
+}
+
+/// Ama and Esi have a quantum-safe key as well as their ordinary one. Kofi has only an ordinary one.
 fn world() -> World {
     let env = quiet_env();
     let people = std::vec![
@@ -40,17 +45,34 @@ fn both_kinds_of_key_can_sign_the_same_payment() {
 #[test]
 fn the_vault_keeps_only_a_fingerprint_of_a_quantum_safe_key() {
     let world = world();
-    let Signature::MlDsa65(key, _) = world.sign(0, &BytesN::from_array(&world.env, &[7; 32]))
-    else {
-        panic!("Ama's key is quantum-safe");
-    };
+    let (_, key, _) = world.signatures(0, &BytesN::from_array(&world.env, &[7; 32]));
     let fingerprint = world.env.crypto().sha256(&key.into()).to_bytes();
     let signer = world.vault.settings().signers.get_unchecked(0);
-    assert_eq!(signer.key, Key::MlDsa65(fingerprint));
+    let PrivateKey::Hybrid(wallet, _) = &world.people[0].key else {
+        panic!("Ama has both keys");
+    };
+    assert_eq!(
+        signer.key,
+        Key::Hybrid(ordinary(&world.env, wallet), fingerprint)
+    );
+}
+
+impl World {
+    /// Everything someone with both keys gives, one by one.
+    fn signatures(
+        &self,
+        who: usize,
+        hash: &BytesN<32>,
+    ) -> (BytesN<64>, BytesN<1952>, BytesN<3309>) {
+        match self.sign(who, hash) {
+            Signature::Hybrid(ordinary, key, quantum_safe) => (ordinary, key, quantum_safe),
+            Signature::Ed25519(_) => panic!("this signer has only an ordinary key"),
+        }
+    }
 }
 
 #[test]
-fn a_signature_only_works_with_the_signers_own_key() {
+fn both_signatures_have_to_be_the_signers_own() {
     let world = world();
     let id = world.ask();
     let answer = world.answer(0, &world.pay("Acme", 5_000 * USDC));
@@ -61,25 +83,41 @@ fn a_signature_only_works_with_the_signers_own_key() {
             .vault
             .try_seal(&id, &answer.signer, &hash, signature, &world.locked())
     };
-    let (Signature::MlDsa65(amas_key, _), Signature::MlDsa65(_, esis)) =
-        (world.sign(0, &hash), world.sign(2, &hash))
-    else {
-        panic!("both keys are quantum-safe");
-    };
+    let (ordinary, key, quantum_safe) = world.signatures(0, &hash);
+    let (others_ordinary, others_key, others_quantum_safe) = world.signatures(2, &hash);
+    let (old_ordinary, _, old_quantum_safe) = world.signatures(0, &other_hash);
 
-    // Esi's own key and signature, which are genuine, and Kofi's ordinary one.
-    assert_eq!(seal(&world.sign(2, &hash)), Err(Ok(Error::WrongKey)));
-    assert_eq!(seal(&world.sign(1, &hash)), Err(Ok(Error::WrongKey)));
-    // Ama's key with something Ama never signed.
-    assert!(seal(&Signature::MlDsa65(amas_key, esis)).is_err());
-    assert!(seal(&world.sign(0, &other_hash)).is_err());
+    // One of the two alone, in both directions. Everything here is genuine, but something isn't Ama's
+    // or isn't about this answer.
+    assert_eq!(
+        seal(&Signature::Ed25519(ordinary.clone())),
+        Err(Ok(Error::WrongKey))
+    );
+    for (ordinary, quantum_safe) in [
+        (&ordinary, &others_quantum_safe),
+        (&ordinary, &old_quantum_safe),
+        (&others_ordinary, &quantum_safe),
+        (&old_ordinary, &quantum_safe),
+    ] {
+        let signature = Signature::Hybrid(ordinary.clone(), key.clone(), quantum_safe.clone());
+        assert!(seal(&signature).is_err());
+    }
+    // Esi's quantum-safe key and signature fit each other, but the vault knows Ama by another key.
+    assert_eq!(
+        seal(&Signature::Hybrid(
+            ordinary.clone(),
+            others_key,
+            others_quantum_safe
+        )),
+        Err(Ok(Error::WrongKey))
+    );
     assert_eq!(world.vault.sealed(&id, &answer.signer), None);
 
-    assert!(seal(&world.sign(0, &hash)).is_ok());
+    assert!(seal(&Signature::Hybrid(ordinary, key, quantum_safe)).is_ok());
 }
 
 #[test]
-fn an_ordinary_key_takes_no_quantum_safe_signature() {
+fn an_ordinary_key_takes_no_hybrid_signature() {
     let world = world();
     let id = world.ask();
     let answer = world.answer(1, &world.pay("Acme", 5_000 * USDC));
@@ -94,8 +132,56 @@ fn an_ordinary_key_takes_no_quantum_safe_signature() {
     assert_eq!(refused, Err(Ok(Error::WrongKey)));
 }
 
-/// Stands for a quantum-safe wallet. Those are contracts of their own, which check signatures
-/// themselves.
+#[test]
+fn signers_can_not_share_either_half_of_a_key() {
+    let world = world();
+    let new = |ordinary: u8, quantum_safe: u8| {
+        let mut yaw = quantum_person(&world.env, "Yaw", ordinary);
+        let PrivateKey::Hybrid(_, key) = &mut yaw.key else {
+            unreachable!()
+        };
+        **key = SigningKey::from_seed(&Seed::from([quantum_safe; 32]));
+        world.add_signer(&yaw, 3)
+    };
+    // Ama has the first of each, and Kofi only the second of the ordinary ones.
+    for shared in [new(1, 9), new(9, 1), new(1, 1), new(2, 9)] {
+        assert_eq!(world.refuses(&shared), Error::Duplicate);
+    }
+    let ordinary = world.add_signer(&person(&world.env, "Yaw", 3), 3);
+    assert_eq!(world.refuses(&ordinary), Error::Duplicate);
+    // Kofi has no quantum-safe key, so the second one is still free.
+    world.change(&new(9, 2));
+}
+
+#[test]
+fn a_signer_can_get_a_quantum_safe_key_and_keep_their_wallet() {
+    let mut world = world();
+    let stronger = Person {
+        wallet: world.people[1].wallet.clone(),
+        ..quantum_person(&world.env, "Kofi", 2)
+    };
+    world.change(&world.replace_signer("Kofi", &stronger));
+    let before = std::mem::replace(&mut world.people[1], stronger);
+    assert_eq!(world.names(), ["Ama", "Kofi", "Esi"]);
+
+    // From then on Kofi's ordinary signature isn't enough.
+    let id = world.ask();
+    let action = world.pay("Acme", USDC);
+    let answer = world.answer(1, &action);
+    let hash = world.hash(id, 1, &answer);
+    let seal = |signature: &Signature| {
+        world
+            .vault
+            .try_seal(&id, &answer.signer, &hash, signature, &world.locked())
+    };
+    assert_eq!(
+        seal(&before.key.sign(&world.env, &hash)),
+        Err(Ok(Error::WrongKey))
+    );
+    assert!(seal(&world.sign(1, &hash)).is_ok());
+}
+
+/// Stands for a smart wallet. Those are contracts of their own, which check signatures themselves.
 #[contract]
 struct ContractWallet;
 

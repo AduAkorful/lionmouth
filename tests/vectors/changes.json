@@ -89,8 +89,8 @@
           "name": "Yaw",
           "wallet": "GDY6GCRDF6GOV7CD3XJHUKMSOML6TYJCYK7J3CNRISPOP6T3S5PU6WCG",
           "key": {
-            "kind": "ed25519",
-            "value": "f1e30a232f8ceafc43ddd27a29927317e9e122c2be9d89b1449ee7fa7b975f4f"
+            "ordinary": "f1e30a232f8ceafc43ddd27a29927317e9e122c2be9d89b1449ee7fa7b975f4f",
+            "quantumSafe": null
           }
         },
         "needed": 3
@@ -109,8 +109,8 @@
           "name": "Kofi",
           "wallet": "GDRQWAMNU32UCFAXAHGCJGPQTD5E24WBOKX6LEHCFI5N2YHTNLY7SKKC",
           "key": {
-            "kind": "ml-dsa-65",
-            "value": "fef6381f5e1594e5cca30fe7001b8a002503e6969dbada1cd85798bf68e6478a"
+            "ordinary": "e30b018da6f541141701cc2499f098fa4d72c172afe590e22a3add60f36af1f9",
+            "quantumSafe": "fef6381f5e1594e5cca30fe7001b8a002503e6969dbada1cd85798bf68e6478a"
           }
         },
         "needed": 14
@@ -143,8 +143,8 @@
           "name": "Kofi",
           "wallet": "GDRQWAMNU32UCFAXAHGCJGPQTD5E24WBOKX6LEHCFI5N2YHTNLY7SKKC",
           "key": {
-            "kind": "ed25519",
-            "value": "e30b018da6f541141701cc2499f098fa4d72c172afe590e22a3add60f36af1f9"
+            "ordinary": "e30b018da6f541141701cc2499f098fa4d72c172afe590e22a3add60f36af1f9",
+            "quantumSafe": null
           }
         }
       },
@@ -163,8 +163,8 @@
           "name": "Kofi",
           "wallet": "GDRQWAMNU32UCFAXAHGCJGPQTD5E24WBOKX6LEHCFI5N2YHTNLY7SKKC",
           "key": {
-            "kind": "ml-dsa-65",
-            "value": "fef6381f5e1594e5cca30fe7001b8a002503e6969dbada1cd85798bf68e6478a"
+            "ordinary": "e30b018da6f541141701cc2499f098fa4d72c172afe590e22a3add60f36af1f9",
+            "quantumSafe": "fef6381f5e1594e5cca30fe7001b8a002503e6969dbada1cd85798bf68e6478a"
           }
         }
       },
@@ -183,13 +183,33 @@
           "name": "Kofi",
           "wallet": "GDRQWAMNU32UCFAXAHGCJGPQTD5E24WBOKX6LEHCFI5N2YHTNLY7SKKC",
           "key": {
-            "kind": "ed25519",
-            "value": "2aa50b47c92342ddda1dccb774e50e497d759632db2c3a8b86b31a9d737f8151"
+            "ordinary": "2aa50b47c92342ddda1dccb774e50e497d759632db2c3a8b86b31a9d737f8151",
+            "quantumSafe": null
           }
         }
       },
       "secret": "0e28db29d53516aec18bd23a5f068c06",
       "hash": "964bfaf707de573c08960c0b0085e17ae3c388226dbaaeed102d68972e37fd30"
+    },
+    {
+      "sentence": "Two other keys: replace signer Kofi Annan, new signer Kofi at GDRQWAMNU32UCFAXAHGCJGPQTD5E24WBOKX6LEHCFI5N2YHTNLY7SKKC, key 2aa50b47c92342ddda1dccb774e50e497d759632db2c3a8b86b31a9d737f8151, quantum-safe key fef6381f5e1594e5cca30fe7001b8a002503e6969dbada1cd85798bf68e6478a. Signer Ama, question 12, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, secret 0e28db29d53516aec18bd23a5f068c06",
+      "label": "Two other keys",
+      "signer": "Ama",
+      "question": 12,
+      "change": {
+        "kind": "replace-signer",
+        "name": "Kofi Annan",
+        "signer": {
+          "name": "Kofi",
+          "wallet": "GDRQWAMNU32UCFAXAHGCJGPQTD5E24WBOKX6LEHCFI5N2YHTNLY7SKKC",
+          "key": {
+            "ordinary": "2aa50b47c92342ddda1dccb774e50e497d759632db2c3a8b86b31a9d737f8151",
+            "quantumSafe": "fef6381f5e1594e5cca30fe7001b8a002503e6969dbada1cd85798bf68e6478a"
+          }
+        }
+      },
+      "secret": "0e28db29d53516aec18bd23a5f068c06",
+      "hash": "4c9ea838e15de63c6c38869e8f13c970e7e7991fee595bcb54bb20752fa2b1dc"
     },
     {
       "sentence": "A wallet with rules: replace signer Kofi, new signer Kofi at CDUNIQCQQ463VBS2U7AXBK2MZZSNSCBZUNG47VWPOHIU4AQFIQ5RXTAE, key e30b018da6f541141701cc2499f098fa4d72c172afe590e22a3add60f36af1f9. Signer Ama, question 13, vault CCNEWTVKQCBZRTDSLYAVIREWQUDXXQVPGO6O5IHLVNLXTB5LLS4IVVYD, secret c90ca1b8d318ccf0b04deb3eb1e135d6",
@@ -203,8 +223,8 @@
           "name": "Kofi",
           "wallet": "CDUNIQCQQ463VBS2U7AXBK2MZZSNSCBZUNG47VWPOHIU4AQFIQ5RXTAE",
           "key": {
-            "kind": "ed25519",
-            "value": "e30b018da6f541141701cc2499f098fa4d72c172afe590e22a3add60f36af1f9"
+            "ordinary": "e30b018da6f541141701cc2499f098fa4d72c172afe590e22a3add60f36af1f9",
+            "quantumSafe": null
           }
         }
       },

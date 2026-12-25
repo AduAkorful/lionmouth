@@ -8,17 +8,18 @@ export interface SigningRequest {
   /** True if the wallet shows exactly these words, false if it describes a transaction itself. */
   exact: boolean;
   advice: string | undefined;
-  /** Whether a quantum-safe key signs them. */
-  quantumSafe: boolean;
+  /** Whether the signer's quantum-safe key signs them too. */
+  both: boolean;
   /** Null while an extension or a phone is asking in its own window. */
   onSign: (() => void) | null;
   onCancel: () => void;
 }
 
 export function SignDialog({ request }: { request: SigningRequest }) {
-  const { wallet, words, exact, advice, quantumSafe, onSign, onCancel } = request;
-  // The last sentence of a text to sign is made of codes. They matter, but nobody can read them.
-  const end = exact ? words.lastIndexOf(". ") + 1 : words.length;
+  const { wallet, words, exact, advice, both, onSign, onCancel } = request;
+  // An answer's last sentence is made of codes. They matter, but nobody can read them.
+  const last = words.lastIndexOf(". ") + 1;
+  const end = exact && /[0-9A-Za-z]{32}/.test(words.slice(last)) ? last : words.length;
   const codes = words.slice(end).trim();
   return (
     <Dialog
@@ -36,7 +37,7 @@ export function SignDialog({ request }: { request: SigningRequest }) {
         {words.slice(0, end)}
         {codes && <span className="mono soft codes"> {codes}</span>}
       </blockquote>
-      {quantumSafe && <span className="badge">Quantum-safe signature</span>}
+      {both && <span className="badge">Your quantum-safe key signs it too</span>}
       <p className="small soft">{advice ?? "Lionmouth can't change it after you sign."}</p>
       <div className="row">
         {wallet.app && (

@@ -157,7 +157,7 @@ describe("comparing a vault with what was agreed", () => {
     expect(against({ contracts: [{ name: "Pool", address: usurper }] })).toMatch(/contracts/);
     expect(against({ contracts: [] })).toMatch(/contracts/);
     const [ama, ...others] = vault.signers;
-    const stronger = { ...ama!, key: { ...ama!.key, kind: "ml-dsa-65" as const } };
+    const stronger = { ...ama!, key: { ...ama!.key, quantumSafe: "ab".repeat(32) } };
     expect(against({ signers: [stronger, ...others] })).toMatch(/key/);
     expect(against({ assets: [{ ...vault.assets[0]!, token: "C" }] })).toMatch(/assets/);
   });

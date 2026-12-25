@@ -1,6 +1,6 @@
 /**
  * Sets up a vault on Stellar's test network and uses it, all through the backend. One of its signers
- * answers with a quantum-safe key. Six payments end in different ways: one goes out at once because
+ * answers with a quantum-safe key as well. Six payments end in different ways: one goes out at once because
  * every signer agreed, one after its wait, one is stopped by a signer who disagreed, and one by a
  * signer who hadn't answered at all. One goes on without an answer that a signer hid, and one can't,
  * so a signer gives up on it. The signers also agree on a call to a contract. Halfway, the backend is
@@ -8,7 +8,6 @@
  *
  * Every account is new and holds free test money. Their keys are never saved or printed.
  */
-import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,11 +19,13 @@ import {
   type ErrorReply,
   type JoinRequest,
   type QuestionView,
-  quantumSafePair,
+  KEY_SENTENCE,
+  quantumSafeKey,
   sealAnswer,
   type SetupReply,
   type SetupTerms,
   type SetupView,
+  signedByBoth,
   VaultClient,
   type VaultView,
   type WalletView,
@@ -73,8 +74,8 @@ const [ama, kofi, esi, helper, acme] = await Promise.all([
 const people = { Ama: ama, Kofi: kofi, Esi: esi };
 type Name = keyof typeof people;
 const NAMES = ["Ama", "Kofi", "Esi"] as const;
-/** Esi sends her transactions with an ordinary account, but her answers need this key as well. */
-const quantum = quantumSafePair(randomBytes(32));
+/** Esi's own account makes this key, and the vault wants the signatures of both. */
+const quantum = quantumSafeKey(esi.signMessage(KEY_SENTENCE));
 
 const folder = await mkdtemp(join(tmpdir(), "lionmouth-"));
 const database = join(folder, "copy.db");
@@ -275,14 +276,14 @@ async function setUp(pool: string): Promise<string> {
   const { setup, ownerCode } = await send<SetupReply>("POST", "/setups", { terms });
   const path = `/setups/${setup.id}`;
   const joining = (seat: number, name: Name): JoinRequest => {
-    const own = name === "Esi" ? hex(quantum.key.values[0]) : null;
+    const own = name === "Esi" ? hex(quantum.fingerprint) : null;
     const words = writeJoin(setup.id, terms, seat, own);
-    const [key, signature] = quantum.sign(words).values;
     return {
       seat,
       wallet: people[name].publicKey(),
       signature: hex(people[name].signMessage(words)),
-      quantumSafe: own ? { key: hex(key), signature: hex(signature!) } : null,
+      quantumSafe:
+        own === null ? null : { key: hex(quantum.publicKey), signature: hex(quantum.sign(words)) },
     };
   };
   await send<SetupView>("POST", `${path}/seats`, joining(0, "Ama"));
@@ -417,10 +418,12 @@ async function prepare(vault: string, id: number, who: Name, action: Action, hid
     question,
     signer: settings.signers.find((signer) => signer.name === who)!,
     action,
-    sign: async (sentence) =>
-      who === "Esi"
-        ? quantum.sign(sentence)
-        : { tag: "Ed25519", values: [people[who].signMessage(sentence)] },
+    sign: async (sentence) => {
+      const ordinary = people[who].signMessage(sentence);
+      return who === "Esi"
+        ? signedByBoth(ordinary, quantum, sentence)
+        : { tag: "Ed25519", values: [ordinary] };
+    },
   });
   return {
     question: id,

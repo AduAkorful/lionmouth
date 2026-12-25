@@ -149,9 +149,7 @@ export function ConnectDialog({ why, onClose }: { why: Connecting; onClose: () =
         <MakeTestWallet
           name={why.name ?? ""}
           busy={busy}
-          onMake={(name, quantumSafe) =>
-            void attempt(view, () => makeTestWallet(name, quantumSafe))
-          }
+          onMake={(name) => void attempt(view, () => makeTestWallet(name))}
         />
         <Hint busy={busy ? "Making it and asking for test money." : null}>{problem}</Hint>
         <TestWallets title="Made before" onSwitch={done} />
@@ -419,15 +417,14 @@ interface MakeTestWalletProps {
   /** What it could be called. */
   name: string;
   busy: boolean;
-  onMake: (name: string, quantumSafe: boolean) => void;
+  onMake: (name: string) => void;
 }
 
 function MakeTestWallet({ name: suggested, busy, onMake }: MakeTestWalletProps) {
   const [name, setName] = useState(suggested);
-  const [quantumSafe, setQuantumSafe] = useState(true);
   const make = (event: FormEvent) => {
     event.preventDefault();
-    onMake(name.trim() || `Test wallet ${testWallets().length + 1}`, quantumSafe);
+    onMake(name.trim() || `Test wallet ${testWallets().length + 1}`);
   };
   return (
     <form onSubmit={make}>
@@ -445,33 +442,6 @@ function MakeTestWallet({ name: suggested, busy, onMake }: MakeTestWalletProps) 
           onChange={(event) => setName(event.target.value)}
         />
       </div>
-      <fieldset>
-        <legend>What should it sign with?</legend>
-        <label className="pick plain">
-          <input
-            type="radio"
-            name="test-key"
-            checked={quantumSafe}
-            onChange={() => setQuantumSafe(true)}
-          />
-          <span>
-            <b>A quantum-safe key</b>
-            <span className="soft small">ML-DSA-65</span>
-          </span>
-        </label>
-        <label className="pick plain">
-          <input
-            type="radio"
-            name="test-key"
-            checked={!quantumSafe}
-            onChange={() => setQuantumSafe(false)}
-          />
-          <span>
-            <b>An ordinary key</b>
-            <span className="soft small">Ed25519</span>
-          </span>
-        </label>
-      </fieldset>
       <Button type="submit" className="btn wide" busy={busy}>
         Make it
       </Button>

@@ -39,7 +39,7 @@ impl World {
         }
     }
 
-    fn add_signer(&self, new: &Person, needed: u32) -> Action {
+    pub fn add_signer(&self, new: &Person, needed: u32) -> Action {
         Action::Change(Change::AddSigner(self.signer(new), needed))
     }
 
@@ -61,14 +61,14 @@ impl World {
     }
 
     /// Ama and Kofi want this, and it goes through once its wait is over.
-    fn change(&self, action: &Action) {
+    pub fn change(&self, action: &Action) {
         let id = self.waits(action);
         self.pass(WAIT);
         assert_eq!(self.vault.run(&id), Status::Done(action.clone()));
     }
 
     /// Why the vault won't do what everyone wants.
-    fn refuses(&self, action: &Action) -> Error {
+    pub fn refuses(&self, action: &Action) -> Error {
         let id = self.ask();
         let answers = [0, 1, 2].map(|who| self.seal(id, who, action));
         self.open_time(id);
@@ -82,7 +82,7 @@ impl World {
         self.vault.payees().iter().collect()
     }
 
-    fn names(&self) -> std::vec::Vec<std::string::String> {
+    pub fn names(&self) -> std::vec::Vec<std::string::String> {
         let signers = self.vault.settings().signers;
         signers.iter().map(|s| std::format!("{}", s.name)).collect()
     }
@@ -442,7 +442,7 @@ fn a_team_can_grow_and_shrink() {
     assert_eq!((settings.rules.needed, settings.rules.wait), (3, WAIT));
     assert!(matches!(
         settings.signers.last().unwrap().key,
-        Key::MlDsa65(_)
+        Key::Hybrid(..)
     ));
 
     // Two are no longer enough, and three that match leave one who was away.

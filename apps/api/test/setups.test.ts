@@ -8,7 +8,10 @@ import {
   ASSETS,
   type ErrorReply,
   type JoinRequest,
-  quantumSafePair,
+  hybridKey,
+  type Key,
+  KEY_SENTENCE,
+  quantumSafeKey,
   type SetupReply,
   type SetupTerms,
   type SetupView,
@@ -19,6 +22,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NotAVault, Unavailable } from "../src/errors.ts";
+import type { NewVault } from "../src/stellar/network.ts";
 import { startBackend } from "./backend.ts";
 import { FakeStellar, keys, type Name, newAddress, POOL, quantum } from "./stellar.ts";
 
@@ -81,21 +85,20 @@ async function propose(terms = TERMS): Promise<{ id: string; code: string }> {
 }
 
 const toHex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex");
-const QUANTUM = toHex(quantum.key.values[0]);
+const QUANTUM = toHex(quantum.fingerprint);
 
 function joining(id: string, seat: number, key: Keypair, terms = TERMS): JoinRequest {
   const signature = toHex(key.signMessage(writeJoin(id, terms, seat, null)));
   return { seat, wallet: key.publicKey(), signature, quantumSafe: null };
 }
-/** The same, by someone who will answer with a quantum-safe key. */
-function joiningSafely(id: string, seat: number, key: Keypair, pair = quantum): JoinRequest {
-  const words = writeJoin(id, TERMS, seat, toHex(pair.key.values[0]));
-  const [publicKey, signature] = pair.sign(words).values as readonly [Uint8Array, Uint8Array];
+/** The same, by someone who will answer with a quantum-safe key as well. */
+function joiningSafely(id: string, seat: number, key: Keypair, own = quantum): JoinRequest {
+  const words = writeJoin(id, TERMS, seat, toHex(own.fingerprint));
   return {
     seat,
     wallet: key.publicKey(),
     signature: toHex(key.signMessage(words)),
-    quantumSafe: { key: toHex(publicKey), signature: toHex(signature) },
+    quantumSafe: { key: toHex(own.publicKey), signature: toHex(own.sign(words)) },
   };
 }
 const take = (id: string, name: (typeof NAMES)[number]) => {
@@ -195,7 +198,7 @@ describe("taking a seat", () => {
     const { id } = await propose();
     const good = joiningSafely(id, 2, keys.Esi);
     const send = (body: unknown) => result(ask("POST", `/setups/${id}/seats`, body));
-    const other = quantumSafePair(new Uint8Array(32).fill(6));
+    const other = quantumSafeKey(keys.Kofi.signMessage(KEY_SENTENCE));
     const { quantumSafe: others } = joiningSafely(id, 2, keys.Esi, other);
     const { quantumSafe: elsewhere } = joiningSafely(id, 1, keys.Esi);
     for (const quantumSafe of [
@@ -309,7 +312,10 @@ describe("creating the vault", () => {
       NAMES.map((name) => ({
         name,
         wallet: keys[name].publicKey(),
-        key: name === "Esi" ? quantum.key : accountKey(keys[name].publicKey()),
+        key:
+          name === "Esi"
+            ? hybridKey(keys.Esi.publicKey(), quantum.fingerprint)
+            : accountKey(keys[name].publicKey()),
       })),
     );
     expect(settings.assets.map(({ token }) => token)).toEqual(ASSETS.map(({ token }) => token));
@@ -454,13 +460,25 @@ describe("creating the vault", () => {
     },
   );
 
-  it("never shows a vault that isn't what was agreed", async () => {
+  const stranger = Keypair.random().publicKey();
+  const withKey = ({ signers }: NewVault, key: (wallet: string) => Key) => ({
+    signers: signers.map((signer, i) =>
+      i === 0 ? { ...signer, key: key(signer.wallet) } : signer,
+    ),
+  });
+  it.each<[string, (agreed: NewVault) => Partial<NewVault>]>([
+    ["payee", ({ payees }) => ({ payees: [payees[0]!, { name: "Acme", wallet: stranger }] })],
+    ["ordinary key", (agreed) => withKey(agreed, () => accountKey(stranger))],
+    [
+      "quantum-safe key",
+      (agreed) => withKey(agreed, (wallet) => hybridKey(wallet, new Uint8Array(32).fill(7))),
+    ],
+  ])("never shows a vault with another %s than was agreed", async (_, change) => {
     const { id, code } = await ready();
     const { create: real } = stellar;
-    vi.spyOn(stellar, "create").mockImplementationOnce((agreed, beforeSending) => {
-      const payees = [agreed.payees[0]!, { name: "Acme", wallet: Keypair.random().publicKey() }];
-      return real.call(stellar, { ...agreed, payees }, beforeSending);
-    });
+    vi.spyOn(stellar, "create").mockImplementationOnce((agreed, beforeSending) =>
+      real.call(stellar, { ...agreed, ...change(agreed) }, beforeSending),
+    );
     expect(await create(id, code)).toBe("409 NotAsAgreed");
     expect(backend.setups.view(id).vault).toBeNull();
     expect(await listed("Ama")).toEqual([]);

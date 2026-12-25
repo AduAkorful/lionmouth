@@ -10,10 +10,11 @@ export type Key =
    */
   | { tag: "Ed25519"; values: readonly [Uint8Array] }
   /**
-   * A quantum-safe key. It is long, so the vault keeps its SHA-256, and the signer shows the key
-   * itself each time they sign.
+   * The same, and a quantum-safe key, which is ML-DSA-65. Both have to sign, so an answer stays
+   * safe if either kind is ever broken. The second is long, so the vault keeps its SHA-256, and
+   * the signer shows the key itself each time they sign.
    */
-  | { tag: "MlDsa65"; values: readonly [Uint8Array] };
+  | { tag: "Hybrid"; values: readonly [Uint8Array, Uint8Array] };
 
 /**
  * A call to a contract on the vault's list.
@@ -247,9 +248,9 @@ export interface Settings {
 export type Signature =
   | { tag: "Ed25519"; values: readonly [Uint8Array] }
   /**
-   * The key itself, and what it signed.
+   * The ordinary signature, the quantum-safe key itself, and its signature.
    */
-  | { tag: "MlDsa65"; values: readonly [Uint8Array, Uint8Array] };
+  | { tag: "Hybrid"; values: readonly [Uint8Array, Uint8Array, Uint8Array] };
 
 /**
  * Every way the vault can refuse a call.

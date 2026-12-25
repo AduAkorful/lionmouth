@@ -41,32 +41,36 @@ struct Person {
 
 enum PrivateKey {
     Ed25519(std::boxed::Box<SigningKey>),
-    MlDsa65(std::boxed::Box<ml_dsa::SigningKey<MlDsa65>>),
+    Hybrid(
+        std::boxed::Box<SigningKey>,
+        std::boxed::Box<ml_dsa::SigningKey<MlDsa65>>,
+    ),
 }
 
 impl PrivateKey {
     /// The key as the vault keeps it.
     fn public(&self, env: &Env) -> Key {
         match self {
-            PrivateKey::Ed25519(key) => {
-                Key::Ed25519(BytesN::from_array(env, &key.verifying_key().to_bytes()))
-            }
-            PrivateKey::MlDsa65(key) => {
-                Key::MlDsa65(env.crypto().sha256(&quantum::shown(env, key).into()).into())
-            }
+            PrivateKey::Ed25519(key) => Key::Ed25519(quantum::ordinary(env, key)),
+            PrivateKey::Hybrid(key, quantum_safe) => Key::Hybrid(
+                quantum::ordinary(env, key),
+                env.crypto()
+                    .sha256(&quantum::shown(env, quantum_safe).into())
+                    .into(),
+            ),
         }
     }
 
     fn sign(&self, env: &Env, hash: &BytesN<32>) -> Signature {
+        let hash = hash.to_array();
+        let (PrivateKey::Ed25519(key) | PrivateKey::Hybrid(key, _)) = self;
+        let ordinary = BytesN::from_array(env, &key.sign(&hash).to_bytes());
         match self {
-            PrivateKey::Ed25519(key) => {
-                let signature = key.sign(&hash.to_array());
-                Signature::Ed25519(BytesN::from_array(env, &signature.to_bytes()))
-            }
-            PrivateKey::MlDsa65(key) => {
-                let signature = ml_dsa::Signer::sign(&**key, &hash.to_array()).encode();
+            PrivateKey::Ed25519(_) => Signature::Ed25519(ordinary),
+            PrivateKey::Hybrid(_, key) => {
+                let signature = ml_dsa::Signer::sign(&**key, &hash).encode();
                 let signature = BytesN::from_array(env, signature.as_slice().try_into().unwrap());
-                Signature::MlDsa65(quantum::shown(env, key), signature)
+                Signature::Hybrid(ordinary, quantum::shown(env, key), signature)
             }
         }
     }
@@ -99,13 +103,16 @@ fn person(env: &Env, name: &'static str, seed: u8) -> Person {
     }
 }
 
-/// Someone whose sentences are signed with a quantum-safe key.
+/// Someone who signs their sentences with a quantum-safe key as well.
 fn quantum_person(env: &Env, name: &'static str, seed: u8) -> Person {
     let key = ml_dsa::SigningKey::from_seed(&Seed::from([seed; 32]));
     Person {
         name,
         wallet: Address::generate(env),
-        key: PrivateKey::MlDsa65(std::boxed::Box::new(key)),
+        key: PrivateKey::Hybrid(
+            std::boxed::Box::new(SigningKey::from_bytes(&[seed; 32])),
+            std::boxed::Box::new(key),
+        ),
     }
 }
 

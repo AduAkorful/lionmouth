@@ -260,7 +260,9 @@ describe("a multisig's records", () => {
     } as QuestionView;
     const vault = {
       ...{ id: VAULT, name: "A", needed: 2, wait: 60, assets: [], payees: [], contracts: [] },
-      signers: [{ name: '=HYPERLINK("a","b")', wallet: "G", key: { kind: "ed25519", value: "" } }],
+      signers: [
+        { name: '=HYPERLINK("a","b")', wallet: "G", key: { ordinary: "", quantumSafe: null } },
+      ],
       questions: [question],
     } as VaultView;
     const csv = recordsOf(vault);

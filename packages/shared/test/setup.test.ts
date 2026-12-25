@@ -7,9 +7,10 @@ import {
   flawInTerms,
   hashTerms,
   hasJoined,
+  KEY_SENTENCE,
   neededRange,
   provenKey,
-  quantumSafePair,
+  quantumSafeKey,
   seatKey,
   type SetupTerms,
   writeJoin,
@@ -186,8 +187,8 @@ describe("hashTerms", () => {
 
 describe("joining", () => {
   const key = Keypair.random();
-  const pair = quantumSafePair(new Uint8Array(32).fill(5));
-  const quantumSafe = bytesToHex(pair.key.values[0]);
+  const own = quantumSafeKey(key.signMessage(KEY_SENTENCE));
+  const quantumSafe = bytesToHex(own.fingerprint);
   type Join = { setup?: string; terms?: SetupTerms; seat?: number; quantumSafe?: string | null };
   const words = ({ setup = SETUP, terms = TERMS, seat = 1, quantumSafe = null }: Join = {}) =>
     writeJoin(setup, terms, seat, quantumSafe);
@@ -237,10 +238,10 @@ describe("joining", () => {
   });
 
   it("wants to see a quantum-safe key work before anyone relies on it", () => {
-    const proof = (signed: string) => {
-      const [key, signature] = pair.sign(signed).values as readonly [Uint8Array, Uint8Array];
-      return { key: bytesToHex(key), signature: bytesToHex(signature) };
-    };
+    const proof = (signed: string) => ({
+      key: bytesToHex(own.publicKey),
+      signature: bytesToHex(own.sign(signed)),
+    });
     const good = proof(words({ quantumSafe }));
     expect(provenKey(SETUP, TERMS, 1, good)).toBe(quantumSafe);
     expect(provenKey(SETUP, TERMS, 2, good)).toBeNull();
@@ -255,6 +256,9 @@ describe("joining", () => {
       tag: "Ed25519",
       values: [key.rawPublicKey()],
     });
-    expect(seatKey(key.publicKey(), quantumSafe)).toEqual(pair.key);
+    expect(seatKey(key.publicKey(), quantumSafe)).toEqual({
+      tag: "Hybrid",
+      values: [key.rawPublicKey(), own.fingerprint],
+    });
   });
 });

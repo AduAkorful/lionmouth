@@ -37,15 +37,14 @@ export function sayChange(change: Change): string {
 const then = (needed: number) => `then ${needed} answers must match`;
 const place = (name: string, address: string) => `${plain(name)} at ${address}`;
 
-/** The key a new signer answers with follows their wallet, unless its address already spells it out. */
+/**
+ * The keys a new signer answers with follow their wallet. An ordinary one is left out if the address
+ * already spells it out.
+ */
 function newSigner({ name, wallet, key }: Signer): string {
-  const [value] = key.values;
-  if (key.tag === "MlDsa65") {
-    return `${place(name, wallet)}, quantum-safe key ${bytesToHex(value)}`;
-  }
-  return isOwnKey(wallet, value)
-    ? place(name, wallet)
-    : `${place(name, wallet)}, key ${bytesToHex(value)}`;
+  const { ordinary, quantumSafe } = viewKey(key);
+  const own = isOwnKey(wallet, key.values[0]) ? "" : `, key ${ordinary}`;
+  return place(name, wallet) + own + (quantumSafe ? `, quantum-safe key ${quantumSafe}` : "");
 }
 
 /** Whether an account's address was made from this key. */
@@ -137,22 +136,28 @@ function flawInSigners({ rules, signers }: Lists["settings"], change: SignerChan
   if (!isName(added.name)) return `"${added.name}" can't be used. ${NAME_RULE}`;
   if (!StrKey.isValidEd25519PublicKey(added.wallet)) return "That isn't the address of a wallet.";
   const now = signers.find(({ name }) => name === old);
-  if (now && now.name === added.name && now.wallet === added.wallet && isSame(now.key, added.key)) {
+  if (now && JSON.stringify(viewSigner(now)) === JSON.stringify(viewSigner(added))) {
     return `${old} has that wallet already.`;
   }
   const taken = stay.find((one) => same(one.name, added.name));
   if (taken) return `Another signer is called ${taken.name}.`;
-  const other = stay.find((one) => one.wallet === added.wallet || isSame(one.key, added.key));
+  const other = stay.find((one) => one.wallet === added.wallet || shareAKey(one.key, added.key));
   if (other) return `That is ${other.name}'s, and nobody can sign twice.`;
   const needed = change.tag === "AddSigner" ? change.values[1] : rules.needed;
   return flawInNeeded(stay.length + 1, needed);
 }
 
-const isSame = (one: Key, other: Key) =>
-  one.tag === other.tag && bytesToHex(one.values[0]) === bytesToHex(other.values[0]);
+/** One of the two is enough, as the same person could then sign as both signers. */
+function shareAKey(one: Key, other: Key): boolean {
+  const [a, b] = [viewKey(one), viewKey(other)];
+  return a.ordinary === b.ordinary || (a.quantumSafe !== null && a.quantumSafe === b.quantumSafe);
+}
 
 export function viewKey({ tag, values }: Key): KeyView {
-  return { kind: tag === "Ed25519" ? "ed25519" : "ml-dsa-65", value: bytesToHex(values[0]) };
+  return {
+    ordinary: bytesToHex(values[0]),
+    quantumSafe: tag === "Hybrid" ? bytesToHex(values[1]) : null,
+  };
 }
 
 function viewSigner({ name, wallet, key }: Signer): SignerView {
@@ -225,10 +230,14 @@ function readSigner(view: unknown): Signer {
 
 /** Reads a key back. Throws unless it is one. */
 export function readKey(view: unknown): Key {
-  const { kind, value } = record(view);
+  const { ordinary, quantumSafe } = record(view);
+  if (quantumSafe === null) return { tag: "Ed25519", values: [keyBytes(ordinary)] };
+  return { tag: "Hybrid", values: [keyBytes(ordinary), keyBytes(quantumSafe)] };
+}
+
+function keyBytes(value: unknown): Uint8Array {
   if (typeof value !== "string" || !/^[0-9a-f]{64}$/.test(value)) throw new TypeError("No key.");
-  if (kind !== "ed25519" && kind !== "ml-dsa-65") throw new TypeError("No kind of key.");
-  return { tag: kind === "ed25519" ? "Ed25519" : "MlDsa65", values: [hexToBytes(value)] };
+  return hexToBytes(value);
 }
 
 const record = (value: unknown): Record<string, unknown> =>

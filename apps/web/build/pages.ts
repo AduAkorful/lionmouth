@@ -38,7 +38,7 @@ const PAGES: readonly Page[] = [
     file: "thief.html",
     path: "/thief",
     whole: true,
-    title: "Rob a vault | Lionmouth",
+    title: "Rob a multisig | Lionmouth",
     screen: THIEF,
   },
   { file: "game.html", path: "/thief/x", whole: false, title: "Lionmouth", screen: THIEF },

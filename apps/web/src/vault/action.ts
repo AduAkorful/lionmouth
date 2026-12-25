@@ -154,7 +154,7 @@ export function headlineOf(
     return { large: amountOf(action, vault.assets), small: [action.asset, action.payee] };
   }
   if (action.kind === "change") {
-    const { who, done, address } = wordsOf(action);
+    const { who, done, code } = wordsOf(action);
     const contested = contestedIn(action, others);
     if (contested) {
       // The ring shares its room with another one here, and the heading next to it says the rest.
@@ -164,7 +164,7 @@ export function headlineOf(
         : { large: value, small: [name] };
     }
     const isAlone = others.every((other) => other.kind === "change" && wordsOf(other).who === who);
-    const at = address && isAlone ? [short(address)] : [];
+    const at = code && isAlone ? [short(code)] : [];
     const [verb = "", ...rest] = done.split(" ");
     return who.length > SHORT
       ? { large: sentence(verb), small: [who, rest.join(" "), ...at] }

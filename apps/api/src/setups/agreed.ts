@@ -1,4 +1,4 @@
-import { ASSETS, type SeatView, seatKey, type SetupTerms } from "@lionmouth/shared";
+import { ASSETS, type SeatView, seatKey, type SetupTerms, viewKey } from "@lionmouth/shared";
 
 import type { NewVault } from "../stellar/network.ts";
 import type { VaultTerms } from "../stellar/reader.ts";
@@ -35,12 +35,10 @@ export function isAsAgreed({ settings, payees }: VaultTerms, agreed: NewVault): 
 function plain({ name, signers, rules, assets, payees, contracts }: NewVault): string {
   return JSON.stringify([
     name,
-    signers.map(({ name, wallet, key: { tag, values } }) => [
-      name,
-      wallet,
-      tag,
-      Buffer.from(values[0]).toString("hex"),
-    ]),
+    signers.map(({ name, wallet, key }) => {
+      const { ordinary, quantumSafe } = viewKey(key);
+      return [name, wallet, ordinary, quantumSafe];
+    }),
     [rules.needed, Number(rules.wait)],
     assets.map(({ code, token }) => [code, token]),
     payees.map(({ name, wallet }) => [name, wallet]),

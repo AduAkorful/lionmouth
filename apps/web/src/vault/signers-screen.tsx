@@ -5,8 +5,11 @@ import { Needed } from "../ui/needed.tsx";
 import { usePage } from "../ui/page.ts";
 import { Ring, Seats } from "../ui/ring.tsx";
 import { Drills } from "./drill-screen.tsx";
+import { sayProtection } from "./protection.ts";
 import { vaultParts } from "./question-parts.ts";
 import { HowToChange } from "./how-to-change.tsx";
+import { useWallet } from "../account/use-wallet.ts";
+import { QuantumSafeKey } from "../account/quantum-safe-key.tsx";
 import { useVaultHere } from "./vault-context.tsx";
 import { linkToVault } from "./words.ts";
 
@@ -58,7 +61,7 @@ export function SignersScreen() {
                       >
                         {short(wallet!)}
                       </a>
-                      {vault.signers[index]!.key.kind === "ml-dsa-65" && (
+                      {vault.signers[index]!.key.quantumSafe && (
                         <span className="small block">Quantum-safe key</span>
                       )}
                     </td>
@@ -78,6 +81,8 @@ export function SignersScreen() {
               })}
             </tbody>
           </table>
+          <p>{sayProtection(vault)}</p>
+          <OwnKey />
           <Drills />
           <HowToChange to="To add, replace or remove a signer" />
           <CopyButton text={linkToVault(vault.id)}>Copy a link to this multisig</CopyButton>
@@ -93,5 +98,24 @@ export function SignersScreen() {
         </div>
       </section>
     </main>
+  );
+}
+
+/** How a signer who has no quantum-safe key gets one, and keeps their wallet. */
+function OwnKey() {
+  const { vault, me } = useVaultHere();
+  const wallet = useWallet();
+  if (!me || !wallet || vault.signers[me.index]!.key.quantumSafe) return null;
+  return (
+    <div className="how">
+      <p className="soft wide">
+        Your wallet can make yours. The other signers have to add it, and need its code from you.
+      </p>
+      <div className="row">
+        <QuantumSafeKey wallet={wallet} className="btn line slim">
+          Show my quantum-safe key
+        </QuantumSafeKey>
+      </div>
+    </div>
   );
 }

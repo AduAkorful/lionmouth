@@ -81,11 +81,11 @@ export interface QuestionView {
   former: (Pick<VaultView, "needed"> & { signers: { name: string; wallet: string }[] }) | null;
 }
 
-/** A signer's key. Of a quantum-safe one, the vault keeps the SHA-256. */
+/** What a signer's answers are checked with. All of it is in hex. */
 export interface KeyView {
-  kind: "ed25519" | "ml-dsa-65";
-  /** Hex. */
-  value: string;
+  ordinary: string;
+  /** The SHA-256 of their quantum-safe key, or null if they have none. */
+  quantumSafe: string | null;
 }
 
 export interface SignerView {
@@ -200,7 +200,7 @@ export interface JoinRequest {
   /** Hex. */
   signature: string;
   /**
-   * For a signer who will answer with a quantum-safe key: the key, and its own signature of the same
+   * For a signer who will answer with a quantum-safe key as well: it, and its signature of the same
    * sentence, both in hex.
    */
   quantumSafe: { key: string; signature: string } | null;

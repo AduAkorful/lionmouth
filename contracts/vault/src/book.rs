@@ -5,7 +5,7 @@ use soroban_sdk::{Address, Env, Executable, String, Vec};
 use crate::errors::Error;
 use crate::sentence;
 use crate::storage;
-use crate::types::{Contract, Payee, Rules, Settings, Signer};
+use crate::types::{Contract, Key, Payee, Rules, Settings, Signer};
 
 const MIN_SIGNERS: u32 = 3;
 const MAX_SIGNERS: u32 = 15;
@@ -32,7 +32,7 @@ pub fn check_rules(rules: &Rules, signers: &Vec<Signer>) -> Result<(), Error> {
     Ok(())
 }
 
-/// INVARIANT: no two signers share a name, wallet or key, so nobody counts twice.
+/// INVARIANT: no two signers share a name, a wallet or a key, so nobody counts twice.
 pub fn check_signers(env: &Env, signers: &Vec<Signer>) -> Result<(), Error> {
     for (i, signer) in signers.iter().enumerate() {
         if !sentence::is_name(&signer.name) {
@@ -41,7 +41,7 @@ pub fn check_signers(env: &Env, signers: &Vec<Signer>) -> Result<(), Error> {
         let name = sentence::lower(env, &signer.name);
         for other in signers.iter().skip(i + 1) {
             if other.wallet == signer.wallet
-                || other.key == signer.key
+                || share_a_key(&other.key, &signer.key)
                 || sentence::lower(env, &other.name) == name
             {
                 return Err(Error::Duplicate);
@@ -49,6 +49,18 @@ pub fn check_signers(env: &Env, signers: &Vec<Signer>) -> Result<(), Error> {
         }
     }
     Ok(())
+}
+
+/// Whether two signers have a key in common. One half of a hybrid key is enough, as the same person
+/// could then sign as both.
+fn share_a_key(one: &Key, other: &Key) -> bool {
+    let (Key::Ed25519(ordinary) | Key::Hybrid(ordinary, _)) = one;
+    let (Key::Ed25519(others) | Key::Hybrid(others, _)) = other;
+    ordinary == others
+        || matches!(
+            (one, other),
+            (Key::Hybrid(_, quantum_safe), Key::Hybrid(_, others)) if quantum_safe == others
+        )
 }
 
 pub fn signer(signers: &Vec<Signer>, wallet: &Address) -> Result<Signer, Error> {

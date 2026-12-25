@@ -24,7 +24,7 @@ export {
   verdictOf,
 } from "./drill.js";
 export { hasJoined, provenKey } from "./joining.js";
-export { accountKey, quantumSafeKey } from "./keys.js";
+export { accountKey, hybridKey } from "./keys.js";
 export {
   DRAND,
   fetchKey,
@@ -36,6 +36,13 @@ export {
   type LockedAnswer,
 } from "./lock.js";
 export { isCode, isName, NAME_RULE, recordsName } from "./names.js";
+export {
+  fitsKey,
+  KEY_SENTENCE,
+  QUANTUM_SAFE,
+  quantumSafeKey,
+  type QuantumSafeKey,
+} from "./quantum.js";
 export { EXAMPLE_POOL, EXPLORER, VAULT_CODE } from "./release.js";
 export { openAnswers, sealAnswer, type SealedAnswer, type SignSentence } from "./sealing.js";
 export { hashSentence, sayAction, writeSentence, type Sentence } from "./sentence.js";
@@ -50,7 +57,7 @@ export {
   seatKey,
   writeJoin,
 } from "./setup.js";
-export { hasSigned, QUANTUM_SAFE, quantumSafePair } from "./signatures.js";
+export { hasSigned, signedByBoth } from "./signatures.js";
 export { completeCall, firstError, PatientServer } from "./stellar.js";
 export { THEFT } from "./thief.js";
 export { Client as VaultClient, Error as vaultErrors } from "./vault/index.js";

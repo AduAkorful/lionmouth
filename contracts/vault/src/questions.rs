@@ -89,19 +89,20 @@ pub fn seal(
     Ok(())
 }
 
-/// Fails unless this key signed exactly this answer.
+/// Fails unless this key signed exactly this answer. A hybrid key is two keys, and both must have.
 fn check_signature(env: &Env, key: &Key, seal: &Seal, signature: &Signature) -> Result<(), Error> {
     let message: Bytes = seal.hash.clone().into();
     match (key, signature) {
         (Key::Ed25519(key), Signature::Ed25519(signature)) => {
             env.crypto().ed25519_verify(key, &message, signature);
         }
-        (Key::MlDsa65(fingerprint), Signature::MlDsa65(key, signature)) => {
+        (Key::Hybrid(ordinary, fingerprint), Signature::Hybrid(signature, key, quantum_safe)) => {
             if env.crypto().sha256(&key.clone().into()).to_bytes() != *fingerprint {
                 return Err(Error::WrongKey);
             }
+            env.crypto().ed25519_verify(ordinary, &message, signature);
             env.crypto()
-                .ml_dsa_65_verify(key, &message, signature, &Bytes::new(env));
+                .ml_dsa_65_verify(key, &message, quantum_safe, &Bytes::new(env));
         }
         _ => return Err(Error::WrongKey),
     }

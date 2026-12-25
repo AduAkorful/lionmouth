@@ -1,6 +1,6 @@
 # How Lionmouth is built
 
-Last updated 24 December 2026.
+Last updated 25 December 2026.
 
 The app says "multisig" for what the code and these pages call a **vault**: one contract that holds the money and knows its signers.
 
@@ -52,15 +52,26 @@ The signers can add and remove payees and contracts, and add, remove and replace
 
 ## Quantum-safe signers
 
-A signer can answer with an ML-DSA-65 key next to their ordinary wallet. The vault checks its signature itself, which Stellar has allowed since Protocol 30. The vault's code can never change, so this had to be in it from the start.
+A signer can have a second key that a quantum computer can't forge signatures for (ML-DSA-65). The wallet they already have makes it, if it can sign readable text.
 
-What that protects: money leaves only when enough signers have signed the same answer. So if fewer than that number have ordinary keys, someone who can break ordinary keys still can't make the vault do anything. They could only ask, and stop things.
+1. **Making it:** the wallet signs one fixed sentence: "Make my quantum-safe key for Lionmouth. Never sign this anywhere else, because whoever has this signature has the key." The app turns that signature into the key, in the browser. The same wallet signs the same words the same way each time, so it always gives the same key. There is nothing to install or to back up. The key is never stored: it is gone when the page closes, and the wallet makes it again when it is needed.
+2. **Answering:** the wallet signs the answer as always, and the key signs the same words. The vault checks both signatures itself, and one alone isn't enough. Stellar has allowed contracts to do this since Protocol 30.
+3. **Switching later:** on the Signers screen, a signer without such a key has their wallet make one. The others get its code from them, and each writes it down alone. It waits, like any change.
+
+The vault's code can never change, so this had to be in it from the start.
+
+**What it protects.** Money leaves only when enough signers have signed the same answer. So as soon as the signers without such a key are too few to decide alone, someone who can forge ordinary signatures can't make the vault do anything. In a 2-of-3 that takes two of the three. The Signers screen counts this. They could still ask, and stop things, as with any stolen key.
+
+**Why breaking the address doesn't reveal the key.** A Stellar wallet keeps a seed, and makes two secrets from it: a number that belongs to the address, and another that goes into each signature. A quantum computer could work out the first one from the address. It gets neither the seed nor the second one that way ([Baldimtsi, Chalkias, Roy and Sedaghat, 2025](https://eprint.iacr.org/2025/1368)). Without the second one it can't work out what the wallet signed, and that signature is never published. On chains such as Ethereum the signature follows from the number alone, so this wouldn't work there. This is our reading of published work. No cryptographer has reviewed it.
 
 What it doesn't protect:
 
-- **The wallets.** No wallet app can sign readable text with such a key yet, so for now only the app's test wallets do. On the front page anyone can make such a key, sign with it, and see that a changed amount no longer fits.
-- **Stellar's network.** Transactions themselves are still signed with Ed25519.
+- **The signature the key is made from.** Whoever has it has the key, which is why the sentence says so. The key alone is still useless, because the vault wants the wallet's signature as well. From a wallet on a phone it comes through WalletConnect, encrypted. We haven't looked at whether that encryption would hold against a quantum computer.
+- **Wallets that sign differently each time.** They can't have such a key. We only know from its code that Varial always signs the same way. Any other wallet is asked twice the first time, and refused if the two differ.
+- **Stellar's network.** Transactions themselves are still signed with Ed25519. [Stellar plans](https://stellar.org/quantum-readiness) quantum-safe keys for ordinary accounts in 2027.
 - **The time lock.** drand's isn't quantum-safe. Someone with a quantum computer could read sealed answers early, but couldn't sign one.
+
+On the front page anyone can make such a key with a throwaway wallet, and see that an answer without its signature is refused.
 
 ## The pieces
 
@@ -169,7 +180,7 @@ Each of these gets a test that tries to break it.
 | Enough signers are fooled in the same way | A payment can still only go to a payee on the list. A call does what the contract allows, so think about which contracts to put on it |
 | A contract on the list turns out to be hostile, or its owner changes its code | It can do as it likes with money that is already in it. From the vault it only gets what the signers named in that call |
 | The app shows a wrong form for a contract | The wallet still shows the real function and the real values. The vault can't check what each value is called, because contracts don't tell it, so the names in the sentence are only as good as the app that wrote them |
-| Someone breaks ordinary keys with a quantum computer | See [Quantum-safe signers](#quantum-safe-signers) |
+| Someone breaks ordinary keys with a quantum computer | They still can't make the vault do anything, once enough signers have a quantum-safe key. See [Quantum-safe signers](#quantum-safe-signers) |
 | The app is hacked while a signer answers | It can show one thing and ask the wallet to sign another. The wallet shows the true sentence |
 | The backend swaps the locked copy of an answer | The vault refuses it, because the signer's wallet approved that exact copy |
 | A signer seals nonsense, or a payee or contract the vault doesn't know | Their answer is left out and counts as missing. It can't block the others |
@@ -305,8 +316,8 @@ apps/web/worker  shows a reminder while no page of the app is open
 - **Trying a call out:** the test run goes to Stellar's public server, so whoever runs that server could see it. The page says so. Nothing in the request itself gives the answer away.
 - **Fire drills:** see [below](#fire-drills).
 - **Clocks:** many computers are minutes off. Deadlines go by Stellar's clock, and countdowns by the server's.
-- **Joining:** the invite link, which a phone can also scan as a QR code, shows the terms. Joining is a signature over exactly those terms. Once the vault exists, each signer's app reads it back and compares it with what they signed.
-- **What it remembers:** a signer's own answer until they clear the browser, so they can look up what they signed, and the code that lets the person who started a vault create it. None of it is needed to use a vault.
+- **Joining:** the invite link, which a phone can also scan as a QR code, shows the terms. Joining is a signature over exactly those terms, by both keys if the signer takes a quantum-safe one. Once the vault exists, each signer's app reads it back and compares it with what they signed.
+- **What it remembers:** a signer's own answer until they clear the browser, so they can look up what they signed, and the code that lets the person who started a vault create it. None of it is needed to use a vault. It never keeps a quantum-safe key.
 - **Reminders:** nothing asks for permission by itself, only the button does. The part that runs in the background is one small file that shows notifications and does nothing else, so it can never show anyone an old version of the app. It writes the time as the device's own clock has it. A tap opens the request in a new tab, unless one shows it already, because any other may hold a half-written answer.
 - **Where a browser can't remind anyone:** the calendar entry is made in the browser and works everywhere. iPhones and iPads only show notifications of sites on the home screen, and the app says so there.
 - **Wallets in the browser:** the app looks for thirteen Stellar wallets, and lists each one it finds. It links to four of them for people who have none, because their code or documentation shows that they can sign readable text on testnet. A wallet that can't is still listed, with the reason. Whatever the wallet, the app checks each signature against the exact words or transaction it asked for.

@@ -35,6 +35,8 @@ interface Extension {
   installUrl: string | null;
   /** How its owner gets to the test network, in the wallet's own words, after "In Varial, ". */
   testNetwork?: string;
+  /** See `Wallet`. Only for one whose own code we have read. */
+  isSteady?: boolean;
   /** Fetches the kit's code for it. */
   open: () => Promise<ModuleInterface>;
   /** See `WalletOption`. The app has to sign the same two things through WalletConnect. */
@@ -73,6 +75,8 @@ const EXTENSIONS: readonly Extension[] = [
     testNetwork: "click your account name, then the settings icon, then Network, and pick Test Net",
     open: async () =>
       new (await import("@creit.tech/stellar-wallets-kit/modules/varial")).VarialModule(),
+    // From its source: github.com/stellar/freighter, signBlob.ts signs with the Stellar SDK's Keypair.
+    isSteady: true,
     // From its source: github.com/stellar/freighter-mobile, docs/walletconnect-rpc-methods.md.
     phoneApp: "freighterwallet://",
   },
@@ -226,7 +230,7 @@ export function find(id: string, address: string): Wallet | null {
 
 /** Always the same object for the same extension and address. */
 function open(extension: Extension, address: string): Wallet {
-  const { id: kind, label } = extension;
+  const { id: kind, label, isSteady = false } = extension;
   const known = wallets.get(`${kind} ${address}`);
   if (known) return known;
 
@@ -244,7 +248,7 @@ function open(extension: Extension, address: string): Wallet {
     return answer;
   };
   const wallet = checked(
-    { kind, label, address },
+    { kind, label, address, isSteady },
     {
       signMessage: async (text) =>
         (await sign((module, options) => module.signMessage(text, options))).signedMessage,

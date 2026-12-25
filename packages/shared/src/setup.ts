@@ -5,7 +5,7 @@ import { StrKey } from "@stellar/stellar-sdk";
 
 import type { SetupTerms } from "./api.js";
 import { isAssetCode } from "./assets.js";
-import { accountKey } from "./keys.js";
+import { accountKey, hybridKey } from "./keys.js";
 import { isName, NAME_RULE } from "./names.js";
 import type { Key } from "./vault/index.js";
 
@@ -157,7 +157,7 @@ export function hashTerms(terms: SetupTerms): string {
 /**
  * The words a signer's wallet shows when they take a seat. They prove that this wallet can sign
  * sentences at all, which it must do for every answer, and that its owner saw these terms. If they
- * will answer with a quantum-safe key, the words name it by its SHA-256, in hex.
+ * will answer with a quantum-safe key as well, the words name it by its SHA-256, in hex.
  *
  * It has no colon, so it can never be mistaken for an answer: those always have one.
  */
@@ -177,9 +177,7 @@ export function writeJoin(
   );
 }
 
-/** The key a signer will answer with: their quantum-safe one, or else that of their account. */
+/** The key a signer will answer with: their account's, and their quantum-safe one if they have one. */
 export function seatKey(wallet: string, quantumSafe: string | null): Key {
-  return quantumSafe === null
-    ? accountKey(wallet)
-    : { tag: "MlDsa65", values: [hexToBytes(quantumSafe)] };
+  return quantumSafe === null ? accountKey(wallet) : hybridKey(wallet, hexToBytes(quantumSafe));
 }

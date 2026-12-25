@@ -12,8 +12,8 @@ interface Words {
   done: string;
   /** What the vault does: "add Kwik Print to the payees". */
   act: string;
-  /** Where the money, the calls or the signatures go to or come from after it. */
-  address: string | null;
+  /** The address or key it is about, which everyone has to get right. */
+  code: string | null;
 }
 
 export function wordsOf(change: ChangeAction): Words {
@@ -32,31 +32,36 @@ export function wordsOf(change: ChangeAction): Words {
       return removed(change.name, "as a signer");
     case "replace-signer": {
       const { name: who, signer } = change;
-      const address = signer.wallet;
+      const code = signer.wallet;
       return signer.name === who
-        ? { who, done: "given new keys", act: `give ${who} new keys`, address }
+        ? {
+            who,
+            done: "given new keys",
+            act: `give ${who} new keys`,
+            code: signer.key.quantumSafe ?? code,
+          }
         : {
             who,
             done: `replaced by ${signer.name}`,
             act: `replace ${who} with ${signer.name}`,
-            address,
+            code,
           };
     }
   }
 }
 
-const added = (who: string, where: string, address: string): Words => ({
+const added = (who: string, where: string, code: string): Words => ({
   who,
   done: `added ${where}`,
   act: `add ${who} ${where}`,
-  address,
+  code,
 });
 
 const removed = (who: string, where: string): Words => ({
   who,
   done: `removed ${where}`,
   act: `remove ${who} ${where}`,
-  address: null,
+  code: null,
 });
 
 /** Everything a change says, one line each. */
@@ -88,6 +93,9 @@ export function changeFacts(change: ChangeAction): Fact[] {
         needed(change.needed),
       ];
     case "replace-signer":
+      if (change.signer.name === change.name) {
+        return [{ name: "Change", value: "Give a signer new keys" }, ...signerFacts(change.signer)];
+      }
       return [
         { name: "Change", value: TITLES[change.change] },
         { name: "Who leaves", value: change.name },
@@ -96,8 +104,11 @@ export function changeFacts(change: ChangeAction): Fact[] {
   }
 }
 
+/** What someone can pick. The last one is a signer's place that stays theirs, with one key more. */
+export type Kind = ChangeAction["change"] | "new-key";
+
 /** What each change is called, wherever one is picked or shown. */
-export const TITLES: Record<ChangeAction["change"], string> = {
+export const TITLES: Record<Kind, string> = {
   "add-payee": "Add a payee",
   "remove-payee": "Remove a payee",
   "add-contract": "Add a contract",
@@ -105,21 +116,19 @@ export const TITLES: Record<ChangeAction["change"], string> = {
   "add-signer": "Add a signer",
   "replace-signer": "Replace a signer",
   "remove-signer": "Remove a signer",
+  "new-key": "Give a signer a quantum-safe key",
 };
 
 const needed = (count: number): Fact => ({ name: "Must match then", value: String(count) });
 
-/** A wallet's own key is spelled out by its address. Any other is worth a line. */
+/** A wallet's own key is spelled out by its address. Any other is worth a line, and so is a second. */
 function signerFacts({ name, wallet, key }: SignerView, title = "Name"): Fact[] {
   const own = viewKey(accountKey(wallet));
   return [
     { name: title, value: name },
     { name: "Wallet", value: wallet },
-    ...(key.kind === "ml-dsa-65"
-      ? [{ name: "Quantum-safe key", value: key.value }]
-      : key.value !== own.value
-        ? [{ name: "Key", value: key.value }]
-        : []),
+    ...(key.ordinary !== own.ordinary ? [{ name: "Key", value: key.ordinary }] : []),
+    ...(key.quantumSafe ? [{ name: "Quantum-safe key", value: key.quantumSafe }] : []),
   ];
 }
 

@@ -104,9 +104,21 @@ describe("the words of a change", () => {
   it("show a key only where it isn't the wallet's own", () => {
     const own = factsOf(changes.replaceSigner, vault).map(({ name }) => name);
     expect(own).toEqual(["Change", "Who leaves", "Who joins", "Wallet"]);
-    const key = { kind: "ml-dsa-65", value: DILITHIUM } as const;
-    const safe = { ...changes.replaceSigner, signer: { ...signer("Yaw", yaw), key } };
-    expect(factsOf(safe, vault).at(-1)).toEqual({ name: "Quantum-safe key", value: DILITHIUM });
+    const plain = signer("Yaw", yaw);
+    const withKey = (key: object) => ({
+      ...changes.replaceSigner,
+      signer: { ...plain, key: { ...plain.key, ...key } },
+    });
+    const quantumSafe = { name: "Quantum-safe key", value: DILITHIUM };
+    expect(factsOf(withKey({ quantumSafe: DILITHIUM }), vault).slice(3)).toEqual([
+      { name: "Wallet", value: yaw },
+      quantumSafe,
+    ]);
+    const both = { ordinary: "ab".repeat(32), quantumSafe: DILITHIUM };
+    expect(factsOf(withKey(both), vault).slice(4)).toEqual([
+      { name: "Key", value: "ab".repeat(32) },
+      quantumSafe,
+    ]);
   });
 
   it("tell two addresses with the same name apart in a ring", () => {
@@ -118,6 +130,19 @@ describe("the words of a change", () => {
       large: "Added",
       small: ["Accra Water Company", "to the payees", short(kwik)],
     });
+  });
+
+  it("say in a ring which key a signer gets", () => {
+    const { newKeys } = changes;
+    const small = (one: ActionView) => headlineOf(one, vault).small;
+    expect(small(newKeys)).toEqual(["given new keys", short(yaw)]);
+    const withKey = (quantumSafe: string) => {
+      const key = { ...newKeys.signer.key, quantumSafe };
+      return { ...newKeys, signer: { ...newKeys.signer, key } };
+    };
+    const [mine, theirs] = [withKey("ab".repeat(32)), withKey("cd".repeat(32))];
+    expect(small(mine)).toEqual(["given new keys", short("ab".repeat(32))]);
+    expect(headlineOf(mine, vault, [mine, theirs])).toEqual({ large: "…abab", small: ["Esi"] });
   });
 
   it("put what the answers don't agree on first", () => {
@@ -222,13 +247,47 @@ describe("filling in a change", () => {
   it("takes a quantum-safe key as it is copied", () => {
     const typed = { kind: "add-signer", name: "Yaw", address: yaw } as const;
     const change = view({ ...typed, quantumSafe: ` ${DILITHIUM.toUpperCase()} ` });
-    expect(change).toMatchObject({ signer: { key: { kind: "ml-dsa-65", value: DILITHIUM } } });
+    expect(change).toMatchObject({ signer: { key: { quantumSafe: DILITHIUM } } });
     expect(read({ ...typed, quantumSafe: "ab" })).toMatchObject({ field: "change-key" });
+  });
+
+  it("gives a signer a quantum-safe key, and changes nothing else about them", () => {
+    const typed = { kind: "new-key", leaves: "Esi", quantumSafe: DILITHIUM } as const;
+    const { key, ...esi } = vault.signers[2]!;
+    const safe = { ...esi, key: { ...key, quantumSafe: DILITHIUM } };
+    const change = view(typed);
+    expect(change).toEqual({
+      kind: "change",
+      change: "replace-signer",
+      name: "Esi",
+      signer: safe,
+    });
+    expect(read({ kind: "new-key", leaves: "Esi" })).toMatchObject({
+      says: expect.stringContaining("isn't a quantum-safe key"),
+    });
+    expect(deedOf(change, assets)).toMatchObject({ act: "give Esi new keys" });
+    expect(factsOf(change, vault)).toEqual([
+      { name: "Change", value: "Give a signer new keys" },
+      { name: "Name", value: "Esi" },
+      { name: "Wallet", value: esi.wallet },
+      { name: "Quantum-safe key", value: DILITHIUM },
+    ]);
+
+    const after = { ...vault, signers: [...vault.signers.slice(0, 2), safe] };
+    expect(possible(after)).toContain("new-key");
+    expect(read({ ...typed, leaves: "Ama" }, after)).toMatchObject({
+      field: "change-key",
+      says: expect.stringContaining("Esi's"),
+    });
+    const all = vault.signers.map((one) => ({ ...one, key: { ...one.key, quantumSafe: "ab" } }));
+    expect(possible({ ...vault, signers: all })).not.toContain("new-key");
   });
 
   it.each<[string, Partial<Changing>, string]>([
     ["no change", {}, "change-kind"],
     ["nobody to remove", { kind: "remove-payee" }, "change-leaves"],
+    ["nobody to give a key", { kind: "new-key", quantumSafe: DILITHIUM }, "change-leaves"],
+    ["no key to give", { kind: "new-key", leaves: "Esi" }, "change-key"],
     ["no name", { kind: "add-payee", address: kwik }, "change-name"],
     ["no address", { kind: "add-payee", name: "Kwik Print" }, "change-address"],
     ["a name that is taken", { kind: "add-payee", name: "acme", address: kwik }, "change-name"],
@@ -265,6 +324,7 @@ describe("filling in a change", () => {
       "remove-contract",
       "add-signer",
       "replace-signer",
+      "new-key",
     ]);
     const bare = {
       ...vault,
@@ -278,6 +338,7 @@ describe("filling in a change", () => {
       "add-signer",
       "replace-signer",
       "remove-signer",
+      "new-key",
     ]);
   });
 

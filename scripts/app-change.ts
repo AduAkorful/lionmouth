@@ -7,11 +7,12 @@
  * gone when the browser closes.
  */
 import type { VaultView } from "@lionmouth/shared";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 
 import {
   ask,
   createTogether,
+  makeKey,
   PATIENCE,
   pay,
   press,
@@ -33,14 +34,13 @@ await withApp(async ({ origin, newPerson }) => {
   const home = `${origin}/v/${vault}`;
   const kwik = (await newAccount()).publicKey();
 
-  step("Yaw makes a wallet with a quantum-safe key, and tells Ama and Kofi both of its codes");
+  step("Yaw's wallet makes a quantum-safe key. Yaw tells Ama and Kofi both of its codes");
   await people.Yaw.goto(`${origin}/vaults`);
   await people.Yaw.getByRole("button", { name: "Connect a wallet" }).first().click();
   await people.Yaw.getByRole("button", { name: "Test wallet" }).click();
   await people.Yaw.getByLabel("Give it a name").fill("Yaw");
-  await people.Yaw.getByLabel("A quantum-safe key").check();
   await press(people.Yaw, "Make it");
-  const wallet = await codesOf(people.Yaw);
+  const wallet = await codesOf(people.Yaw, "Yaw");
 
   step("Ama and Kofi each ask for a change, from the list it is about");
   const add = await askFor(people.Ama, `${home}/allowed`, "Add Kwik Print");
@@ -63,7 +63,7 @@ await withApp(async ({ origin, newPerson }) => {
       await page.getByRole("radio", { name: "Esi" }).check();
       await page.getByLabel("Who takes it?").fill("Yaw");
       await page.getByLabel("The address of Yaw's wallet").fill(wallet.address);
-      await press(page, "They sign with a quantum-safe key");
+      await press(page, "They have a quantum-safe key too");
       await page.getByLabel("Their quantum-safe key").fill(wallet.key);
       await seal(page, `replace signer Esi, new signer Yaw at ${wallet.address}`);
     }),
@@ -107,27 +107,36 @@ await withApp(async ({ origin, newPerson }) => {
   for (const page of Object.values(people)) {
     expect((await page.getByRole("alert").count()) === 0, "nobody is warned about anything");
   }
-  const view = (await (await fetch(`${origin}/api/vaults/${vault}`)).json()) as VaultView;
-  for (const { label, history } of view.questions) {
+  for (const { label, history } of (await read(origin, vault)).questions) {
     for (const { kind, transaction } of history) {
       say(`  ${`${label}, ${kind}`.padEnd(24)} ${txLink(transaction)}`);
     }
   }
 });
 
-/** What Yaw reads out to the others, copied from their own wallet's window. */
-async function codesOf(page: Page): Promise<{ address: string; key: string }> {
+async function read(origin: string, vault: string): Promise<VaultView> {
+  return (await fetch(`${origin}/api/vaults/${vault}`)).json() as Promise<VaultView>;
+}
+
+/** What a button puts on the clipboard. */
+async function copied(page: Page, button: Locator): Promise<string> {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.getByRole("banner").getByRole("button", { name: "Yaw" }).click();
+  await button.click();
+  return page.evaluate(() => navigator.clipboard.readText());
+}
+
+/** What someone reads out to the others, copied from their own wallet's window. */
+async function codesOf(page: Page, name: string): Promise<{ address: string; key: string }> {
+  await page.getByRole("banner").getByRole("button", { name }).click();
+  await press(page, "Show it");
+  await makeKey(page);
   const copies = page.getByRole("dialog").getByRole("button", { name: /^Copy/ });
-  const copied: string[] = [];
-  for (const button of [copies.first(), copies.last()]) {
-    await button.click();
-    copied.push(await page.evaluate(() => navigator.clipboard.readText()));
-  }
-  const [address, key] = copied as [string, string];
+  await copies.nth(1).waitFor();
+  const address = await copied(page, copies.first());
+  const key = await copied(page, copies.last());
   expect(/^G[A-Z2-7]{55}$/.test(address), "one is an address");
   expect(/^[0-9a-f]{64}$/.test(key), "and the other a key");
+  await page.keyboard.press("Escape");
   return { address, key };
 }
 

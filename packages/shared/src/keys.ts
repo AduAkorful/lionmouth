@@ -1,5 +1,4 @@
 /** The two kinds of key a signer can have. */
-import { sha256 } from "@noble/hashes/sha2.js";
 import { StrKey } from "@stellar/stellar-sdk";
 
 import type { Key } from "./vault/index.js";
@@ -9,7 +8,7 @@ export function accountKey(account: string): Key {
   return { tag: "Ed25519", values: [StrKey.decodeEd25519PublicKey(account)] };
 }
 
-/** What the vault keeps of a quantum-safe key: its SHA-256, because the key itself is long. */
-export function quantumSafeKey(publicKey: Uint8Array): Key {
-  return { tag: "MlDsa65", values: [sha256(publicKey)] };
+/** The same with a quantum-safe key next to it, by its SHA-256. Every answer then needs both. */
+export function hybridKey(account: string, quantumSafe: Uint8Array): Key {
+  return { tag: "Hybrid", values: [StrKey.decodeEd25519PublicKey(account), quantumSafe] };
 }

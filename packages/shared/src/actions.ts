@@ -134,7 +134,12 @@ export function actionKey(view: ActionView): string {
 }
 
 function changeParts(view: VaultChangeView): unknown[] {
-  const signer = ({ name, wallet, key }: SignerView) => [name, wallet, key.kind, key.value];
+  const signer = ({ name, wallet, key }: SignerView) => [
+    name,
+    wallet,
+    key.ordinary,
+    key.quantumSafe,
+  ];
   switch (view.change) {
     case "add-payee":
     case "add-contract":

@@ -530,6 +530,13 @@ select.box option {
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23090714' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8.4l2.7 2.6L12 5.3'/%3E%3C/svg%3E");
 }
 
+/* One choice by itself, which is on or off. */
+.pick.lone {
+  border: 0;
+  justify-content: flex-start;
+  min-height: 44px;
+}
+
 .pick b {
   font-weight: 600;
   font-size: 19px;

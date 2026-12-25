@@ -8,9 +8,13 @@ import {
   flawInAction,
   flawInAnswer,
   hashSentence,
+  type Key,
   type Payee,
   type Payment,
-  quantumSafePair,
+  hybridKey,
+  KEY_SENTENCE,
+  quantumSafeKey,
+  signedByBoth,
   type Question,
   sealAnswer,
   type Seal,
@@ -87,18 +91,19 @@ export const signerOf = (name: Name): Signer => ({
   wallet: keys[name].publicKey(),
   key: accountKey(keys[name].publicKey()),
 });
-/** Esi answers with a quantum-safe key, and the others with that of their wallet. */
-export const quantum = quantumSafePair(new Uint8Array(32).fill(5));
-const signs = (name: Name): SignSentence =>
-  name === "Esi"
-    ? async (sentence) => quantum.sign(sentence)
-    : async (sentence) => ({ tag: "Ed25519", values: [keys[name].signMessage(sentence)] });
+export const quantumOf = (name: Name) => quantumSafeKey(keys[name].signMessage(KEY_SENTENCE));
+/** Esi answers with a quantum-safe key as well. The others only do once a change gives them one. */
+export const quantum = quantumOf("Esi");
+const signs = (name: Name, { tag }: Key): SignSentence =>
+  tag === "Hybrid"
+    ? async (sentence) => signedByBoth(keys[name].signMessage(sentence), quantumOf(name), sentence)
+    : async (sentence) => ({ tag, values: [keys[name].signMessage(sentence)] });
 
 const settings: Settings = {
   name: "Studio money",
   signers: EVERYONE.map((name) => ({
     ...signerOf(name),
-    ...(name === "Esi" && { key: quantum.key }),
+    ...(name === "Esi" && { key: hybridKey(keys.Esi.publicKey(), quantum.fingerprint) }),
   })),
   rules: { needed: 2, wait: BigInt(WAIT) },
   assets: [{ ...USDC, decimals: 7 }],
@@ -252,13 +257,14 @@ export class FakeStellar implements Reader, Sender, Changes {
   }
 
   async prepare(id: number, name: Name, action = pay()): Promise<Seal> {
+    const signer = this.lists.settings.signers.find((signer) => signer.name === name)!;
     const { hash, locked } = await sealAnswer({
       vault: VAULT,
       ...this.lists,
       question: this.questions.get(id)!.question,
-      signer: this.lists.settings.signers.find((signer) => signer.name === name)!,
+      signer,
       action,
-      sign: signs(name),
+      sign: signs(name, signer.key),
       drand: this.drand,
     });
     return { hash, locked };

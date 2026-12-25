@@ -9,15 +9,18 @@ import {
   type Call,
   type Change,
   fetchKey,
+  hybridKey,
+  KEY_SENTENCE,
   lock,
   NotYet,
   openAnswers,
   type Payment,
-  quantumSafePair,
+  quantumSafeKey,
   type Question,
   type Seal,
   sealAnswer,
   type Settings,
+  signedByBoth,
   type SignSentence,
   unlock,
 } from "../src/index.js";
@@ -28,12 +31,12 @@ const TOKEN = StrKey.encodeContract(new Uint8Array(32).fill(6));
 const POOL = StrKey.encodeContract(new Uint8Array(32).fill(8));
 const keys = { Ama: Keypair.random(), Kofi: Keypair.random(), Esi: Keypair.random() };
 type Name = keyof typeof keys;
-/** Esi answers with a quantum-safe key. Her wallet is an ordinary account all the same. */
-const quantum = quantumSafePair(new Uint8Array(32).fill(5));
+/** Esi answers with a quantum-safe key as well, which their ordinary wallet made. */
+const quantum = quantumSafeKey(keys.Esi.signMessage(KEY_SENTENCE));
 const signers: Record<Name, SignSentence> = {
   Ama: async (sentence) => ({ tag: "Ed25519", values: [keys.Ama.signMessage(sentence)] }),
   Kofi: async (sentence) => ({ tag: "Ed25519", values: [keys.Kofi.signMessage(sentence)] }),
-  Esi: async (sentence) => quantum.sign(sentence),
+  Esi: async (sentence) => signedByBoth(keys.Esi.signMessage(sentence), quantum, sentence),
 };
 
 const settings: Settings = {
@@ -41,7 +44,10 @@ const settings: Settings = {
   signers: Object.entries(keys).map(([name, key]) => ({
     name,
     wallet: key.publicKey(),
-    key: name === "Esi" ? quantum.key : accountKey(key.publicKey()),
+    key:
+      name === "Esi"
+        ? hybridKey(key.publicKey(), quantum.fingerprint)
+        : accountKey(key.publicKey()),
   })),
   rules: { needed: 2, wait: 86_400n },
   assets: [{ code: "USDC", token: TOKEN, decimals: 7 }],
@@ -201,27 +207,37 @@ describe("sealAnswer", () => {
 
   it("notices a wallet that signs with the wrong key, or signs something else", async () => {
     const wrongWords: SignSentence = async () => signers.Ama("something else");
-    const otherPair = quantumSafePair(new Uint8Array(32).fill(6));
-    const short: SignSentence = async () => ({ tag: "Ed25519", values: [new Uint8Array(3)] });
+    const other = quantumSafeKey(keys.Kofi.signMessage(KEY_SENTENCE));
+    /** Esi's signatures, with some of them replaced by others that are genuine too. */
+    const mixed =
+      ({ key = quantum, by = keys.Esi, says = "" }): SignSentence =>
+      async (sentence) =>
+        signedByBoth(by.signMessage(sentence), key, says || sentence);
+    const tooShort = new Uint8Array(3);
+    const short: SignSentence = async () => ({ tag: "Ed25519", values: [tooShort] });
     const refused: [Name, SignSentence][] = [
       ["Ama", signers.Kofi],
       ["Ama", signers.Esi],
       ["Ama", wrongWords],
       ["Ama", short],
       ["Esi", signers.Ama],
-      ["Esi", async (sentence) => otherPair.sign(sentence)],
-      ["Esi", async () => quantum.sign("something else")],
-      ["Esi", async () => ({ tag: "MlDsa65", values: [new Uint8Array(1), new Uint8Array(1)] })],
+      // Neither of the two is enough alone.
+      ["Esi", async (words) => ({ tag: "Ed25519", values: [keys.Esi.signMessage(words)] })],
+      ["Esi", mixed({ by: keys.Ama })],
+      ["Esi", mixed({ key: other })],
+      ["Esi", mixed({ says: "something else" })],
+      ["Esi", async () => signedByBoth(keys.Esi.signMessage("something else"), quantum, "")],
+      ["Esi", async () => ({ tag: "Hybrid", values: [tooShort, tooShort, tooShort] })],
     ];
     for (const [name, sign] of refused) {
       await expect(seal(name, { sign })).rejects.toThrow("different key");
     }
   });
 
-  it("can be signed with a quantum-safe key", async () => {
+  it("can be signed with a quantum-safe key as well", async () => {
     const { signature, sentence, answer } = await seal("Esi", { action: call() });
-    expect(signature.tag).toBe("MlDsa65");
-    expect(signature.values.map((part) => part.length)).toEqual([1_952, 3_309]);
+    expect(signature.tag).toBe("Hybrid");
+    expect(signature.values.map((part) => part.length)).toEqual([64, 1_952, 3_309]);
     expect(sentence).toMatch(
       /^Invoice 1042: on Pool, call set_fee with bps 200\. Money out: none\. Signer Esi, question 17, vault C[A-Z2-7]{55}, code [0-9a-f]{32}$/,
     );

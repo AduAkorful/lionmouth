@@ -218,7 +218,7 @@ function open({ address, topic, label, app }: Phone): Wallet {
     }
   };
   const wallet = checked(
-    { kind: PHONE, label, address, ...(app && { app }) },
+    { kind: PHONE, label, address, isSteady: false, ...(app && { app }) },
     {
       signMessage: async (message) => {
         try {

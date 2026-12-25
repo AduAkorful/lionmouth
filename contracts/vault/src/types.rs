@@ -7,9 +7,10 @@ use soroban_sdk::{contracttype, Address, Bytes, BytesN, String, Symbol, Vec};
 pub enum Key {
     /// The kind of key Stellar's accounts have.
     Ed25519(BytesN<32>),
-    /// A quantum-safe key. It is long, so the vault keeps its SHA-256, and the signer shows the key
-    /// itself each time they sign.
-    MlDsa65(BytesN<32>),
+    /// The same, and a quantum-safe key, which is ML-DSA-65. Both have to sign, so an answer stays
+    /// safe if either kind is ever broken. The second is long, so the vault keeps its SHA-256, and
+    /// the signer shows the key itself each time they sign.
+    Hybrid(BytesN<32>, BytesN<32>),
 }
 
 /// A signature of the same kind as the signer's key.
@@ -17,8 +18,8 @@ pub enum Key {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Signature {
     Ed25519(BytesN<64>),
-    /// The key itself, and what it signed.
-    MlDsa65(BytesN<1952>, BytesN<3309>),
+    /// The ordinary signature, the quantum-safe key itself, and its signature.
+    Hybrid(BytesN<64>, BytesN<1952>, BytesN<3309>),
 }
 
 /// One of the people who control the vault.

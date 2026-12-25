@@ -1,19 +1,20 @@
 /**
  * Runs a whole call on Stellar's public test network: three signers each write it down without seeing
- * the others, one of them with a quantum-safe key, and the vault makes it. It also tries to get more
+ * the others, one of them with a quantum-safe key as well, and the vault makes it. It also tries to get more
  * out of the vault than the signers wrote.
  *
  * Every account is new and holds free test money. Their keys are never saved or printed.
  */
-import { randomBytes } from "node:crypto";
-
 import {
   type Action,
+  hybridKey,
+  KEY_SENTENCE,
   openAnswers,
   type Payment,
-  quantumSafePair,
+  quantumSafeKey,
   type Seal,
   sealAnswer,
+  signedByBoth,
   type SignSentence,
   VaultClient,
 } from "@lionmouth/shared";
@@ -54,12 +55,12 @@ const people = { Ama: ama, Kofi: kofi, Esi: esi };
 type Name = keyof typeof people;
 const everyone: Name[] = ["Ama", "Kofi", "Esi"];
 
-/** Esi asks and stops with an ordinary account, but her answers need this key as well. */
-const quantum = quantumSafePair(randomBytes(32));
+/** Esi's own account makes this key, and the vault wants the signatures of both. */
+const quantum = quantumSafeKey(esi.signMessage(KEY_SENTENCE));
 const signs: Record<Name, SignSentence> = {
   Ama: async (sentence) => ({ tag: "Ed25519", values: [ama.signMessage(sentence)] }),
   Kofi: async (sentence) => ({ tag: "Ed25519", values: [kofi.signMessage(sentence)] }),
-  Esi: async (sentence) => quantum.sign(sentence),
+  Esi: async (sentence) => signedByBoth(esi.signMessage(sentence), quantum, sentence),
 };
 
 /** One wallet can only have one transaction on its way at a time. */
@@ -76,7 +77,7 @@ const { vault: vaultId, hash: creation } = await createVault(helper, code.wasmHa
   signers: people,
   payees: { Acme: acme },
   contracts: { Pool: pool },
-  keys: { Esi: quantum.key },
+  keys: { Esi: hybridKey(esi.publicKey(), quantum.fingerprint) },
 });
 say(`  Vault    ${contractLink(vaultId)}`);
 say(`  Created  ${txLink(creation)}`);

@@ -92,6 +92,16 @@ describe("writeSentence", () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
+  it("tells a signer's keys apart by either half", () => {
+    const [one, two] = ["11".repeat(32), "22".repeat(32)] as [string, string];
+    const key = (ordinary: string, quantumSafe: string | null) => {
+      const signer = { name: "Yaw", wallet: "G", key: { ordinary, quantumSafe } };
+      return actionKey({ kind: "change", change: "replace-signer", name: "Esi", signer });
+    };
+    const keys = [key(one, null), key(two, null), key(one, one), key(one, two), key(two, one)];
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
   const good = sentence(examples.cases[0]!);
   const payment = good.action.values[0] as Payment;
   const pay = (change: Partial<Payment>): Partial<Sentence> => ({

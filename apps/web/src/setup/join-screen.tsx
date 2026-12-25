@@ -63,6 +63,9 @@ function Setup({ setup, offline }: { setup: SetupView; offline: boolean }) {
   const free = people.filter((person) => person.wallet === null);
   const ownerCode = setups.find(id)?.ownerCode ?? null;
   const { join, problem: joinProblem, busy } = useJoin(setup);
+  const [wantsKey, setWantsKey] = useState(true);
+  /** Whoever plays the others too gives them what they have themselves. */
+  const quantumSafe = mine ? seats[mine.index]!.quantumSafe !== null : wantsKey;
   const { data: forged = [], error: unchecked, isPlaceholderData, isPending } = useForged(setup);
   /** Why the vault can't be created yet, or null if it can. */
   const missing =
@@ -158,6 +161,22 @@ function Setup({ setup, offline }: { setup: SetupView; offline: boolean }) {
                 </p>
               </>
             )}
+            {!mine && !vault && !creating && free.length > 0 && (
+              <label className="pick lone">
+                <input
+                  type="checkbox"
+                  checked={wantsKey}
+                  onChange={(event) => setWantsKey(event.target.checked)}
+                />
+                <span>
+                  <b>Join with a quantum-safe key too</b>
+                  <span className="soft small block">
+                    Your wallet makes it by signing one more sentence. Your answers then need both
+                    signatures.
+                  </span>
+                </span>
+              </label>
+            )}
             <table className="lines seats">
               <caption className="hidden">The signers</caption>
               <tbody>
@@ -186,7 +205,7 @@ function Setup({ setup, offline }: { setup: SetupView; offline: boolean }) {
                           joined={mine !== null}
                           alone={ownerCode !== null && !creating}
                           busy={busy}
-                          onJoin={(make) => join.mutate({ seat: person.index, make })}
+                          onJoin={(make) => join.mutate({ seat: person.index, make, quantumSafe })}
                         />
                       )}
                     </td>
@@ -242,41 +261,44 @@ function Setup({ setup, offline }: { setup: SetupView; offline: boolean }) {
   );
 }
 
+interface Joining {
+  seat: number;
+  /** Whether to make a test wallet for it. */
+  make: boolean;
+  /** Whether they answer with a quantum-safe key as well. */
+  quantumSafe: boolean;
+}
+
 /** Asks a wallet to sign the terms, and takes the seat with that signature. */
 function useJoin({ id, terms, seats }: SetupView) {
-  const { signJoin } = useAccount();
+  const { signJoin, makeQuantumSafeKey } = useAccount();
   const showSetup = useShowSetup();
   const [busy, setBusy] = useState<string | null>(null);
   const join = useMutation({
-    mutationFn: async ({ seat, make }: { seat: number; make: boolean }) => {
+    mutationFn: async ({ seat, make, quantumSafe }: Joining) => {
       const { name } = terms.signers[seat]!;
       if (make) setBusy(`Making a test wallet for ${name}.`);
       // Read here, because someone may have connected it a moment ago just for this.
-      // The others get the same kind of key as whoever is playing them.
-      const joining = make
-        ? await makeTestWallet(name, current()?.quantumSafe !== undefined)
-        : current();
+      const joining = make ? await makeTestWallet(name) : current();
       if (!joining) throw new Error("Connect a wallet first.");
       const already = seats.find(({ wallet }) => wallet === joining.address);
       if (already) throw new Error(`This wallet has joined already, as ${already.name}.`);
       setBusy("Waiting for your wallet.");
-      const key = (await joining.quantumSafe?.key())?.values[0];
-      const { signature, quantumSafe } = await signJoin(
-        writeJoin(id, terms, seat, key ? toHex(key) : null),
-        {
-          advice:
-            "Check the multisig's name and your own name. The codes stand for the terms on this page.",
-        },
-      );
+      const key = quantumSafe ? await makeQuantumSafeKey() : null;
+      const words = writeJoin(id, terms, seat, key && toHex(key.fingerprint));
+      const signature = await signJoin(words, {
+        advice:
+          "Check the multisig's name and your own name. The codes stand for the terms on this page.",
+      });
       setBusy("Taking the seat.");
       return api.join(id, {
         seat,
         wallet: joining.address,
         signature: toHex(signature),
-        quantumSafe:
-          quantumSafe?.tag === "MlDsa65"
-            ? { key: toHex(quantumSafe.values[0]), signature: toHex(quantumSafe.values[1]) }
-            : null,
+        quantumSafe: key && {
+          key: toHex(key.publicKey),
+          signature: toHex(key.sign(words)),
+        },
       });
     },
     onSuccess: showSetup,

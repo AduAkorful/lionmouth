@@ -106,15 +106,19 @@ export async function createTogether(
   await ama.waitForURL(/\/join\//);
   const invite = ama.url();
 
-  step("Everyone opens the link, makes a test wallet and joins with it. Esi's is quantum-safe");
+  step(
+    "Everyone opens the link, makes a test wallet and joins. Esi's makes a quantum-safe key too",
+  );
   for (const name of SIGNERS) {
     const page = people[name];
     await page.goto(invite);
+    if (name !== "Esi") await page.getByLabel("Join with a quantum-safe key too").uncheck();
     await page.getByRole("button", { name: new RegExp(`That's me.*${name}`) }).click();
     await page.getByRole("button", { name: "Test wallet" }).click();
-    await page.getByLabel(name === "Esi" ? "A quantum-safe key" : "An ordinary key").check();
     // The app suggests the name they picked, and goes on with joining once there is a wallet.
     await press(page, "Make it");
+    if (name === "Esi") await makeKey(page);
+    await page.getByRole("dialog").getByText("Join Studio money").waitFor({ timeout: PATIENCE });
     await sign(page);
     await page.getByRole("heading", { name: /You're in|Everyone is in/ }).waitFor();
     say(`  ${name} is in`);
@@ -144,6 +148,16 @@ export function sign(page: Page): Promise<void> {
   return page.getByRole("dialog").getByRole("button", { name: "Sign", exact: true }).click();
 }
 
+/** What a wallet signs to make its quantum-safe key. */
+const forKey = (page: Page) =>
+  page.getByRole("dialog").getByText("Make my quantum-safe key for Lionmouth");
+
+/** Has a test wallet make its quantum-safe key. */
+export async function makeKey(page: Page): Promise<void> {
+  await forKey(page).waitFor({ timeout: PATIENCE });
+  await sign(page);
+}
+
 /** Asks the signers something, from the screen for that. Returns where it can be answered. */
 export async function ask(page: Page, label: string, opens = "In 3 minutes"): Promise<string> {
   await page.getByLabel(/^What (needs doing|should change|needs paying)/).fill(label);
@@ -170,8 +184,12 @@ export async function pay(
 
 /** Signs what was filled in, and then approves handing it in. */
 export async function seal(page: Page, words: string): Promise<void> {
+  const answer = page.getByRole("dialog").getByText(words);
   await press(page, "Sign and seal");
-  await page.getByRole("dialog").getByText(words).waitFor();
+  // Whoever has a quantum-safe key makes it again after each time the page was loaded.
+  await answer.or(forKey(page)).waitFor();
+  if (await forKey(page).isVisible()) await sign(page);
+  await answer.waitFor();
   await sign(page);
   await page.getByRole("dialog").getByText("Hand in your locked answer").waitFor();
   await sign(page);

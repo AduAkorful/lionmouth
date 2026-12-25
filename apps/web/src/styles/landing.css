@@ -164,10 +164,6 @@
   text-wrap: balance;
 }
 
-.quantum mark {
-  margin-inline: 0;
-}
-
 .quantum .note {
   width: 100%;
 }
@@ -187,12 +183,6 @@
   overflow: hidden;
   margin-top: 6px;
   mask-image: linear-gradient(to right, #000 60%, transparent);
-}
-
-.pick.lone {
-  border: 0;
-  justify-content: flex-start;
-  min-height: 44px;
 }
 
 .steps ol {

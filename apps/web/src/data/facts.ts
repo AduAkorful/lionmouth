@@ -25,7 +25,8 @@ export interface Facts {
 }
 
 /** The same text for the same key, and never for two different ones. */
-export const sayKey = ({ kind, value }: KeyView): string => `${kind} ${value}`;
+export const sayKey = ({ ordinary, quantumSafe }: KeyView): string =>
+  `${ordinary} ${quantumSafe ?? "alone"}`;
 
 const listContracts = (contracts: readonly Contract[]) =>
   contracts.map(({ name, address }) => ({ name, address }));

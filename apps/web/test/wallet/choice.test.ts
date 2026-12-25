@@ -1,4 +1,3 @@
-import { accountKey, hasSigned, quantumSafePair } from "@lionmouth/shared";
 import { Keypair } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -70,6 +69,18 @@ describe("test wallets", () => {
     expect(() => page.useTestWallet(wallet.address)).toThrow(RangeError);
   });
 
+  it("ignores one that isn't stored as it should be", async () => {
+    const page = await openPage();
+    const { address } = await page.makeTestWallet("Ama");
+    const [entry] = JSON.parse(page.local.getItem("lionmouth.test-wallets")!) as object[];
+    for (const broken of [[{ ...entry, secret: 7 }], [null], ["Ama"], {}]) {
+      page.local.setItem("lionmouth.test-wallets", JSON.stringify(broken));
+      const next = await openPage(page);
+      expect(next.testWallets()).toEqual([]);
+      expect(() => next.useTestWallet(address)).toThrow(RangeError);
+    }
+  });
+
   it("never shows a key to the console or on the wallet", async () => {
     const calls = (["log", "info", "warn", "error", "debug"] as const).map((name) =>
       vi.spyOn(console, name),
@@ -79,78 +90,6 @@ describe("test wallets", () => {
     await wallet.signMessage(SENTENCE);
     expect(JSON.stringify(wallet)).not.toMatch(/S[A-Z2-7]{55}/);
     for (const call of calls) expect(call).not.toHaveBeenCalled();
-  });
-});
-
-describe("a test wallet with a quantum-safe key", () => {
-  it("signs answers with that key, and transactions with its ordinary one", async () => {
-    const { makeTestWallet, signerFor } = await openPage();
-    const wallet = await makeTestWallet("Esi", true);
-    const key = await wallet.quantumSafe!.key();
-    expect(key.tag).toBe("MlDsa65");
-
-    const signature = await (await signerFor(wallet, key))(SENTENCE);
-    expect(signature.tag).toBe("MlDsa65");
-    expect(hasSigned(key, SENTENCE, signature)).toBe(true);
-    expect(hasSigned(key, SENTENCE.replace("17", "18"), signature)).toBe(false);
-
-    const xdr = unsigned(Keypair.fromPublicKey(wallet.address));
-    expect(await wallet.signTransaction(xdr)).not.toBe(xdr);
-  });
-
-  it("still signs with its ordinary key for a vault that knows it by that", async () => {
-    const { makeTestWallet, signerFor } = await openPage();
-    const wallet = await makeTestWallet("Esi", true);
-    const key = accountKey(wallet.address);
-    const signature = await (await signerFor(wallet, key))(SENTENCE);
-    expect(signature.tag).toBe("Ed25519");
-    expect(hasSigned(key, SENTENCE, signature)).toBe(true);
-  });
-
-  it("has the same key after a reload, and another than anyone else's", async () => {
-    const page = await openPage();
-    const esi = await page.makeTestWallet("Esi", true);
-    const yaw = await page.makeTestWallet("Yaw", true);
-    const key = await esi.quantumSafe!.key();
-    expect(await yaw.quantumSafe!.key()).not.toEqual(key);
-
-    const next = await openPage(page);
-    const again = next.useTestWallet(esi.address);
-    expect(await again.quantumSafe!.key()).toEqual(key);
-    const signature = await again.quantumSafe!.sign(SENTENCE);
-    expect(hasSigned(key, SENTENCE, signature)).toBe(true);
-  });
-
-  it("is refused before it signs anything if the vault knows another key", async () => {
-    const { makeTestWallet, signerFor } = await openPage();
-    const other = quantumSafePair(new Uint8Array(32)).key;
-    for (const quantumSafe of [true, false]) {
-      const wallet = await makeTestWallet("Esi", quantumSafe);
-      const sign = vi.spyOn(wallet, "signMessage");
-      await expect(signerFor(wallet, other)).rejects.toThrow(/quantum-safe key that this wallet/);
-      expect(sign).not.toHaveBeenCalled();
-    }
-  });
-
-  it("can't sign any more once it is removed, and leaves nothing behind", async () => {
-    const page = await openPage();
-    const wallet = await page.makeTestWallet("Esi", true);
-    const seed = /[0-9a-f]{64}/.exec(page.local.getItem("lionmouth.test-wallets")!)![0];
-    expect(JSON.stringify(wallet)).not.toContain(seed);
-
-    page.removeTestWallet(wallet.address);
-    expect(page.local.getItem("lionmouth.test-wallets")).not.toContain(seed);
-    await expect(wallet.quantumSafe!.sign(SENTENCE)).rejects.toMatchObject({ code: "failed" });
-  });
-
-  it.each(["", "00", "zz".repeat(32), 7])("ignores one whose key is stored as %j", async (seed) => {
-    const page = await openPage();
-    const { address } = await page.makeTestWallet("Esi", true);
-    const [entry] = JSON.parse(page.local.getItem("lionmouth.test-wallets")!) as object[];
-    page.local.setItem("lionmouth.test-wallets", JSON.stringify([{ ...entry, seed }]));
-    const next = await openPage(page);
-    expect(next.testWallets()).toEqual([]);
-    expect(() => next.useTestWallet(address)).toThrow(RangeError);
   });
 });
 

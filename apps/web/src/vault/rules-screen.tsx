@@ -7,6 +7,7 @@ import { lengthInWords } from "../data/time.ts";
 import { count, explorer, list, sentence } from "../data/words.ts";
 import { CopyButton } from "../ui/copy.tsx";
 import { usePage } from "../ui/page.ts";
+import { protectionOf, sayProtection } from "./protection.ts";
 import { useVaultHere } from "./vault-context.tsx";
 
 export function RulesScreen() {
@@ -18,8 +19,7 @@ export function RulesScreen() {
     staleTime: Infinity,
   });
   const heading = usePage("Rules");
-  const quantumSafe = vault.signers.filter(({ key }) => key.kind === "ml-dsa-65").length;
-  const ordinary = people.length - quantumSafe;
+  const { safe } = protectionOf(vault);
   const wait = lengthInWords(vault.wait);
   const needed = count(vault.needed);
   const { payees, contracts } = vault;
@@ -50,13 +50,11 @@ export function RulesScreen() {
           ] as const,
         ]
       : []),
-    ...(quantumSafe > 0
+    ...(safe > 0
       ? [
           [
-            `${count(quantumSafe)} of ${count(people.length).toLowerCase()} keys ${quantumSafe === 1 ? "is" : "are"} quantum-safe`,
-            ordinary < vault.needed
-              ? "The ordinary keys are too few for a match. Whoever broke all of them could only stop requests."
-              : `The other ${count(ordinary).toLowerCase()} are ordinary keys, which is enough for a match.`,
+            "A quantum-safe key signs along with the wallet",
+            `It takes both signatures, never just one. ${sayProtection(vault)}`,
           ] as const,
         ]
       : []),

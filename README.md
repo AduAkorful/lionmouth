@@ -14,7 +14,7 @@ A multisig can only pay and call who is on its lists. The signers change those l
 
 Most teams never find out who checks before signing until it matters. So signers can hold a fire drill: everyone gets a practice bill, about half of them false, with an account that begins and ends like the real one. Then the team sees who answered, how fast, and who got it right. No money moves. And anyone can download a multisig's records: who asked, who signed what, when, and the proof on Stellar.
 
-Signers can also answer with a quantum-safe key (ML-DSA-65), which the contract checks itself. You can make one and sign with it on the front page, without a wallet.
+Signers can be quantum-safe with the wallet they already have. The wallet signs one sentence, and the app makes a second key (ML-DSA-65) from that signature. There is nothing to install or to back up. From then on every answer needs both signatures, and the contract checks them itself. Once enough signers have such a key, forged ordinary signatures alone can't make anything happen, and the multisig says when it gets there. You can try it on the front page, without a wallet. [How it works, and what it doesn't protect](docs/architecture.md#quantum-safe-signers).
 
 The name comes from the stone lions' mouths of Venice, letterboxes that took secret letters for the state.
 
@@ -25,7 +25,7 @@ The name comes from the stone lions' mouths of Venice, letterboxes that took sec
 | Contract: ask, seal, open, act, wait and stop | Works on testnet |
 | Any call to the contracts on a multisig's list, and payments to its payees | Works on testnet |
 | Changing a multisig's payees, contracts and signers, and replacing a stolen key | Works on testnet |
-| Quantum-safe signers | Works on testnet, with test wallets. No wallet app has such keys yet |
+| Quantum-safe signing with an ordinary wallet | Works on testnet, with test wallets |
 | Library that writes, locks and opens answers | Works on testnet |
 | Backend: pays fees, opens answers on time, live updates | Works on testnet |
 | App: front page, creating multisigs, inviting signers, paying, calling, changing a multisig | Works on testnet, with test wallets |
@@ -90,7 +90,7 @@ pnpm test
 
 ### Runs on testnet
 
-Testnet only keeps a contract's code for as long as someone has paid for. This one is paid for until about 22 June 2027. If it is ever gone, for example because Stellar has reset the test network, the app can't create multisigs. Running any of these puts it back.
+Testnet only keeps a contract's code for as long as someone has paid for. This one is paid for until about 23 June 2027. If it is ever gone, for example because Stellar has reset the test network, the app can't create multisigs. Running any of these puts it back.
 
 Build the contract first:
 
@@ -104,7 +104,7 @@ Then run four payments on testnet, and the attacks on them. It takes about a qua
 pnpm testnet
 ```
 
-Have the signers run a contract, one of them with a quantum-safe key. It takes about six minutes:
+Have the signers run a contract. One of them signs with a quantum-safe key as well, made from their wallet's signature. It takes about six minutes:
 
 ```bash
 pnpm testnet:call

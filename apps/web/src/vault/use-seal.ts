@@ -103,8 +103,11 @@ export function useSeal(question: QuestionView, me: Person, say: (step: string |
 function lookAt(action: Action): string {
   if (action.tag === "Pay") return "Check who gets paid and how much.";
   if (action.tag === "Call") return "Check the function and every value.";
-  const [{ tag }] = action.values;
-  return tag.startsWith("Remove")
-    ? "Check who or what is removed."
-    : "Check the whole address, letter by letter, against what you were given.";
+  const [change] = action.values;
+  if (change.tag.startsWith("Remove")) return "Check who or what is removed.";
+  const hasKey = change.values.some(
+    (value) => typeof value === "object" && "key" in value && value.key.tag === "Hybrid",
+  );
+  const what = hasKey ? "address and key" : "address";
+  return `Check the whole ${what}, letter by letter, against what you were given.`;
 }

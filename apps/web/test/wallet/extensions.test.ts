@@ -1,6 +1,7 @@
 import { Keypair, Networks, StrKey } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { find } from "../../src/wallet/extensions.ts";
 import { openPage } from "./browser.ts";
 import { sign, unsigned } from "./transaction.ts";
 
@@ -131,6 +132,11 @@ describe("connecting", () => {
     const first = await openPage();
     const wallet = await first.connect("varial");
     expect(wallet).toMatchObject({ kind: "varial", label: "Varial", address: ama.publicKey() });
+    // Only of Varial's own code do we know that it signs the same words in the same way each time.
+    expect(wallet.isSteady).toBe(true);
+    for (const id of ["xbull", "onekey", "scopuly", "lobstr", "hana"]) {
+      expect(find(id, ama.publicKey())!.isSteady).toBe(false);
+    }
     expect(first.current()).toBe(wallet);
 
     varial.getAddress = vi.fn(varial.getAddress);

@@ -7,6 +7,7 @@ import {
   type Change,
   flawInAction,
   flawInAnswer,
+  hybridKey,
   readAction,
   type Settings,
   type Signer,
@@ -90,6 +91,21 @@ describe("a change nobody should ask for", () => {
     expect(flawInAnswer(terms, { tag: "Change", values: [change] })).toBeNull();
   });
 
+  it("half of someone else's key", () => {
+    const half = new Uint8Array(32).fill(5);
+    const kofi = { ...signer("Kofi", 2), key: hybridKey(wallet(2), half) };
+    const signers = [signer("Ama", 1), kofi, signer("Esi", 3)];
+    const add = (ordinary: number, quantumSafe: number) => {
+      const key = hybridKey(wallet(ordinary), new Uint8Array(32).fill(quantumSafe));
+      return flaw(addSigner({ ...yaw, key }, 3), withSigners(signers));
+    };
+    expect(add(2, 6)).toContain("Kofi's");
+    expect(add(4, 5)).toContain("Kofi's");
+    expect(add(1, 6)).toContain("Ama's");
+    expect(add(4, 6)).toBeNull();
+    expect(flaw(replace("Kofi", kofi), withSigners(signers))).toContain("that wallet already");
+  });
+
   it("one more than fits", () => {
     const payees = Array.from({ length: 50 }, (_, i) => ({
       name: `P ${i}`,
@@ -116,7 +132,7 @@ it.each<[string, Change, Partial<Terms>?]>([
     "a quantum-safe key for the same wallet",
     replace("Kofi", {
       ...signer("Kofi", 2),
-      key: { tag: "MlDsa65", values: [new Uint8Array(32).fill(2)] },
+      key: hybridKey(wallet(2), new Uint8Array(32).fill(5)),
     }),
   ],
 ])("allows %s", (_, change, other) => {
@@ -125,9 +141,20 @@ it.each<[string, Change, Partial<Terms>?]>([
 
 describe("readAction", () => {
   const good = viewAction({ tag: "Change", values: [addSigner(yaw, 3)] });
-  const key = { kind: "ed25519", value: "00".repeat(32) };
+  const key = { ordinary: "00".repeat(32), quantumSafe: null };
   const person = { name: "Yaw", wallet: wallet(4), key };
+  const withKey = (change: object) => ({
+    change: "add-signer",
+    signer: { ...person, key: { ...key, ...change } },
+    needed: 3,
+  });
   it("reads a change back", () => {
+    const quantumSafe = { ...yaw, key: hybridKey(wallet(4), new Uint8Array(32).fill(5)) };
+    const other = viewAction({ tag: "Change", values: [addSigner(quantumSafe, 3)] });
+    expect(viewAction(readAction(JSON.parse(JSON.stringify(other))))).toEqual(other);
+    expect(() =>
+      readAction({ kind: "change", ...withKey({}) } as unknown as ActionView),
+    ).not.toThrow();
     expect(viewAction(readAction(JSON.parse(JSON.stringify(good))))).toEqual(good);
   });
   it.each<[string, object]>([
@@ -139,8 +166,10 @@ describe("readAction", () => {
     ["part of an answer", { change: "add-signer", signer: person, needed: 2.5 }],
     ["fewer than no answers", { change: "remove-signer", name: "Yaw", needed: -1 }],
     ["more answers than fit", { change: "remove-signer", name: "Yaw", needed: 2 ** 32 }],
-    ["a short key", { change: "add-signer", signer: { ...person, key: { ...key, value: "00" } } }],
-    ["another key", { change: "add-signer", signer: { ...person, key: { ...key, kind: "rsa" } } }],
+    ["a short key", withKey({ ordinary: "00" })],
+    ["a short quantum-safe key", withKey({ quantumSafe: "00" })],
+    ["a key that isn't text", withKey({ quantumSafe: 7 })],
+    ["nothing about a quantum-safe key", withKey({ quantumSafe: undefined })],
   ])("refuses %s", (_, view) => {
     expect(() => readAction({ kind: "change", ...view } as unknown as ActionView)).toThrow();
   });

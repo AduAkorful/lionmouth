@@ -10,12 +10,14 @@ import {
   readKey,
   type VaultView,
   viewAction,
+  viewKey,
 } from "@lionmouth/shared";
 import { StrKey } from "@stellar/stellar-sdk";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { useWallet } from "../account/use-wallet.ts";
+import { toHex } from "../data/hex.ts";
 import { draft as drafts, standIns } from "../data/keep.ts";
 import { lengthInWords } from "../data/time.ts";
 import { count, reasonOf, short } from "../data/words.ts";
@@ -24,23 +26,28 @@ import { Face } from "../ui/face.tsx";
 import { Field, Pick } from "../ui/field.tsx";
 import { Headline } from "../ui/money.tsx";
 import { ContractCheck, PayeeCheck } from "../ui/place-check.tsx";
-import { makeSpareWallet, makeTestPayee, testWallets } from "../wallet/index.ts";
+import {
+  findTestWallet,
+  makeSpareWallet,
+  makeTestPayee,
+  testWallets,
+  type Wallet,
+} from "../wallet/index.ts";
+import { load } from "../wallet/load.ts";
 import { headlineOf } from "./action.ts";
 import { type Answering, type Flaw, isFlaw } from "./answering.ts";
-import { type ChangeAction, TITLES } from "./change-words.ts";
+import { type Kind, TITLES } from "./change-words.ts";
 import { termsOf } from "./terms.ts";
 import { useVaultHere } from "./vault-context.tsx";
 
-type Kind = ChangeAction["change"];
-
 export interface Changing {
   kind: Kind | "";
-  /** The payee, contract or signer that leaves. */
+  /** The payee, contract or signer that leaves, or the signer who gets a key. */
   leaves: string;
   /** The name and the address of whoever or whatever joins. */
   name: string;
   address: string;
-  /** What a new signer's quantum-safe key is known by. Null for someone who has none. */
+  /** What a signer's new quantum-safe key is known by. Null for someone who has none. */
   quantumSafe: string | null;
   /** How many must match with more or fewer signers. Null until someone picks a number. */
   needed: number | null;
@@ -66,7 +73,9 @@ const NOBODY = StrKey.encodeEd25519PublicKey(new Uint8Array(32));
 const NOTHING = StrKey.encodeContract(new Uint8Array(32));
 
 const joins = (kind: Kind) => kind.startsWith("add") || kind === "replace-signer";
-const leavesFrom = (kind: Kind) => kind.startsWith("remove") || kind === "replace-signer";
+/** Whether it is about someone or something that is on a list already. */
+const picks = (kind: Kind) =>
+  kind.startsWith("remove") || kind === "replace-signer" || kind === "new-key";
 const isAboutSigners = (kind: Kind) => kind.endsWith("signer");
 
 /** The changes that a vault can make as it is now. */
@@ -79,6 +88,7 @@ export function possible({ payees, contracts, signers }: VaultView): Kind[] {
     "add-signer": signers.length < LIMITS.signers.max,
     "replace-signer": true,
     "remove-signer": signers.length > LIMITS.signers.min,
+    "new-key": signers.some(({ key }) => key.quantumSafe === null),
   };
   return (Object.keys(can) as Kind[]).filter((kind) => can[kind]);
 }
@@ -120,13 +130,7 @@ const tidy = (text: string) => text.trim().replace(/\s+/g, " ");
 export function readChange(vault: VaultView, changing: Changing): Action | Flaw {
   const { kind, leaves } = changing;
   if (!kind) return { field: KIND, says: "Pick what should change first." };
-  if (leavesFrom(kind) && !leaves) {
-    const who = kind === "remove-contract" ? "which contract" : "who";
-    return {
-      field: LEAVES,
-      says: `Pick ${who} ${kind === "replace-signer" ? "gives up their place" : "is removed"} first.`,
-    };
-  }
+  if (picks(kind) && !leaves) return { field: LEAVES, says: `Pick ${WHO[kind]} first.` };
   const name = tidy(changing.name);
   const address = changing.address.trim();
   if (joins(kind)) {
@@ -140,7 +144,8 @@ export function readChange(vault: VaultView, changing: Changing): Action | Flaw 
     }
   }
   const quantumSafe = changing.quantumSafe?.trim().toLowerCase() ?? null;
-  if (joins(kind) && isAboutSigners(kind) && quantumSafe !== null && !isKey(quantumSafe)) {
+  const takesKey = kind === "new-key" || (joins(kind) && isAboutSigners(kind));
+  if (takesKey && (kind === "new-key" || quantumSafe !== null) && !isKey(quantumSafe ?? "")) {
     return {
       field: KEY,
       says: "That isn't a quantum-safe key. It has 64 digits and letters from a to f.",
@@ -167,21 +172,39 @@ export function readChange(vault: VaultView, changing: Changing): Action | Flaw 
         return { tag: "Change", values: [{ tag: "RemoveSigner", values: [leaves, needed] }] };
       case "replace-signer":
         return { tag: "Change", values: [{ tag: "ReplaceSigner", values: [leaves, signer()] }] };
+      case "new-key": {
+        // The same person with the same wallet takes their own place.
+        const { wallet } = vault.signers.find(({ name }) => name === leaves)!;
+        const same = { name: leaves, wallet, key: keyOf(wallet, quantumSafe) };
+        return { tag: "Change", values: [{ tag: "ReplaceSigner", values: [leaves, same] }] };
+      }
     }
   };
   const terms = termsOf(vault);
   const action = build(address);
   const says = flawInAction(terms, action);
   if (!says) return action;
+  if (kind === "new-key") return { field: KEY, says };
   if (!joins(kind)) return { field: LEAVES, says };
   const isName = flawInAction(terms, build(kind === "add-contract" ? NOTHING : NOBODY)) !== null;
   return { field: isName ? NAME : ADDRESS, says };
 }
 
+/** Whom to pick, in the middle of a sentence. */
+const WHO: Partial<Record<Kind, string>> = {
+  "remove-payee": "who is removed",
+  "remove-contract": "which contract is removed",
+  "remove-signer": "who is removed",
+  "replace-signer": "who gives up their place",
+  "new-key": "whose key it is",
+};
+
 const isKey = (text: string) => /^[0-9a-f]{64}$/.test(text);
 
 const keyOf = (wallet: string, quantumSafe: string | null): Key =>
-  quantumSafe === null ? accountKey(wallet) : readKey({ kind: "ml-dsa-65", value: quantumSafe });
+  quantumSafe === null
+    ? accountKey(wallet)
+    : readKey({ ...viewKey(accountKey(wallet)), quantumSafe });
 
 /** What the change comes down to, in the middle of the ring. */
 export function ChangeMouth({ change: { read, changing } }: { change: ChangeAnswer }) {
@@ -229,11 +252,14 @@ export function ChangeFields({ change, flaw, onFlaw, hint }: ChangeProps) {
           ))}
         </select>
       </div>
-      {kind && leavesFrom(kind) && (
+      {kind && picks(kind) && (
         <Leaving kind={kind} changing={changing} set={set} wrong={wrong} hint={hint} />
       )}
       {kind && joins(kind) && (
         <Joining kind={kind} changing={changing} set={set} wrong={wrong} hint={hint} />
+      )}
+      {kind === "new-key" && (
+        <NewKey changing={changing} set={set} wrong={wrong} hint={hint} who={changing.leaves} />
       )}
       {(kind === "add-signer" || kind === "remove-signer") && (
         <Needed kind={kind} changing={changing} set={set} />
@@ -257,6 +283,7 @@ const ASKS: Partial<Record<Kind, string>> = {
   "remove-contract": "Which contract can't be called any more?",
   "remove-signer": "Who doesn't sign any more?",
   "replace-signer": "Who gives up their place?",
+  "new-key": "Whose key is it?",
 };
 
 /** Whoever or whatever leaves is on a list already, so nobody has to type a name. */
@@ -265,10 +292,12 @@ function Leaving({ kind, changing, set, wrong, hint }: FieldsProps) {
   const from: { name: string; address: string; you?: boolean }[] =
     kind === "remove-contract"
       ? vault.contracts
-      : (kind === "remove-payee" ? vault.payees : vault.signers).map(({ name, wallet }) => ({
-          name,
-          address: wallet,
-        }));
+      : (kind === "remove-payee"
+          ? vault.payees
+          : kind === "new-key"
+            ? vault.signers.filter(({ key }) => key.quantumSafe === null)
+            : vault.signers
+        ).map(({ name, wallet }) => ({ name, address: wallet }));
   return (
     <fieldset aria-describedby={wrong === LEAVES ? hint : undefined}>
       <legend>{ASKS[kind]}</legend>
@@ -346,17 +375,14 @@ function Joining({ kind, changing, set, wrong, hint }: FieldsProps) {
       {signs &&
         (quantumSafe === null ? (
           <button type="button" className="link small" onClick={() => set({ quantumSafe: "" })}>
-            They sign with a quantum-safe key
+            They have a quantum-safe key too
           </button>
         ) : (
           <>
-            <Field
-              address
-              id={KEY}
+            <KeyField
               label="Their quantum-safe key"
-              placeholder="64 digits and letters"
-              value={quantumSafe}
-              onChange={(quantumSafe) => set({ quantumSafe })}
+              changing={changing}
+              set={set}
               wrong={wrong}
               hint={hint}
             />
@@ -394,6 +420,60 @@ function Needed({ kind, changing, set }: PartProps) {
         </Pick>
       ))}
     </fieldset>
+  );
+}
+
+type KeyProps = Omit<FieldsProps, "kind">;
+
+function KeyField({ label, changing, set, wrong, hint }: KeyProps & { label: string }) {
+  return (
+    <Field
+      address
+      id={KEY}
+      label={label}
+      placeholder="64 digits and letters"
+      value={changing.quantumSafe ?? ""}
+      onChange={(quantumSafe) => set({ quantumSafe })}
+      wrong={wrong}
+      hint={hint}
+    />
+  );
+}
+
+/** A quantum-safe key for someone who signs already, and keeps their name and their wallet. */
+function NewKey({ who, ...props }: KeyProps & { who: string }) {
+  return (
+    <div className="joining">
+      <KeyField label={`The quantum-safe key of ${who || "this signer"}`} {...props} />
+      <p className="small soft">
+        Their wallet makes it, and Lionmouth shows it to them on the Signers screen. Ask them for it
+        yourself, in person or on a number you know.
+      </p>
+      <TestKey who={who} set={props.set} />
+    </div>
+  );
+}
+
+/** Someone who plays this signer in the same browser has nobody to ask. */
+function TestKey({ who, set }: Pick<KeyProps, "set"> & { who: string }) {
+  const { vault } = useVaultHere();
+  const player = findTestWallet(vault.signers.find(({ name }) => name === who)?.wallet ?? "");
+  const make = useMutation({
+    mutationFn: async (player: Wallet) => {
+      const { KEY_SENTENCE, quantumSafeKey } = await load(import("../wallet/library.ts"));
+      return toHex(quantumSafeKey(await player.signMessage(KEY_SENTENCE)).fingerprint);
+    },
+    onSuccess: (quantumSafe) => set({ quantumSafe }),
+  });
+  if (!player) return null;
+  return (
+    <p className="small soft">
+      Trying this alone?{" "}
+      <Button className="link" busy={make.isPending} onClick={() => make.mutate(player)}>
+        Fill in the key of {who}'s test wallet
+      </Button>
+      {make.error && ` ${reasonOf(make.error)}`}
+    </p>
   );
 }
 

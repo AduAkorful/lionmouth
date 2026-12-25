@@ -11,6 +11,7 @@ import {
   newAddress,
   OPENS_AT,
   POOL,
+  quantum,
   USDC,
   VAULT,
   XLM,
@@ -48,11 +49,15 @@ describe("Vaults", () => {
         },
       ],
     });
-    expect(view.signers.map(({ name, key }) => [name, key.kind])).toEqual([
-      ["Ama", "ed25519"],
-      ["Kofi", "ed25519"],
-      ["Esi", "ml-dsa-65"],
-    ]);
+    expect(view.signers.map(({ name, key }) => [name, key])).toEqual(
+      (["Ama", "Kofi", "Esi"] as const).map((name) => [
+        name,
+        {
+          ordinary: Buffer.from(keys[name].rawPublicKey()).toString("hex"),
+          quantumSafe: name === "Esi" ? Buffer.from(quantum.fingerprint).toString("hex") : null,
+        },
+      ]),
+    );
   });
 
   it("refuses an address that isn't a Lionmouth vault, and remembers nothing about it", async () => {

@@ -1,9 +1,11 @@
 /** Checks that whoever takes a seat in a new vault signed for it with their own keys. */
+import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import { StrKey } from "@stellar/stellar-sdk";
 
 import type { SetupTerms } from "./api.js";
-import { accountKey, quantumSafeKey } from "./keys.js";
+import { accountKey } from "./keys.js";
+import { fitsKey } from "./quantum.js";
 import { writeJoin } from "./setup.js";
 import { hasSigned } from "./signatures.js";
 
@@ -37,9 +39,7 @@ export function provenKey(
   { key, signature }: { key: string; signature: string },
 ): string | null {
   const publicKey = hexToBytes(key);
-  const kept = quantumSafeKey(publicKey);
-  const name = bytesToHex(kept.values[0]);
-  const values = [publicKey, hexToBytes(signature)] as const;
-  const works = hasSigned(kept, writeJoin(setup, terms, seat, name), { tag: "MlDsa65", values });
-  return works ? name : null;
+  const name = bytesToHex(sha256(publicKey));
+  const words = writeJoin(setup, terms, seat, name);
+  return fitsKey({ publicKey, signature: hexToBytes(signature) }, words) ? name : null;
 }

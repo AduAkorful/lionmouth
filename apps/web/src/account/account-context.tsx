@@ -1,7 +1,14 @@
-import type { Key, Signature } from "@lionmouth/shared";
+import type { Key, QuantumSafeKey, Signature } from "@lionmouth/shared";
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
 
-import { current, signerFor, type Wallet, WalletError } from "../wallet/index.ts";
+import {
+  type Ask,
+  current,
+  quantumSafeKeyOf,
+  signWith,
+  type Wallet,
+  WalletError,
+} from "../wallet/index.ts";
 import { ConnectDialog } from "./connect-dialog.tsx";
 import { SignDialog, type SigningRequest } from "./sign-dialog.tsx";
 
@@ -20,22 +27,18 @@ interface SigningOptions {
   signal?: AbortSignal | undefined;
 }
 
-interface Joining {
-  signature: Uint8Array;
-  /** Null for a wallet that has no quantum-safe key. */
-  quantumSafe: Signature | null;
-}
-
 interface Account {
   /** Opens the list of wallets. */
   connect: (why?: Connecting) => void;
   /**
-   * Shows someone the words they are about to sign, and asks their wallet to sign them with the key
-   * that the vault knows them by.
+   * Shows someone the words they are about to sign, and has them signed with whatever the vault knows
+   * them by. A wallet may have to make its quantum-safe key again first.
    */
   signAnswer: (text: string, key: Key, options: SigningOptions) => Promise<Signature>;
-  /** The same for the words of an invite, with every key the wallet has. */
-  signJoin: (text: string, options: SigningOptions) => Promise<Joining>;
+  /** The same for the words of an invite, by the wallet alone. */
+  signJoin: (text: string, options: SigningOptions) => Promise<Uint8Array>;
+  /** Has the wallet make a quantum-safe key, for someone who hasn't used theirs before. */
+  makeQuantumSafeKey: () => Promise<QuantumSafeKey>;
   /** `words` says what the transaction does, because wallets describe one in their own way. */
   signTransaction: (
     transaction: string,
@@ -62,13 +65,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
    */
   const ask = useCallback(
     async <T,>(
+      wallet: Wallet,
       words: string,
-      kind: { exact: boolean; quantumSafe: boolean },
-      sign: (wallet: Wallet) => Promise<T>,
+      sign: () => Promise<T>,
       { advice, signal }: SigningOptions = {},
+      { exact = true, both = false } = {},
     ): Promise<T> => {
-      const wallet = current();
-      if (!wallet) throw new WalletError("not-installed", "Connect a wallet first.");
       const test = wallet.kind === "test";
       let press = () => {};
       let cancel = () => {};
@@ -80,10 +82,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         if (signal?.aborted) late();
         signal?.addEventListener("abort", late, { once: true });
       });
-      setSigning({ wallet, words, ...kind, advice, onSign: test ? press : null, onCancel: cancel });
+      const onSign = test ? press : null;
+      setSigning({ wallet, words, exact, both, advice, onSign, onCancel: cancel });
       try {
-        const signed = test ? pressed.then(() => sign(wallet)) : sign(wallet);
-        return await Promise.race([signed, cancelled]);
+        return await Promise.race([test ? pressed.then(sign) : sign(), cancelled]);
       } finally {
         setSigning(null);
       }
@@ -91,36 +93,37 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const account = useMemo<Account>(
-    () => ({
+  const account = useMemo<Account>(() => {
+    /** Has a wallet sign words exactly as it shows them. */
+    const asker =
+      (wallet: Wallet, options: SigningOptions, both = false): Ask =>
+      (words, advice) =>
+        ask(
+          wallet,
+          words,
+          () => wallet.signMessage(words),
+          { ...options, ...(advice !== null && { advice }) },
+          { both },
+        );
+    return {
       connect: (why = {}) => setConnecting(why),
       signAnswer: async (text, key, options) => {
-        const wallet = current();
-        // Said before the window opens, because pressing the button there couldn't help.
-        if (wallet) await signerFor(wallet, key);
-        const kind = { exact: true, quantumSafe: key.tag === "MlDsa65" };
-        return ask(text, kind, async (wallet) => (await signerFor(wallet, key))(text), options);
+        const wallet = connected();
+        const askForAnswer = asker(wallet, options, key.tag === "Hybrid");
+        return signWith(wallet, key, text, asker(wallet, options), askForAnswer);
       },
-      signJoin: (text, options) =>
-        ask(
-          text,
-          { exact: true, quantumSafe: current()?.quantumSafe !== undefined },
-          async (wallet) => ({
-            signature: await wallet.signMessage(text),
-            quantumSafe: (await wallet.quantumSafe?.sign(text)) ?? null,
-          }),
-          options,
-        ),
-      signTransaction: (transaction, words, options) =>
-        ask(
-          words,
-          { exact: false, quantumSafe: false },
-          (wallet) => wallet.signTransaction(transaction),
-          options,
-        ),
-    }),
-    [ask],
-  );
+      signJoin: async (text, options) => asker(connected(), options)(text, null),
+      makeQuantumSafeKey: async () => {
+        const wallet = connected();
+        return quantumSafeKeyOf(wallet, asker(wallet, {}), true);
+      },
+      signTransaction: async (transaction, words, options) => {
+        const wallet = connected();
+        const sign = () => wallet.signTransaction(transaction);
+        return ask(wallet, words, sign, options, { exact: false });
+      },
+    };
+  }, [ask]);
 
   return (
     <AccountContext value={account}>
@@ -129,4 +132,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       {signing && <SignDialog request={signing} />}
     </AccountContext>
   );
+}
+
+function connected(): Wallet {
+  const wallet = current();
+  if (!wallet) throw new WalletError("not-installed", "Connect a wallet first.");
+  return wallet;
 }

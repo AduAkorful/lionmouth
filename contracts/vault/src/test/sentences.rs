@@ -243,9 +243,10 @@ struct ExampleSigner {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct ExampleKey {
-    kind: std::string::String,
-    value: std::string::String,
+    ordinary: std::string::String,
+    quantum_safe: Option<std::string::String>,
 }
 
 impl Changed {
@@ -253,13 +254,14 @@ impl Changed {
         let text = |text: &str| String::from_str(env, text);
         let address = |address: &str| Address::from_str(env, address);
         let signer = |signer: &ExampleSigner| {
-            let key = BytesN::from_array(env, &hex(&signer.key.value));
+            let key = |key: &str| BytesN::from_array(env, &hex(key));
+            let ordinary = key(&signer.key.ordinary);
             Signer {
                 name: text(&signer.name),
                 wallet: address(&signer.wallet),
-                key: match signer.key.kind.as_str() {
-                    "ed25519" => Key::Ed25519(key),
-                    _ => Key::MlDsa65(key),
+                key: match &signer.key.quantum_safe {
+                    Some(quantum_safe) => Key::Hybrid(ordinary, key(quantum_safe)),
+                    None => Key::Ed25519(ordinary),
                 },
             }
         };

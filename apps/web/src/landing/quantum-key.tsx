@@ -7,39 +7,50 @@ import { Button } from "../ui/button.tsx";
 import { Hint } from "../ui/hint.tsx";
 import { load } from "../wallet/load.ts";
 
-const [REAL, CHANGED] = ["5,000", "50,000"];
-const [BEFORE, AFTER] = ["Invoice 1042: pay Acme ", " USDC."];
-const sentence = (amount: string) => BEFORE + amount + AFTER;
+const SENTENCE = "Invoice 1042: pay Acme 5,000 USDC.";
 
 interface Signed {
+  /** The quantum-safe key and its signature. */
   publicKey: Uint8Array;
   bytes: Uint8Array;
-  /** Whether the signature is one of these words. */
-  fits: (words: string) => boolean;
+  /** Whether a multisig would take both signatures, or the wallet's alone. */
+  counts: { both: boolean; one: boolean };
 }
 
-/** Makes a real key and signs with it. The code for that is only fetched once someone wants to. */
-async function sign(words: string): Promise<Signed> {
-  const { quantumSafePair, hasSigned } = await load(import("../wallet/library.ts"));
-  const { key, sign } = quantumSafePair(crypto.getRandomValues(new Uint8Array(32)));
-  const signature = sign(words);
-  const [publicKey, bytes] = signature.values as [Uint8Array, Uint8Array];
-  return { publicKey, bytes, fits: (words) => hasSigned(key, words, signature) };
+/**
+ * Does what joining and answering do, with a wallet that is thrown away. The code for that is only
+ * fetched once someone wants to.
+ */
+async function sign(): Promise<Signed> {
+  const { hasSigned, hybridKey, KEY_SENTENCE, Keypair, quantumSafeKey, signedByBoth } = await load(
+    import("../wallet/library.ts"),
+  );
+  const wallet = Keypair.random();
+  const own = quantumSafeKey(wallet.signMessage(KEY_SENTENCE));
+  const known = hybridKey(wallet.publicKey(), own.fingerprint);
+  const ordinary = wallet.signMessage(SENTENCE);
+  return {
+    publicKey: own.publicKey,
+    bytes: own.sign(SENTENCE),
+    counts: {
+      both: hasSigned(known, SENTENCE, signedByBoth(ordinary, own, SENTENCE)),
+      one: hasSigned(known, SENTENCE, { tag: "Ed25519", values: [ordinary] }),
+    },
+  };
 }
 
-/** Lets a visitor sign with a quantum-safe key, and see what happens if the words change after that. */
+/** Lets a visitor sign with both keys, and see what happens if only the ordinary signature is there. */
 export function QuantumKey() {
   const [signed, setSigned] = useState<Signed | null>(null);
-  const [changed, setChanged] = useState(false);
+  const [alone, setAlone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const amount = changed ? CHANGED : REAL;
 
   const start = async () => {
     setBusy(true);
     setProblem(null);
     try {
-      setSigned(await sign(sentence(REAL)));
+      setSigned(await sign());
     } catch (error) {
       setProblem(reasonOf(error));
     } finally {
@@ -50,22 +61,21 @@ export function QuantumKey() {
   return (
     <section className="quantum" id="quantum">
       <div>
-        <h2>Sign with a quantum-safe key</h2>
+        <h2>
+          <span className="whole-words">Quantum-safe</span> with the wallet you have
+        </h2>
         <p>
-          Answer with ML-DSA-65, and the multisig checks it on Stellar. Only our test wallets have
-          such keys so far.
+          Your wallet signs one sentence, and that makes your ML-DSA-65 key. There is nothing to
+          install or back up. Every answer then needs both signatures, and the multisig checks them
+          on Stellar.
         </p>
       </div>
       <div>
-        <blockquote>
-          {BEFORE}
-          {changed ? <mark>{amount}</mark> : amount}
-          {AFTER}
-        </blockquote>
+        <blockquote>{SENTENCE}</blockquote>
         {!signed ? (
           <>
             <Button className="btn" busy={busy} onClick={() => void start()}>
-              {busy ? "Signing" : "Make a key and sign this"}
+              {busy ? "Signing" : "Try it with a throwaway wallet"}
             </Button>
             <Hint busy={busy ? "Making the key in your browser." : null}>{problem}</Hint>
           </>
@@ -73,25 +83,23 @@ export function QuantumKey() {
           <>
             <table className="lines sizes" aria-label="What was made in your browser">
               <tbody>
-                <Size name="Your key" bytes={signed.publicKey} ordinary={32} />
-                <Size name="Your signature" bytes={signed.bytes} ordinary={64} />
+                <Size name="Quantum-safe key" bytes={signed.publicKey} ordinary={32} />
+                <Size name="Its signature" bytes={signed.bytes} ordinary={64} />
               </tbody>
             </table>
             <label className="pick lone">
               <input
                 type="checkbox"
-                checked={changed}
-                onChange={(event) => setChanged(event.target.checked)}
+                checked={alone}
+                onChange={(event) => setAlone(event.target.checked)}
               />
-              <span>
-                Change {REAL} to {CHANGED} after signing
-              </span>
+              <span>Leave out the quantum-safe signature</span>
             </label>
-            <p className={changed ? "note bad" : "note"} role="status">
+            <p className={alone ? "note bad" : "note"} role="status">
               <span>
-                {signed.fits(sentence(amount))
-                  ? "The signature fits these words."
-                  : "The signature doesn't fit any more, so the multisig would refuse it."}
+                {(alone ? signed.counts.one : signed.counts.both)
+                  ? "The multisig takes this answer."
+                  : "The multisig refuses it. The wallet's signature alone isn't enough, even if it is genuine."}
               </span>
             </p>
             <Link href="/new" className="link">

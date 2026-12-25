@@ -102,11 +102,21 @@ describe("comparing a vault's page with the vault", () => {
     ["the wait", { wait: 60 }, /wait/],
     ["a contract", { contracts: [{ name: "Pool", address: contract(9) }] }, /contracts/],
     [
+      "the ordinary half of a signer's key",
+      {
+        signers: view().signers.map((signer) => ({
+          ...signer,
+          key: { ...signer.key, ordinary: "ab".repeat(32) },
+        })),
+      },
+      /key/,
+    ],
+    [
       "the kind of a signer's key",
       {
         signers: view().signers.map((signer) => ({
           ...signer,
-          key: { ...signer.key, kind: "ml-dsa-65" },
+          key: { ...signer.key, quantumSafe: "ab".repeat(32) },
         })),
       },
       /key/,

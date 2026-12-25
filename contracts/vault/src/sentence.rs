@@ -167,16 +167,19 @@ fn push_needed(out: &mut Bytes, needed: u32) {
     out.extend_from_slice(b" answers must match");
 }
 
-/// The key a new signer answers with follows their wallet, unless its address already spells it out.
+/// The keys a new signer answers with follow their wallet. An ordinary one is left out if the address
+/// already spells it out.
 fn push_signer(env: &Env, out: &mut Bytes, signer: &Signer) {
     push_place(out, &signer.name, &signer.wallet);
-    let (kind, key): (&[u8], _) = match &signer.key {
-        Key::Ed25519(key) if is_own_key(env, &signer.wallet, key) => return,
-        Key::Ed25519(key) => (b", key ", key),
-        Key::MlDsa65(key) => (b", quantum-safe key ", key),
-    };
-    out.extend_from_slice(kind);
-    push_hex(out, &key.to_array());
+    let (Key::Ed25519(ordinary) | Key::Hybrid(ordinary, _)) = &signer.key;
+    if !is_own_key(env, &signer.wallet, ordinary) {
+        out.extend_from_slice(b", key ");
+        push_hex(out, &ordinary.to_array());
+    }
+    if let Key::Hybrid(_, quantum_safe) = &signer.key {
+        out.extend_from_slice(b", quantum-safe key ");
+        push_hex(out, &quantum_safe.to_array());
+    }
 }
 
 /// Whether an account's address was made from this key.

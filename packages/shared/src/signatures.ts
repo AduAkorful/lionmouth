@@ -1,50 +1,35 @@
-/** Signs with both kinds of key, and checks what they signed. */
+/** Checks and writes down what signers signed. */
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
-import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 
-import { quantumSafeKey } from "./keys.js";
-import { hashSentence } from "./sentence.js";
+import { fitsKey, type QuantumSafeKey } from "./quantum.js";
 import type { Key, Signature } from "./vault/index.js";
-
-/** The bytes in a quantum-safe key and in its signature, as the standard for ML-DSA-65 sets them. */
-export const QUANTUM_SAFE = {
-  key: ml_dsa65.lengths.publicKey!,
-  signature: ml_dsa65.lengths.signature!,
-} as const;
 
 /**
  * Whether a signature of a sentence is by this key. Both kinds of key sign the same hash, which is the
  * one that SEP-53 describes.
  */
 export function hasSigned(key: Key, sentence: string, signature: Signature): boolean {
-  if (key.tag === "Ed25519" && signature.tag === "Ed25519") {
-    if (signature.values[0].length !== 64) return false;
-    const account = StrKey.encodeEd25519PublicKey(key.values[0]);
-    return Keypair.fromPublicKey(account).verifyMessage(sentence, signature.values[0]);
+  if (key.tag !== signature.tag) return false;
+  const account = StrKey.encodeEd25519PublicKey(key.values[0]);
+  const [ordinary] = signature.values;
+  if (ordinary.length !== 64 || !Keypair.fromPublicKey(account).verifyMessage(sentence, ordinary)) {
+    return false;
   }
-  if (key.tag !== "MlDsa65" || signature.tag !== "MlDsa65") return false;
-  const [publicKey, signed] = signature.values;
+  if (key.tag === "Ed25519" || signature.tag === "Ed25519") return true;
+  const [, publicKey, quantumSafe] = signature.values;
   return (
-    publicKey.length === QUANTUM_SAFE.key &&
-    signed.length === QUANTUM_SAFE.signature &&
-    bytesToHex(sha256(publicKey)) === bytesToHex(key.values[0]) &&
-    ml_dsa65.verify(signed, hashSentence(sentence), publicKey)
+    bytesToHex(sha256(publicKey)) === bytesToHex(key.values[1]) &&
+    fitsKey({ publicKey, signature: quantumSafe }, sentence)
   );
 }
 
-/** A quantum-safe key pair made from 32 random bytes. The same bytes always give the same pair. */
-export function quantumSafePair(seed: Uint8Array): {
-  key: Key;
-  sign(sentence: string): Signature;
-} {
-  const { publicKey, secretKey } = ml_dsa65.keygen(seed);
-  return {
-    key: quantumSafeKey(publicKey),
-    sign: (sentence) => ({
-      tag: "MlDsa65",
-      values: [publicKey, ml_dsa65.sign(hashSentence(sentence), secretKey)],
-    }),
-  };
+/** A wallet's signature of a sentence, and that of the quantum-safe key next to it. */
+export function signedByBoth(
+  ordinary: Uint8Array,
+  quantumSafe: QuantumSafeKey,
+  sentence: string,
+): Signature {
+  return { tag: "Hybrid", values: [ordinary, quantumSafe.publicKey, quantumSafe.sign(sentence)] };
 }

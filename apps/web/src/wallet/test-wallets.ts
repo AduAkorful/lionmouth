@@ -8,7 +8,6 @@
 import { ASSETS } from "@lionmouth/shared";
 import { Networks } from "@stellar/stellar-sdk";
 
-import { fromHex, toHex } from "../data/hex.ts";
 import { fund, send, writeAccept } from "../data/stellar.ts";
 import { WalletError } from "./error.ts";
 import { load } from "./load.ts";
@@ -23,8 +22,6 @@ interface Kept {
   name: string;
   address: string;
   secret: string;
-  /** What its quantum-safe key is made from, in hex, if it has one. */
-  seed?: string;
 }
 
 const kept = slot("localStorage", "lionmouth.test-wallets");
@@ -41,11 +38,8 @@ function read(): Kept[] {
 
 function isKept(value: unknown): value is Kept {
   if (typeof value !== "object" || value === null) return false;
-  const { name, address, secret, seed } = value as Record<string, unknown>;
-  return (
-    [name, address, secret].every((field) => typeof field === "string") &&
-    (seed === undefined || (typeof seed === "string" && /^[0-9a-f]{64}$/.test(seed)))
-  );
+  const { name, address, secret } = value as Record<string, unknown>;
+  return [name, address, secret].every((field) => typeof field === "string");
 }
 
 /** The ones made in this browser, oldest first. */
@@ -62,21 +56,13 @@ export function find(address: string): Wallet | null {
   return wallet;
 }
 
-/**
- * Makes a key, and a quantum-safe one if that is wanted, and asks Friendbot to put test XLM in its
- * account. Nothing is kept if that fails.
- */
-export async function make(name: string, quantumSafe: boolean): Promise<Wallet> {
+/** Makes a key, and asks Friendbot to put test XLM in its account. Nothing is kept if that fails. */
+export async function make(name: string): Promise<Wallet> {
   const { Keypair } = await library();
   const key = Keypair.random();
   const address = key.publicKey();
   await fund(address);
-  const entry: Kept = {
-    name,
-    address,
-    secret: key.secret(),
-    ...(quantumSafe && { seed: toHex(crypto.getRandomValues(new Uint8Array(32))) }),
-  };
+  const entry: Kept = { name, address, secret: key.secret() };
   kept.write(JSON.stringify([...read(), entry]));
   return find(address) ?? open(entry);
 }
@@ -107,30 +93,18 @@ export function remove(address: string): void {
   kept.write(JSON.stringify(read().filter((entry) => entry.address !== address)));
 }
 
-function open({ name, address, seed }: Kept): Wallet {
+function open({ name, address }: Kept): Wallet {
   /** Reads the key again each time, so a wallet that was removed can't sign any more. */
-  const stored = () => {
+  const key = async () => {
+    const { Keypair } = await library();
     const entry = read().find((entry) => entry.address === address);
     if (!entry) {
       throw new WalletError("failed", `${name} was removed from this browser. Use another wallet.`);
     }
-    return entry;
+    return Keypair.fromSecret(entry.secret);
   };
-  const key = async () => (await library()).Keypair.fromSecret(stored().secret);
-  const pair = async (seed: string) => (await library()).quantumSafePair(fromHex(seed));
   return checked(
-    {
-      kind: TEST,
-      label: "Test wallet",
-      name,
-      address,
-      ...(seed && {
-        quantumSafe: {
-          key: async () => (await pair(seed)).key,
-          sign: async (text) => (await pair(stored().seed ?? "")).sign(text),
-        },
-      }),
-    },
+    { kind: TEST, label: "Test wallet", name, address, isSteady: true },
     {
       signMessage: async (text) => (await key()).signMessage(text),
       async signTransaction(xdr) {

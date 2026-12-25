@@ -67,7 +67,10 @@ describe("a wallet on a phone", () => {
     const { phone, connecting } = await pair(page);
     const wallet = await connecting;
 
-    expect(wallet).toMatchObject({ kind: "phone", label: "Varial", address: ama.publicKey() });
+    // We don't know how the wallet on a phone signs, whatever it calls itself.
+    expect(wallet).toMatchObject({
+      ...{ kind: "phone", label: "Varial", address: ama.publicKey(), isSteady: false },
+    });
     expect(wallet.app).toBeUndefined();
     expect(page.current()).toBe(wallet);
     expect(phone.askedBy).toEqual(["Lionmouth"]);

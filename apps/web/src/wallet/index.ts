@@ -3,6 +3,7 @@
  */
 import * as extensions from "./extensions.ts";
 import * as phones from "./phones.ts";
+import { forgetKey } from "./quantum.ts";
 import { slot } from "./slot.ts";
 import * as tests from "./test-wallets.ts";
 import type { Wallet } from "./wallet.ts";
@@ -10,7 +11,8 @@ import type { Wallet } from "./wallet.ts";
 export { WalletError, type WalletErrorCode } from "./error.ts";
 export type { WalletOption } from "./extensions.ts";
 export type { Pairing } from "./phones.ts";
-export { signerFor, type Wallet } from "./wallet.ts";
+export { type Ask, madeKey, quantumSafeKeyOf, signWith } from "./quantum.ts";
+export type { Wallet } from "./wallet.ts";
 
 /**
  * A new tab starts with the wallet that was used last, and then keeps its own. So someone can play
@@ -59,16 +61,19 @@ export function backToPhone(address: string): Wallet {
 }
 
 /** Makes a wallet with a new key and test XLM, and switches to it. It takes a few seconds. */
-export async function makeTestWallet(name: string, quantumSafe = false): Promise<Wallet> {
-  return choose(await tests.make(name, quantumSafe));
+export async function makeTestWallet(name: string): Promise<Wallet> {
+  return choose(await tests.make(name));
 }
 
 /** The same without switching to it, for someone who isn't a signer yet. */
 export async function makeSpareWallet(name: string): Promise<{ name: string; address: string }> {
-  const { address } = await tests.make(name, false);
+  const { address } = await tests.make(name);
   changed();
   return { name, address };
 }
+
+/** The test wallet with this address, or null if this browser has none. Nobody switches to it. */
+export const findTestWallet = tests.find;
 
 /** Switches to a test wallet made earlier. This isn't a React hook, whatever its name suggests. */
 export function useTestWallet(address: string): Wallet {
@@ -84,6 +89,7 @@ export const makeTestPayee = tests.makePayee;
 export function removeTestWallet(address: string): void {
   const isCurrent = current()?.address === address;
   tests.remove(address);
+  forgetKey(address);
   if (isCurrent) disconnect();
   else changed();
 }
@@ -107,6 +113,7 @@ export function current(): Wallet | null {
 export function disconnect(): void {
   const wallet = current();
   if (wallet?.kind === phones.PHONE) phones.forget(wallet.address);
+  if (wallet) forgetKey(wallet.address);
   chosen.write(null);
   latest.write(null);
   changed();

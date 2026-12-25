@@ -1,7 +1,5 @@
-import type { Key, Signature } from "@lionmouth/shared";
 import { Networks } from "@stellar/stellar-sdk";
 
-import { toHex } from "../data/hex.ts";
 import { WalletError } from "./error.ts";
 import { load } from "./load.ts";
 import { readSignature } from "./signature.ts";
@@ -17,39 +15,15 @@ export interface Wallet {
   name?: string;
   /** A link that opens the wallet's app, if it is on the phone that shows this page. */
   app?: string;
+  /**
+   * Whether we know that it signs the same words in the same way each time. The standard says so, but
+   * not every wallet shows its code.
+   */
+  isSteady: boolean;
   /** Signs some words as SEP-53 describes. The 64 bytes are already checked against the address. */
   signMessage(text: string): Promise<Uint8Array>;
   /** Signs a transaction for the test network and returns it with the signature, both as base64. */
   signTransaction(xdr: string): Promise<string>;
-  /** A second key, for answers only. No extension has one yet, so only test wallets can. */
-  quantumSafe?: QuantumSafe;
-}
-
-/** A key that a quantum computer couldn't work out from what is public about it. */
-export interface QuantumSafe {
-  key(): Promise<Key>;
-  sign(text: string): Promise<Signature>;
-}
-
-/**
- * Signs some words with the key a vault knows this signer by. Throws before the wallet is asked if it
- * doesn't have that key.
- */
-export async function signerFor(
-  wallet: Wallet,
-  key: Key,
-): Promise<(text: string) => Promise<Signature>> {
-  if (key.tag === "Ed25519") {
-    return async (text) => ({ tag: "Ed25519", values: [await wallet.signMessage(text)] });
-  }
-  const { quantumSafe } = wallet;
-  if (!quantumSafe || toHex((await quantumSafe.key()).values[0]) !== toHex(key.values[0])) {
-    throw new WalletError(
-      "failed",
-      "The multisig knows you by a quantum-safe key that this wallet doesn't have. Use the one you joined with.",
-    );
-  }
-  return (text) => quantumSafe.sign(text);
 }
 
 /** The same work before anyone has checked it. */

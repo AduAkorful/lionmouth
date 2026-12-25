@@ -15,7 +15,7 @@ import { SignedWithBoth } from "./signed-with-both.tsx";
 import { StopButton } from "./stop-button.tsx";
 import { type Tally, tallyOf } from "./tally.ts";
 import { useVaultHere } from "./vault-context.tsx";
-import { changedAt, isDone, isWaiting, linkToVault } from "./words.ts";
+import { changedAt, isWaiting, linkToVault, proofOf } from "./words.ts";
 
 /** Within this long, the page counts down to it. */
 const SOON = 86_400;
@@ -26,9 +26,7 @@ export function ResultScreen({ question }: { question: QuestionView }) {
   const now = useNow();
   const tally = tallyOf(question, people);
   const { status } = question;
-  const made = question.history.find(({ kind }) => isDone(kind));
-  const last = question.history.at(-1);
-  const proof = made ?? (status === "asked" ? undefined : last);
+  const proof = status === "asked" ? undefined : proofOf(question);
   const stoppable = status === "waiting" && me !== null;
   const until = question.waitsUntil ?? now;
   const counting = isWaiting(question, now) && until - now < SOON;
@@ -103,7 +101,7 @@ export function ResultScreen({ question }: { question: QuestionView }) {
             {proof && (
               <a
                 className={status === "done" ? "btn line" : "link"}
-                href={explorer.transaction(proof.transaction)}
+                href={explorer.transaction(proof)}
                 target="_blank"
                 rel="noreferrer"
               >

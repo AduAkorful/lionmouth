@@ -12,7 +12,15 @@ import {
   tallyOf,
   wasOpened,
 } from "../src/vault/tally.ts";
-import { cantAct, changedAt, isHeldUp, isWaiting, seatWords, tooFew } from "../src/vault/words.ts";
+import {
+  cantAct,
+  changedAt,
+  isHeldUp,
+  isWaiting,
+  proofOf,
+  seatWords,
+  tooFew,
+} from "../src/vault/words.ts";
 import { demoQuestion } from "../src/landing/demo-question.ts";
 
 const people = peopleOf(
@@ -193,6 +201,27 @@ describe("what can be done about a request", () => {
     const paid = { ...question, status: "done" as const };
     expect(changedAt({ ...paid, history: [step("waiting", 5), step("paid", 9)] })).toBe(9);
     expect(changedAt({ ...paid, history: [] })).toBe(1_000);
+    // The vault says that it is done a few seconds before anyone knows its transaction.
+    expect(changedAt({ ...paid, history: [step("waiting", 5)] }, 90_000)).toBe(90_000);
+  });
+
+  it("links to what settled it, and to nothing until that is known", () => {
+    const step = (kind: "sealed" | "waiting" | "paid" | "stopped", transaction: string) => ({
+      kind,
+      at: 5,
+      signer: null,
+      transaction,
+    });
+    const sealed = [step("sealed", "ama"), step("sealed", "esi")];
+    const paid = { ...question, status: "done" as const };
+    expect(proofOf({ ...paid, history: sealed })).toBeUndefined();
+    expect(proofOf({ ...paid, history: [...sealed, step("paid", "pay")] })).toBe("pay");
+
+    const waited = [...sealed, step("waiting", "opened")];
+    expect(proofOf({ ...question, status: "waiting", history: waited })).toBe("opened");
+    expect(proofOf({ ...question, status: "stopped", history: waited })).toBeUndefined();
+    expect(proofOf({ ...question, status: "expired", history: sealed })).toBe("esi");
+    expect(proofOf({ ...question, status: "called-off", history: [] })).toBeUndefined();
   });
 
   it("says that someone didn't sign once it is too late to", () => {

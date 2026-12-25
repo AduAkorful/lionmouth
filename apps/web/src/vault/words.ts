@@ -1,7 +1,12 @@
-import { type ChangeKind, formatAmount, type QuestionView } from "@lionmouth/shared";
+import {
+  type ChangeKind,
+  type ChangeView,
+  formatAmount,
+  type QuestionView,
+} from "@lionmouth/shared";
 
 import type { Person } from "../data/people.ts";
-import { timeOf } from "../data/time.ts";
+import { now, timeOf } from "../data/time.ts";
 import { nounOf } from "./action.ts";
 import { hasSealed, isLate, SEALING_GAP, standingOf, wasOpened } from "./tally.ts";
 
@@ -49,11 +54,26 @@ export const KEY_PATH = "/ask?about=key";
 export const linkToVault = (vault: string) => `${location.origin}/v/${vault}`;
 export const linkTo = (vault: string, question: number) => `${linkToVault(vault)}/q/${question}`;
 
+/** What made it what it is now. A payment can be known a few seconds before its transaction is. */
+const turnOf = ({ status, history }: QuestionView): ChangeView | undefined =>
+  history.filter(({ kind }) => (isDone(kind) ? "done" : kind) === status).at(-1);
+
 /** When it became what it is now. Stellar forgets after a week, and then the opening time is near it. */
-export const changedAt = ({ status, history, opensAt }: QuestionView): number =>
-  history.filter(({ kind }) => (isDone(kind) ? "done" : kind) === status).at(-1)?.at ??
+export function changedAt(question: QuestionView, at = now()): number {
+  const { status, history, opensAt } = question;
+  const known = turnOf(question)?.at;
+  if (known !== undefined) return known;
+  const last = history.at(-1);
   // Nothing says when a request was called off, and it may never have opened.
-  (status === "called-off" ? (history.at(-1)?.at ?? opensAt) : opensAt);
+  if (status === "called-off") return last?.at ?? opensAt;
+  // It waited until a moment ago, which can be days after it opened.
+  return last?.kind === "waiting" ? at : opensAt;
+}
+
+/** The transaction that shows how it ended. Time alone ends some, and then the last thing before it does. */
+export const proofOf = (question: QuestionView): string | undefined =>
+  (["expired", "called-off"].includes(question.status) ? question.history.at(-1) : turnOf(question))
+    ?.transaction;
 
 /** Whether the vault did what was asked for. */
 export const isDone = (kind: ChangeKind): boolean =>

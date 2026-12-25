@@ -8,7 +8,7 @@ The signers are Ama, Kofi and Esi, and two of the three must match. The answers 
 
 ## Run 1: a payment, a fooled signer, a hidden answer and a thief
 
-[`scripts/first-payment.ts`](../scripts/first-payment.ts) talks to the vault directly, without the backend.
+The signers use the vault directly, without the backend.
 
 **Vault:** [`CBFFKT4MXBWWCIRQZTI2HPSUTSGKGJWLT6B26MGQQBNHFWAHXDPNYLA5`](https://stellar.expert/explorer/testnet/contract/CBFFKT4MXBWWCIRQZTI2HPSUTSGKGJWLT6B26MGQQBNHFWAHXDPNYLA5), created in [c765bf5d](https://stellar.expert/explorer/testnet/tx/c765bf5d5274eaf86ee603489d7ac9a872d256e840436f4fde7e86f1162da7bc) and given 6,000 XLM of free test money in [ee3a432b](https://stellar.expert/explorer/testnet/tx/ee3a432b67f996db29c397ea1843f6e681305297b932b9a4d53b745880d65676).
 
@@ -58,7 +58,7 @@ The vault ended with exactly 1,000 XLM.
 
 ## Run 2: the signers run a contract
 
-[`scripts/first-call.ts`](../scripts/first-call.ts) also talks to the vault directly. The contract is [`contracts/example-pool`](../contracts/example-pool), a small lending pool in which every caller has a pool of its own. **Esi answers with two keys**: her wallet's, and a [quantum-safe one](architecture.md#quantum-safe-signers) made from her wallet's signature. The vault checks both signatures itself.
+The signers use the vault directly here as well. The contract is [`contracts/example-pool`](../contracts/example-pool), a small lending pool in which every caller has a pool of its own. **Esi answers with two keys**: her wallet's, and a [quantum-safe one](architecture.md#quantum-safe-signers) made from her wallet's signature. The vault checks both signatures itself.
 
 **Vault:** [`CCLK4EWNMAUAZYNOS5YRMGXGV7A2EINUAEJ7FJYURCNVLFDMDJQFL4BS`](https://stellar.expert/explorer/testnet/contract/CCLK4EWNMAUAZYNOS5YRMGXGV7A2EINUAEJ7FJYURCNVLFDMDJQFL4BS), created in [9bd7b30f](https://stellar.expert/explorer/testnet/tx/9bd7b30feacf19735fd9fb9e609ebe8b81f83e73fe161e06da375a685436f36d) and given 1,000 XLM in [d40acdff](https://stellar.expert/explorer/testnet/tx/d40acdff9cfea413c9262e8681d012b647f62c3212d61d637a2536212a533b7d).
 
@@ -77,7 +77,7 @@ The wallets sign the whole call in words. This is one of the sentences:
 
 ## Run 3: the backend, killed halfway
 
-[`scripts/backend-payment.ts`](../scripts/backend-payment.ts) starts the real backend and uses it over HTTP, as the app does. The signers only sign. The backend sends everything and pays the fees. Esi has a quantum-safe key here as well, and what isn't unanimous waits for a minute.
+Everything goes through the real backend over HTTP, as in the app. The signers only sign. The backend sends everything and pays the fees. Esi has a quantum-safe key here as well, and what isn't unanimous waits for a minute.
 
 **Vault:** [`CBNRXUMKO2G4TIY4SRJOXWEK742BOTX6HONDHPGGQMM66MOAC2BGZ4G7`](https://stellar.expert/explorer/testnet/contract/CBNRXUMKO2G4TIY4SRJOXWEK742BOTX6HONDHPGGQMM66MOAC2BGZ4G7). Each signer signed its terms before the backend created it. The backend also refused to let two people take one seat, to create the vault before everyone had joined, and to create it for anyone but its owner. When its owner asked for it twice at the same moment, there was still one vault.
 
@@ -101,9 +101,9 @@ The wallets sign the whole call in words. This is one of the sentences:
 
 The vault ended with exactly 600 XLM, and the signers' own balances didn't change at all.
 
-## Run 4: three people, three browsers
+## Run 4: three signers, three browsers
 
-[`scripts/app-payment.ts`](../scripts/app-payment.ts) uses the real app. Ama writes the terms of a vault with one payee and one contract, and shares the link. All three join, each in a browser of their own with a test wallet that the app makes. Esi's wallet makes a quantum-safe key as she joins, and signs every answer together with it. Ama creates the vault and adds 1,000 XLM. Then they ask for three payments and two calls, and Esi has a fake copy of two of the bills. For the deposit, each of them presses "Try it out" first, and lets the app correct how much money leaves.
+This run uses the real app. Ama writes the terms of a vault with one payee and one contract, and shares the link. All three join, each in a browser of their own with a test wallet that the app makes. Esi's wallet makes a quantum-safe key as she joins, and signs every answer together with it. Ama creates the vault and adds 1,000 XLM. Then they ask for three payments and two calls, and Esi has a fake copy of two of the bills. For the deposit, each of them presses "Try it out" first, and lets the app correct how much money leaves.
 
 **Vault:** [`CB6446QM6OMYQAW22KZQP42PYVQE7GA2UN42LPCUBN33SKXD5EV45QS3`](https://stellar.expert/explorer/testnet/contract/CB6446QM6OMYQAW22KZQP42PYVQE7GA2UN42LPCUBN33SKXD5EV45QS3)
 
@@ -119,7 +119,7 @@ The vault ended with exactly 250 XLM. Each browser compared its page with the va
 
 ## Run 5: the thief demo
 
-A script attacked one vault of the [thief demo](architecture.md#the-thief-demo) in all the ways the page offers, through the same requests the page makes. The backend plays Ama, Kofi and Esi.
+One vault of the [thief demo](architecture.md#the-thief-demo) was attacked in all the ways the page offers, through the same requests the page makes. The backend plays Ama, Kofi and Esi.
 
 **Vault:** [`CAOS6QDY7QHVWBT6LFMDBFXKV6ZOPYAH2OEIWYIDK3777OE2RZXTDPN4`](https://stellar.expert/explorer/testnet/contract/CAOS6QDY7QHVWBT6LFMDBFXKV6ZOPYAH2OEIWYIDK3777OE2RZXTDPN4), and the thief's wallet: [`GBMNGY6K4RCSD3TW3EEG5NEXBTSCXFMRABFAIIP377JECNRAXL7MYTMJ`](https://stellar.expert/explorer/testnet/account/GBMNGY6K4RCSD3TW3EEG5NEXBTSCXFMRABFAIIP377JECNRAXL7MYTMJ)
 
@@ -135,7 +135,7 @@ What Stellar refuses in a test run is never sent, so those two attempts have no 
 
 ## Run 6: a false signer, and changing who gets paid
 
-[`scripts/first-change.ts`](../scripts/first-change.ts) talks to the vault directly. A thief has Esi's key. Ama and Kofi want to pay someone new, and to give Esi's place to Yaw. This vault makes a change after a minute.
+The signers use the vault directly. A thief has Esi's key. Ama and Kofi want to pay someone new, and to give Esi's place to Yaw. This vault makes a change after a minute.
 
 **Vault:** [`CC2VSJOXEAKHKGJ3YK5BMVPFP6YWNBJ2QET4BSKQ3LKIM5XKPRJYQHRC`](https://stellar.expert/explorer/testnet/contract/CC2VSJOXEAKHKGJ3YK5BMVPFP6YWNBJ2QET4BSKQ3LKIM5XKPRJYQHRC), created in [ce3afcec](https://stellar.expert/explorer/testnet/tx/ce3afcecf8fffa81e1bb79cab5243cfeb9b030f72653a1cf80b737c91f4c8b1c) and given 1,000 XLM in [910c0d35](https://stellar.expert/explorer/testnet/tx/910c0d35c4910a50a837cf9ab82d9c711b4230234c8c1e06e5ca099bf060e3b0). At first it could only pay Acme.
 
@@ -163,7 +163,7 @@ The vault ended with exactly 750 XLM.
 
 ## Run 7: changing a vault in the app
 
-[`scripts/app-change.ts`](../scripts/app-change.ts) uses the real app, with four people in four browsers. Ama, Kofi and Esi make a vault that can only pay Acme. Yaw makes a test wallet and a quantum-safe key with it, and tells the others both codes. At the end Kofi asks for such a key with one button, and keeps the same wallet. Kofi's own answer is filled in, and the others type the key themselves.
+This run uses the real app, with four test wallets in four browsers. Ama, Kofi and Esi make a vault that can only pay Acme. Yaw makes a test wallet and a quantum-safe key with it, and tells the others both codes. At the end Kofi asks for such a key with one button, and keeps the same wallet. Kofi's own answer is filled in, and the others type the key themselves.
 
 **Vault:** [`CBOAZP7LHYUIUIHVGR3YY6FCY4NYUO7FSWZQDVP4A6BWSEXHLV67FWMB`](https://stellar.expert/explorer/testnet/contract/CBOAZP7LHYUIUIHVGR3YY6FCY4NYUO7FSWZQDVP4A6BWSEXHLV67FWMB)
 
@@ -180,7 +180,7 @@ After the signers changed, Esi's page no longer let her ask for anything. The pa
 
 ## Run 8: reminders on three devices
 
-[`scripts/app-reminders.ts`](../scripts/app-reminders.ts) uses the real app and the real way a reminder travels. Ama, Kofi and Esi each have a Chrome of their own and turn on reminders. The backend sends each one through Google's notification service to that Chrome, which shows it. The script reads what is shown.
+This run uses the real app and the real way a reminder travels. Ama, Kofi and Esi each have a Chrome of their own and turn on reminders. The backend sends each one through Google's notification service to that Chrome, which shows it.
 
 **Vault:** [`CCZLLKHMHQRIKYYZ5UND63HQWJMSWSC6K772GLTLXWJXYU353UDWBSTR`](https://stellar.expert/explorer/testnet/contract/CCZLLKHMHQRIKYYZ5UND63HQWJMSWSC6K772GLTLXWJXYU353UDWBSTR)
 
@@ -193,7 +193,7 @@ After the signers changed, Esi's page no longer let her ask for anything. The pa
 
 ## Run 9: two fire drills
 
-A [fire drill](architecture.md#fire-drills) is a request like any other, so the contract doesn't know that it is one. In the first, [`scripts/app-drill.ts`](../scripts/app-drill.ts) uses the real app: Ama checks her practice bill, Kofi doesn't, and Esi never answers. In the second everyone answers correctly, and Esi signs with both keys. That one ran from a changed copy of the script, which isn't in this repository.
+A [fire drill](architecture.md#fire-drills) is a request like any other, so the contract doesn't know that it is one. The first uses the real app: Ama checks her practice bill, Kofi doesn't, and Esi never answers. In the second everyone answers correctly, and Esi signs with both keys.
 
 | Vault | What they signed | Result | Transactions |
 |---|---|---|---|
@@ -204,7 +204,7 @@ After the first drill, someone who isn't a signer downloaded the records. They s
 
 ## Run 10: the hosted app
 
-The same as run 4, but on the app that anyone can open: https://lionmouth.vercel.app, with its backend on Render and its database at Turso. The script then talks to those instead of starting a backend of its own.
+The same as run 4, but on the app that anyone can open: https://lionmouth.vercel.app, with its backend on Render and its database at Turso.
 
 **Vault:** [`CCVGIX73UG2O2J7CUC2P3CLM544DFRQ3IMVMHLQZKGN3EUNUMGK72YJU`](https://stellar.expert/explorer/testnet/contract/CCVGIX73UG2O2J7CUC2P3CLM544DFRQ3IMVMHLQZKGN3EUNUMGK72YJU). The app shows it as [an example](https://lionmouth.vercel.app/v/CCVGIX73UG2O2J7CUC2P3CLM544DFRQ3IMVMHLQZKGN3EUNUMGK72YJU).
 

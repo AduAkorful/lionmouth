@@ -43,7 +43,7 @@ How it works, and what can go wrong, is in [docs/architecture.md](docs/architect
 
 ## See it on Stellar
 
-`pnpm testnet:app` plays three signers, each in their own browser. This multisig is from such a run on the hosted app: [`CCVGIX73UG2O2J7CUC2P3CLM544DFRQ3IMVMHLQZKGN3EUNUMGK72YJU`](https://stellar.expert/explorer/testnet/contract/CCVGIX73UG2O2J7CUC2P3CLM544DFRQ3IMVMHLQZKGN3EUNUMGK72YJU). You can also [open it in the app](https://lionmouth.vercel.app/v/CCVGIX73UG2O2J7CUC2P3CLM544DFRQ3IMVMHLQZKGN3EUNUMGK72YJU).
+This multisig was run on the hosted app, by three signers with test wallets, each in their own browser: [`CCVGIX73UG2O2J7CUC2P3CLM544DFRQ3IMVMHLQZKGN3EUNUMGK72YJU`](https://stellar.expert/explorer/testnet/contract/CCVGIX73UG2O2J7CUC2P3CLM544DFRQ3IMVMHLQZKGN3EUNUMGK72YJU). You can also [open it in the app](https://lionmouth.vercel.app/v/CCVGIX73UG2O2J7CUC2P3CLM544DFRQ3IMVMHLQZKGN3EUNUMGK72YJU).
 
 | What happened | Transaction |
 |---|---|

@@ -13,7 +13,7 @@
     "format": "prettier --write .",
     "check": "prettier --check . && pnpm --recursive run check",
     "test": "pnpm --recursive run test",
-    "generate": "stellar contract build --locked && pnpm --filter @lionmouth/shared run generate",
+    "generate": "stellar contract build --locked && pnpm --filter @lionmouth/shared run generate && prettier --write packages/shared/src/vault",
     "start": "pnpm run build && pnpm --filter @lionmouth/api run start",
     "testnet": "pnpm run build && pnpm --filter @lionmouth/scripts run first-payment",
     "testnet:call": "pnpm run build && pnpm --filter @lionmouth/scripts run first-call",

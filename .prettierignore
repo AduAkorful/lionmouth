@@ -1,5 +1,4 @@
 # Written by tools
-packages/shared/src/vault/
 pnpm-lock.yaml
 target/
 dist/

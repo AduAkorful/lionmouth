@@ -10,6 +10,7 @@ import { type KeptSetup, setups } from "../data/keep.ts";
 import { peopleIn, peopleOf } from "../data/people.ts";
 import { useSetup, useWalletVaults } from "../data/queries.ts";
 import { count, reasonOf, short } from "../data/words.ts";
+import { SpotTheFalse } from "../practice/spot-the-false.tsx";
 import { Header } from "../ui/header.tsx";
 import { Hint } from "../ui/hint.tsx";
 import { sized } from "../ui/money.tsx";
@@ -81,15 +82,14 @@ export function VaultsScreen() {
           ))}
         </section>
 
-        {/* The styles only show this when there isn't a single card above. */}
+        {/* The styles only show a "none" when there isn't a single card above. */}
         {wallet && mine.data && (
-          <section className="empty">
-            <h2>No multisigs yet</h2>
+          <div className="none">
             <p className="soft">
-              Create one and invite the other signers. If someone invited you, open the link they
-              sent.
+              You aren't in any yet. If someone invited you, open the link they sent.
             </p>
-          </section>
+            <SpotTheFalse />
+          </div>
         )}
         {!wallet && pending.length === 0 && <LookAround />}
         <OpenByAddress />

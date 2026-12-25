@@ -633,8 +633,14 @@ main > .how {
   grid-column: 1 / -1;
 }
 
-.vaults:not(:empty) + .empty {
+.vaults:empty,
+.vaults:not(:empty) ~ .none {
   display: none;
+}
+
+.top + .none,
+.vaults:empty + .none {
+  margin-top: 16px;
 }
 
 .empty {
@@ -1178,6 +1184,99 @@ a.item:hover b {
     align-items: center;
     gap: 32px;
     text-align: start;
+  }
+}
+
+/* Practice for whoever has nothing to sign: the ring on the left, and two papers to compare. */
+.spot {
+  display: grid;
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+  gap: 24px clamp(28px, 5vw, 72px);
+  align-items: center;
+  margin-top: 56px;
+}
+
+.spot .title {
+  grid-column: 1 / -1;
+}
+
+.spot .title p {
+  margin-top: 6px;
+}
+
+.spot .ring {
+  width: 100%;
+}
+
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 22px 24px;
+}
+
+.notes {
+  padding: 18px 22px;
+  border-radius: 4px;
+  background: var(--raised);
+}
+
+.notes p {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 7px;
+}
+
+.notes p + p {
+  border-top: 1px solid var(--line);
+}
+
+.desk p.address-text {
+  display: block;
+}
+
+/* Tight around the letters, so nothing moves when they light up. */
+.desk mark {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  border-radius: 2px;
+  background: var(--stop);
+  color: #17132e;
+}
+
+@media (forced-colors: active) {
+  .desk mark {
+    background: Mark;
+    color: MarkText;
+  }
+}
+
+.verdict {
+  align-self: center;
+  min-height: 2lh;
+  align-content: center;
+}
+
+.verdict.bad b {
+  color: var(--stop);
+}
+
+@media (max-width: 900px) {
+  .spot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .spot .ring {
+    width: 180px;
+    margin-inline: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .desk {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
   }
 }
 

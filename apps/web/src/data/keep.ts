@@ -96,6 +96,12 @@ export const standIns = {
     write(`stand-in.${vault}`, payee),
 };
 
+/** The most false and real bills someone told apart in a row, for practice. */
+export const practice = {
+  best: () => read<number>("practice", 0),
+  keep: (best: number) => write("practice", best),
+};
+
 /** Something typed into a form, kept until the tab is closed. */
 export const draft = {
   read<T>(key: string, otherwise: T): T {

@@ -292,6 +292,7 @@ apps/web/src
   thief/       robbing a demo vault
   setup/       writing a vault's terms, the invite, and joining
   vaults/      every vault of a wallet
+  practice/    telling false bills from real ones, for whoever has no vault yet
   vault/       one vault: requests, asking, answering, results, signers, its lists, rules, adding money
   calls/       a form for any function of any contract, and trying a call out
   reminders/   turning reminders on and off, their words, and the calendar entry
@@ -378,7 +379,7 @@ A drill is an ordinary request called "Fire drill". The contract knows nothing a
 - **Contract:** 131 tests, run on the source and on the compiled code that is on testnet, and 4 for the example pool. One plays five people making random calls at random times, changes to the vault among them, and compares it with a separate record of who signed what. Others let a hostile token, and a hostile contract the vault calls, attack it from inside.
 - **Shared library:** 334 tests, using a real key that drand has published. We also took 3,975 real calls from mainnet, and Rust and TypeScript put every one into the same words.
 - **Backend:** 391 tests.
-- **App:** 476 tests. They cover what it writes, checks and says, but not how it looks. For 5,192 made-up calls to 35 contracts on mainnet, its forms produced the same bytes as Stellar's own library.
+- **App:** 490 tests. They cover what it writes, checks and says, but not how it looks. For 5,192 made-up calls to 35 contracts on mainnet, its forms produced the same bytes as Stellar's own library.
 - **Do the tests notice?** We broke copies of the contract in 80 ways, such as skipping the signature check or letting a call take more money than it names, copies of the backend in 65, such as paying before the wait is over or creating a vault twice, what the thief demo says in 6, the reminders in 32, keeping the database at Turso and the app on Vercel in 21, fire drills and records in 31, and quantum-safe keys made by a wallet in 62, such as taking the wallet's signature alone or saying that someone signed with a key they got later. The tests now catch all 297. Of those 80, we tried 38 before calls were added, 14 after, 19 once a vault could be changed, and 9 once an answer could need both signatures.
 - **Screens:** four AI testers went through the app: as a newcomer, as a team, with a keyboard and a screen reader, and with bad input and lost connections. We fixed the 63 problems they found.
 - **Speed:** measured in Chrome set to act like a phone on slow 4G with a processor four times slower than our computer. The front page shows after about 1.4 seconds and the thief's first page after 1. A vault's page shows its top within a second, and is complete after 3.5 to 4. Taps and keys got their answer in at most 0.4 seconds.

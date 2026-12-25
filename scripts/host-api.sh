@@ -1,0 +1,52 @@
+#!/bin/sh
+# Puts the backend online for the first time: a free database at Turso, and a free server at Render that
+# runs what is on GitHub. It needs both of their command-line tools, signed in. After this, Render runs
+# every new version by itself as soon as it is pushed.
+set -eu
+
+name=lionmouth
+command -v turso >/dev/null || PATH="$HOME/.turso:$PATH"
+
+cd "$(dirname "$0")"
+if [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$(git rev-parse HEAD)" ]; then
+  echo "Render runs what is on GitHub, and that isn't what is here. Push main first." >&2
+  exit 1
+fi
+if render services --output json | grep -q "\"name\": *\"$name-api\""; then
+  echo "Render has $name-api already. It runs every new version by itself." >&2
+  exit 1
+fi
+
+# Ireland is the closest place Turso has to Render's servers in Frankfurt. An account that keeps its
+# databases somewhere else gets this one there too.
+if ! turso db show "$name" >/dev/null 2>&1; then
+  turso db create "$name" --location aws-eu-west-1 --wait 2>/dev/null ||
+    turso db create "$name" --wait
+fi
+# On lines of their own, because the script only stops for a command that fails if it stands alone.
+url=$(turso db show "$name" --url)
+token=$(turso db tokens create "$name")
+[ -n "$url" ] && [ -n "$token" ]
+
+# Render keeps the token. It is never shown, or written to a file here.
+render services create \
+  --type web_service \
+  --name "$name-api" \
+  --repo https://github.com/AduAkorful/lionmouth \
+  --branch main \
+  --region frankfurt \
+  --plan free \
+  --runtime node \
+  --build-command "pnpm install --frozen-lockfile --prod=false --filter @lionmouth/api... && pnpm --filter @lionmouth/shared build" \
+  --start-command "node --disable-warning=ExperimentalWarning apps/api/src/main.ts" \
+  --health-check-path /api/health \
+  --build-filter-path "apps/api/**" \
+  --build-filter-path "packages/shared/**" \
+  --build-filter-path pnpm-lock.yaml \
+  --build-filter-path .node-version \
+  --env-var "TURSO_DATABASE_URL=$url" \
+  --env-var "TURSO_AUTH_TOKEN=$token" \
+  --env-var VISITOR_HEADER=CF-Connecting-IP \
+  --confirm \
+  --output text >/dev/null
+echo "The backend is being built. It will be at https://$name-api.onrender.com/api/health"

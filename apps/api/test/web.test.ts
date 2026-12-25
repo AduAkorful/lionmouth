@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -166,5 +166,43 @@ describe("the app's own files", () => {
 
   it("does without the app if it isn't built", () => {
     expect(serveWeb(join(folder, "nowhere"))).toBeNull();
+  });
+});
+
+describe("Vercel, which serves the app when it is hosted there", () => {
+  interface Rules {
+    buildCommand: string;
+    rewrites: { source: string; destination: string }[];
+    headers: { source: string; headers: { key: string; value: string }[] }[];
+  }
+  const rules = JSON.parse(
+    readFileSync(new URL("../../../vercel.json", import.meta.url), "utf8"),
+  ) as Rules;
+  const backendAt = /VITE_API_URL=(https:\/\/\S+)/.exec(rules.buildCommand)![1]!;
+
+  it("allows a page exactly what this server allows it, and to reach the backend", async () => {
+    const phones = { projectId: "", relay: "wss://relay.walletconnect.org" };
+    const own = await createApp(backend, () => "someone", { web: serveWeb(web), phones }).request(
+      "/nothing.txt",
+    );
+    const expected = new Headers(own.headers);
+    expected.delete("Content-Type");
+    expected.set(
+      "Content-Security-Policy",
+      expected
+        .get("Content-Security-Policy")!
+        .replace("connect-src 'self'", `connect-src 'self' ${backendAt}`),
+    );
+    const everywhere = rules.headers.find(({ source }) => source === "/(.*)")!;
+    const theirs = new Headers(everywhere.headers.map(({ key, value }) => [key, value]));
+    expect([...theirs]).toEqual([...expected]);
+  });
+
+  it("asks the same backend ahead", () => {
+    const ahead = rules.headers.flatMap(({ headers }) =>
+      headers.filter(({ key }) => key === "Link").map(({ value }) => value),
+    );
+    expect(ahead).toHaveLength(3);
+    for (const link of ahead) expect(link).toContain(`<${backendAt}/api/`);
   });
 });

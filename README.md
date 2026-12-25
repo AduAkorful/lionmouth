@@ -63,6 +63,10 @@ A signer can turn on reminders after joining or answering, or in their account. 
 
 This works at http://localhost:8787 on your own computer, while the browser is running. Other devices need the app at an `https` address. iPhones and iPads also need two more things: the app on the home screen, and a `CONTACT` in `.env`, because Apple asks who is sending. Where a browser can't remind anyone, "Add to calendar" still works.
 
+### Hosting
+
+The app can run on Vercel, the backend on Render and its database at Turso, all on their free plans. [docs/hosting.md](docs/hosting.md) says how.
+
 ### Tests
 
 Test the contract:
@@ -144,7 +148,7 @@ pnpm testnet:app-reminders
 | `packages/shared` | The TypeScript library. `src/vault` is generated from the contract with `pnpm generate` |
 | `scripts` | The testnet runs |
 | `tests/vectors` | Example sentences that Rust and TypeScript must both reproduce exactly |
-| `docs` | The design, and the evidence |
+| `docs` | The design, the evidence, and how to host it |
 
 ## Licence
 

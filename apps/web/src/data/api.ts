@@ -28,6 +28,9 @@ export class ApiError extends Error {
   }
 }
 
+/** The backend serves the app itself, unless the app was built to be hosted somewhere else. */
+export const API = `${import.meta.env.VITE_API_URL ?? ""}/api`;
+
 const OFFLINE = "Lionmouth's server can't be reached. Check your connection and try again.";
 
 let isFirst = true;
@@ -45,7 +48,7 @@ function ageOf(url: string): number {
 }
 
 async function call<T>(method: string, path: string, body?: unknown, code?: string): Promise<T> {
-  const url = `/api${path}`;
+  const url = `${API}${path}`;
   const age = ageOf(url);
   const reply = await fetch(url, {
     method,

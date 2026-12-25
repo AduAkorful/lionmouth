@@ -6,6 +6,7 @@
  * - Each page has its styles in it, and names every other file it needs at the start. The browser would
  *   otherwise find out one by one.
  * - Everything is compressed here once, and much smaller than a server could do it for each visitor.
+ *   Vercel does that by itself.
  */
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -55,6 +56,7 @@ export function pages(): Plugin {
   /** The files each page needs at the start. */
   const needed = new Map<string, string[]>();
   let font = "";
+  let backend = "";
 
   return {
     name: "lionmouth:pages",
@@ -62,6 +64,7 @@ export function pages(): Plugin {
     configResolved(config) {
       root = config.root;
       folder = join(root, config.build.outDir);
+      backend = String(config.env["VITE_API_URL"] ?? "");
     },
     generateBundle(_, bundle) {
       font = Object.keys(bundle).find((name) => FONT.test(name)) ?? this.error("No font.");
@@ -88,6 +91,8 @@ export function pages(): Plugin {
       const drawn = await drawAll(root);
       for (const { file, path, whole, title } of PAGES) {
         const preloads = [
+          // Every page but the front page and the thief's first one asks the backend something at once.
+          ...(backend && !whole ? [`<link rel="preconnect" crossorigin href="${backend}" />`] : []),
           `<link rel="preload" as="font" type="font/woff2" crossorigin href="/${font}" />`,
           ...needed
             .get(file)!
@@ -104,7 +109,7 @@ export function pages(): Plugin {
         ]);
         await writeFile(join(folder, file), page);
       }
-      await compress(folder);
+      if (!process.env["VERCEL"]) await compress(folder);
     },
   };
 }

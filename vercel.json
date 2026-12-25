@@ -1,0 +1,112 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm --filter @lionmouth/shared build && VITE_API_URL=https://lionmouth-api.onrender.com pnpm --filter @lionmouth/web build",
+  "outputDirectory": "apps/web/dist",
+  "rewrites": [
+    {
+      "source": "/thief",
+      "destination": "/thief.html"
+    },
+    {
+      "source": "/thief/(.*)",
+      "destination": "/game.html"
+    },
+    {
+      "source": "/((?!.*\\.[^/]*$).*)",
+      "destination": "/app.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://lionmouth-api.onrender.com https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org https://friendbot.stellar.org https://api.drand.sh wss://relay.walletconnect.org https://verify.walletconnect.org; frame-src https://verify.walletconnect.org; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin-allow-popups"
+        },
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Origin-Agent-Cluster",
+          "value": "?1"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=15552000"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-DNS-Prefetch-Control",
+          "value": "off"
+        },
+        {
+          "key": "X-Download-Options",
+          "value": "noopen"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-Permitted-Cross-Domain-Policies",
+          "value": "none"
+        },
+        {
+          "key": "X-XSS-Protection",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/v/:vault(C[A-Z2-7]{55})/:rest*",
+      "headers": [
+        {
+          "key": "Link",
+          "value": "<https://lionmouth-api.onrender.com/api/vaults/:vault>; rel=preload; as=fetch; crossorigin"
+        }
+      ]
+    },
+    {
+      "source": "/join/:setup([0-9a-f]{32})",
+      "headers": [
+        {
+          "key": "Link",
+          "value": "<https://lionmouth-api.onrender.com/api/setups/:setup>; rel=preload; as=fetch; crossorigin"
+        }
+      ]
+    },
+    {
+      "source": "/thief/:game([0-9a-f]{32})",
+      "headers": [
+        {
+          "key": "Link",
+          "value": "<https://lionmouth-api.onrender.com/api/thief/:game>; rel=preload; as=fetch; crossorigin"
+        }
+      ]
+    }
+  ]
+}

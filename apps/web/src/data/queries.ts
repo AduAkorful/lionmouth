@@ -2,7 +2,7 @@ import type { GameView, SetupView, VaultView } from "@lionmouth/shared";
 import { QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 
-import { api, ApiError, flawIn } from "./api.ts";
+import { API, api, ApiError, flawIn } from "./api.ts";
 
 export const queries = new QueryClient({
   defaultOptions: {
@@ -46,7 +46,7 @@ export function useVault(id: string) {
       setOffline(false);
     };
     const listen = () => {
-      source = new EventSource(`/api/vaults/${id}/live`);
+      source = new EventSource(`${API}/vaults/${id}/live`);
       source.addEventListener("open", heard);
       source.addEventListener("vault", (event) => {
         const vault = JSON.parse(event.data as string) as VaultView;

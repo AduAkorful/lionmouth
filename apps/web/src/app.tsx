@@ -2,7 +2,7 @@ import { Suspense, useEffect } from "react";
 import { Route, Switch } from "wouter";
 
 import { StageProvider } from "./rings/stage-context.tsx";
-import { Inside, Landing, screenAt, Thief } from "./screens.ts";
+import { HowItWorks, Inside, Landing, screenAt, Thief } from "./screens.ts";
 import { ErrorBoundary } from "./ui/error-boundary.tsx";
 
 export function App() {
@@ -13,6 +13,7 @@ export function App() {
         <Suspense fallback={<p className="loading">Loading</p>}>
           <Switch>
             <Route path="/" component={Landing} />
+            <Route path="/how-it-works" component={HowItWorks} />
             <Route path="/thief/:game?" component={Thief} />
             <Route component={Inside} />
           </Switch>

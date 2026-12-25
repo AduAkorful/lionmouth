@@ -33,6 +33,10 @@ export function Landing() {
               <Link href="/new" className="btn">
                 Create a multisig
               </Link>
+              {/* The top of the page has no room for it on a phone. */}
+              <Link href="/how-it-works" className="link narrow">
+                How it works
+              </Link>
               <a href="#try" className="link">
                 Try it without a wallet
               </a>

@@ -1,6 +1,6 @@
 import type { VaultSummary } from "@lionmouth/shared";
 import { StrKey } from "@stellar/stellar-sdk";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 
 import { useWallet } from "../account/use-wallet.ts";
@@ -15,9 +15,11 @@ import { Hint } from "../ui/hint.tsx";
 import { sized } from "../ui/money.tsx";
 import { Needed } from "../ui/needed.tsx";
 import { usePage } from "../ui/page.ts";
+import { PagesNav } from "../ui/pages-nav.tsx";
 import { Ring, Seats } from "../ui/ring.tsx";
 import { vaultParts } from "../vault/question-parts.ts";
 import { formatUnits } from "../vault/words.ts";
+import { LookAround } from "./look-around.tsx";
 
 /** Every vault this wallet signs for, and the ones still waiting for their signers. */
 export function VaultsScreen() {
@@ -35,7 +37,9 @@ export function VaultsScreen() {
 
   return (
     <>
-      <Header />
+      <Header>
+        <PagesNav />
+      </Header>
       <main>
         <div className="top">
           <h1 ref={heading} tabIndex={-1}>
@@ -48,14 +52,7 @@ export function VaultsScreen() {
           </Link>
         </div>
 
-        {!wallet && (
-          <p className="note">
-            <span>
-              The multisigs you sign for show here once your wallet is connected. Each has its own
-              signers, and you can be in as many as you like.
-            </span>
-          </p>
-        )}
+        {!wallet && <p className="soft lead">Connect your wallet to see the ones you sign for.</p>}
         {mine.error && (
           <p className="note bad">
             <span>{reasonOf(mine.error)}</span>
@@ -94,6 +91,7 @@ export function VaultsScreen() {
             </p>
           </section>
         )}
+        {!wallet && pending.length === 0 && <LookAround />}
         <OpenByAddress />
       </main>
     </>
@@ -209,10 +207,13 @@ function OpenByAddress() {
   const [, go] = useLocation();
   const [address, setAddress] = useState("");
   const [hint, setHint] = useState<string | null>(null);
+  const field = useRef<HTMLInputElement>(null);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const id = address.trim();
-    if (StrKey.isValidContract(id)) go(`/v/${id}`);
+    // Nothing typed yet is no mistake.
+    if (!id) field.current?.focus();
+    else if (StrKey.isValidContract(id)) go(`/v/${id}`);
     else
       setHint("That isn't a multisig's address. It starts with C and has 56 letters and digits.");
   };
@@ -222,6 +223,7 @@ function OpenByAddress() {
       <div className="row tight">
         <input
           id="vault-address"
+          ref={field}
           className="box mono"
           placeholder="C…"
           autoComplete="off"

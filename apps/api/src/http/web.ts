@@ -58,8 +58,8 @@ export const guard = (phones: PhoneLinkView | null) =>
 const pageAt = (path: string): string =>
   path === "/"
     ? "index.html"
-    : path === "/thief"
-      ? "thief.html"
+    : path === "/how-it-works" || path === "/thief"
+      ? `${path.slice(1)}.html`
       : path.startsWith("/thief/")
         ? "game.html"
         : "app.html";

@@ -6,6 +6,10 @@
   "outputDirectory": "apps/web/dist",
   "rewrites": [
     {
+      "source": "/how-it-works",
+      "destination": "/how-it-works.html"
+    },
+    {
       "source": "/thief",
       "destination": "/thief.html"
     },

@@ -20,7 +20,7 @@ beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), "lionmouth-"));
   web = join(folder, "dist");
   mkdirSync(join(web, "assets"), { recursive: true });
-  for (const page of ["index", "thief", "game", "app"]) {
+  for (const page of ["index", "how-it-works", "thief", "game", "app"]) {
     writeFileSync(join(web, `${page}.html`), `<title>${page}</title>`);
   }
   writeFileSync(join(web, "mark.svg"), "<svg/>");
@@ -35,6 +35,8 @@ describe("the app's own files", () => {
   it.each([
     ["/", "index"],
     ["/index.html", "index"],
+    ["/how-it-works", "how-it-works"],
+    ["/how-it-works/x", "app"],
     ["/thief", "thief"],
     ["/thief/0123", "game"],
     ["/vaults", "app"],
@@ -70,7 +72,15 @@ describe("the app's own files", () => {
     expect(await asked(`/v/${vault}/q/3`)).toBe(`/api/vaults/${vault}`);
     expect(await asked(`/join/${id}`)).toBe(`/api/setups/${id}`);
     expect(await asked(`/thief/${id}`)).toBe(`/api/thief/${id}`);
-    for (const path of ["/", "/thief", "/vaults", "/v/CABC", `/v/${vault}x`, `/join/${id}/x`]) {
+    for (const path of [
+      "/",
+      "/how-it-works",
+      "/thief",
+      "/vaults",
+      "/v/CABC",
+      `/v/${vault}x`,
+      `/join/${id}/x`,
+    ]) {
       expect([path, (await app.request(path)).headers.get("Link")]).toEqual([path, null]);
     }
   });
@@ -197,6 +207,17 @@ describe("Vercel, which serves the app when it is hosted there", () => {
     const theirs = new Headers(everywhere.headers.map(({ key, value }) => [key, value]));
     expect([...theirs]).toEqual([...expected]);
   });
+
+  it.each(["/how-it-works", "/thief", "/thief/0123", "/vaults", "/v/CABC/q/3", "/thieves"])(
+    "shows the same page for %s",
+    async (path) => {
+      const rule = rules.rewrites.find(({ source }) => new RegExp(`^${source}$`).test(path));
+      const own = await app.request(path);
+      expect(`<title>${rule?.destination.slice(1, -".html".length)}</title>`).toBe(
+        await own.text(),
+      );
+    },
+  );
 
   it("asks the same backend ahead", () => {
     const ahead = rules.headers.flatMap(({ headers }) =>

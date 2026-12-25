@@ -1,8 +1,8 @@
 /**
  * Finishes the app once it is built, so that a page shows before any of its code has arrived:
  *
- * - The front page and the thief's first page are drawn now, because they are the same for everyone.
- *   The others start with the top of the page.
+ * - The front page, "How it works" and the thief's first page are drawn now, because they are the same
+ *   for everyone. The others start with the top of the page.
  * - Each page has its styles in it, and names every other file it needs at the start. The browser would
  *   otherwise find out one by one.
  * - Everything is compressed here once, and much smaller than a server could do it for each visitor.
@@ -30,10 +30,18 @@ interface Page {
 }
 
 const LANDING = "src/landing/landing.tsx";
+const HOW = "src/landing/how-it-works.tsx";
 const THIEF = "src/thief/thief.tsx";
 const INSIDE = "src/inside.tsx";
 const PAGES: readonly Page[] = [
   { file: "index.html", path: "/", whole: true, title: "Lionmouth", screen: LANDING },
+  {
+    file: "how-it-works.html",
+    path: "/how-it-works",
+    whole: true,
+    title: "How it works | Lionmouth",
+    screen: HOW,
+  },
   {
     file: "thief.html",
     path: "/thief",
@@ -91,7 +99,7 @@ export function pages(): Plugin {
       const drawn = await drawAll(root);
       for (const { file, path, whole, title } of PAGES) {
         const preloads = [
-          // Every page but the front page and the thief's first one asks the backend something at once.
+          // A page that isn't the same for everyone asks the backend something at once.
           ...(backend && !whole ? [`<link rel="preconnect" crossorigin href="${backend}" />`] : []),
           `<link rel="preload" as="font" type="font/woff2" crossorigin href="/${font}" />`,
           ...needed

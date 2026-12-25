@@ -9,6 +9,7 @@ import { peopleOf, rgb } from "../data/people.ts";
 import { reasonOf } from "../data/words.ts";
 import { Button } from "../ui/button.tsx";
 import { Header } from "../ui/header.tsx";
+import { PagesNav } from "../ui/pages-nav.tsx";
 import { Hint, useHint } from "../ui/hint.tsx";
 import { Needed } from "../ui/needed.tsx";
 import { usePage } from "../ui/page.ts";
@@ -89,7 +90,9 @@ export function NewVaultScreen() {
 
   return (
     <>
-      <Header />
+      <Header>
+        <PagesNav />
+      </Header>
       <main>
         <form className="one-request form tall" onSubmit={submit} noValidate>
           <div className="words">

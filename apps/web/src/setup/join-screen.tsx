@@ -19,6 +19,7 @@ import { CopyButton } from "../ui/copy.tsx";
 import { Dialog } from "../ui/dialog.tsx";
 import { Face } from "../ui/face.tsx";
 import { Header } from "../ui/header.tsx";
+import { PagesNav } from "../ui/pages-nav.tsx";
 import { KeyMark } from "../ui/key-mark.tsx";
 import { Needed } from "../ui/needed.tsx";
 import { Message } from "../ui/not-found.tsx";
@@ -97,7 +98,9 @@ function Setup({ setup, offline }: { setup: SetupView; offline: boolean }) {
 
   return (
     <>
-      <Header {...(mine && { colour: mine.colour })} />
+      <Header {...(mine && { colour: mine.colour })}>
+        <PagesNav />
+      </Header>
       {offline && !vault && (
         <p className="note bad slim" role="status">
           <span>

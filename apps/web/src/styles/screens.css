@@ -519,7 +519,11 @@ main > .how {
   }
 }
 
-.top + .note {
+.lead {
+  text-wrap: balance;
+}
+
+.top + :is(.note, .lead) {
   margin-top: 28px;
 }
 
@@ -1133,7 +1137,7 @@ a.item:hover b {
   text-decoration: none;
 }
 
-.card:hover h2 {
+.card:hover :is(h2, h3) {
   text-decoration: underline;
   text-underline-offset: 6px;
 }
@@ -1142,7 +1146,7 @@ a.item:hover b {
   width: min(100%, 360px);
 }
 
-.card h2 {
+.card :is(h2, h3) {
   margin-bottom: 4px;
 }
 
@@ -1156,6 +1160,25 @@ a.item:hover b {
   border-radius: 28px;
   background: #f1eff80a;
   padding: 32px;
+}
+
+/* Two of them, with room for their words next to the rings. */
+.look {
+  margin-top: 56px;
+}
+
+.look .vaults {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  margin-top: 28px;
+}
+
+@media (min-width: 1100px) {
+  .look .card {
+    grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+    align-items: center;
+    gap: 32px;
+    text-align: start;
+  }
 }
 
 .open-by {
@@ -1175,7 +1198,7 @@ a.item:hover b {
 }
 
 @media (max-width: 1160px) {
-  .top-bar nav {
+  .top-bar nav:not(.pages) {
     order: 3;
     width: 100%;
     margin-inline: -14px;
@@ -1183,6 +1206,28 @@ a.item:hover b {
 
   .top-bar .switcher {
     margin-inline-end: auto;
+  }
+}
+
+/* First the wallet. Below it these pages, and what kind of money this is. */
+@media (max-width: 800px) {
+  .top-bar:has(.pages) > :is(.me, .connect) {
+    margin-inline-start: auto;
+  }
+
+  .top-bar:has(.pages)::after {
+    content: "";
+    order: 1;
+    width: 100%;
+  }
+
+  .top-bar .pages {
+    order: 2;
+    margin-inline-start: -14px;
+  }
+
+  .top-bar:has(.pages) > .badge {
+    order: 3;
   }
 }
 
@@ -1358,8 +1403,12 @@ a.item:hover b {
     padding: 0 10px;
   }
 
-  .top-bar nav {
+  .top-bar nav:not(.pages) {
     margin-inline: -10px;
+  }
+
+  .top-bar .pages {
+    margin-inline-start: -10px;
   }
 
   .top-bar > .badge {
@@ -1464,7 +1513,11 @@ a.item:hover b {
     display: none;
   }
 
-  .top-bar nav {
+  .top-bar .pages {
+    margin-inline-start: -5px;
+  }
+
+  .top-bar nav:not(.pages) {
     width: calc(100% + 12px);
     margin-inline: -6px;
     justify-content: space-between;
@@ -1490,5 +1543,12 @@ a.item:hover b {
   .open .named,
   .open .lead .named {
     width: min(100%, 290px);
+  }
+}
+
+/* There is only room for one of them. */
+@media (max-width: 480px) {
+  .pages a + a {
+    display: none;
   }
 }

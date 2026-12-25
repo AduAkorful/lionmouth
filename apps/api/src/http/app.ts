@@ -1,5 +1,5 @@
 import type { PhoneLinkView, SettingsView } from "@lionmouth/shared";
-import { type Context, Hono } from "hono";
+import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { every } from "hono/combine";
 import { compress } from "hono/compress";
 import { cors } from "hono/cors";
@@ -11,7 +11,7 @@ import type { Setups } from "../setups/setups.ts";
 import type { Games } from "../thief/games.ts";
 import type { Live } from "../vaults/live.ts";
 import type { Vaults } from "../vaults/vaults.ts";
-import { HOUR, MINUTE, rateLimit } from "./rate-limit.ts";
+import { DAY, HOUR, MINUTE, rateLimit } from "./rate-limit.ts";
 import { reminderRoutes } from "./reminder-routes.ts";
 import { fail } from "./reply.ts";
 import { BadRequest } from "./request.ts";
@@ -49,20 +49,27 @@ interface Extras {
   web?: Hono | null;
   /** How the app reaches wallets on a phone. */
   phones?: PhoneLinkView | null;
+  /** Resolves once what was changed so far is kept, even if the server's disk isn't. */
+  saved?: () => Promise<void>;
 }
 
 /** The web server. `visitor` tells visitors apart, so nobody can use up everyone's share. */
 export function createApp(
   { vaults, setups, games, reminders, live }: Parts,
   visitor: (c: Context) => string,
-  { web = null, phones = null }: Extras = {},
+  { web = null, phones = null, saved = async () => {} }: Extras = {},
 ): Hono {
   const limit = (most: number, period: number) => rateLimit(most, period, visitor);
   const changes = limit(CHANGES_PER_MINUTE, MINUTE);
+  /** For what exists nowhere else. Nobody is told that it worked before it is safe. */
+  const safely: MiddlewareHandler = async (c, next) => {
+    await next();
+    if (c.res.ok && c.req.method !== "GET") await saved();
+  };
 
   const api = new Hono();
-  // There are no logins and no cookies, so any page may ask.
-  api.use(cors());
+  // There are no logins and no cookies, so any page may ask. The app tells the time by the date.
+  api.use(cors({ exposeHeaders: ["Date"], maxAge: DAY }));
   // It leaves the live updates alone, which have to arrive one by one.
   api.use(compress());
   api.get("/health", (c) => c.json({ ok: true }));
@@ -71,6 +78,8 @@ export function createApp(
     c.json({ phones, reminderKey: reminders.key } satisfies SettingsView),
   );
   api.route("/", vaultRoutes(vaults, live, every(changes, limit(CALLS_PER_HOUR, HOUR))));
+  api.use("/setups/*", safely);
+  api.use("/reminders", safely);
   api.route(
     "/",
     setupRoutes(setups, {

@@ -12,6 +12,14 @@ const Settings = z.object({
    * as people open their vaults, but unfinished setups are lost.
    */
   DATABASE: z.string().min(1).default("data/vaults.db"),
+  /**
+   * For a host whose disk is wiped whenever the server restarts. All of it is then kept in this Turso
+   * database (https://turso.tech), and `DATABASE` isn't used.
+   */
+  TURSO_DATABASE_URL: z
+    .union([z.literal(""), z.url({ protocol: /^(libsql|turso|https?)$/ })])
+    .default(""),
+  TURSO_AUTH_TOKEN: z.string().default(""),
   RPC_URL: z.url().default("https://soroban-testnet.stellar.org"),
   /** The hash of the vault code to work with. */
   VAULT_CODE: z
@@ -58,8 +66,12 @@ const Settings = z.object({
    * `https:`. They see it with every reminder. Apple takes none without it, so iPhones get none.
    */
   CONTACT: z.union([z.literal(""), z.url({ protocol: /^(mailto|https)$/ })]).default(""),
-  /** Set to true only behind a proxy that adds each visitor's address to X-Forwarded-For. */
-  BEHIND_PROXY: z.stringbool().default(false),
+  /**
+   * Behind a proxy, every visitor seems to come from the proxy. This is the header in which it says who
+   * they really are, such as X-Forwarded-For. If it puts a list there, the last address counts, because
+   * visitors can write the others themselves.
+   */
+  VISITOR_HEADER: z.string().default(""),
 });
 
 export type Config = z.infer<typeof Settings>;

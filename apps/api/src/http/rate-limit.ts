@@ -7,6 +7,7 @@ import { type Clock, clock } from "../vaults/vaults.ts";
 
 export const MINUTE = 60;
 export const HOUR = 3_600;
+export const DAY = 86_400;
 
 /** Lets each visitor make so many requests in each period, which is in seconds. */
 export function rateLimit(

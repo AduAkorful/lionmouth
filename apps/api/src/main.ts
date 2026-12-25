@@ -28,7 +28,9 @@ import { StellarWallets } from "./stellar/wallets.ts";
 import { Games } from "./thief/games.ts";
 import { openDatabase } from "./vaults/database.ts";
 import { Live } from "./vaults/live.ts";
+import { Mirror } from "./vaults/mirror.ts";
 import { Store } from "./vaults/store.ts";
+import { turso } from "./vaults/turso.ts";
 import { clock, Vaults } from "./vaults/vaults.ts";
 
 /** How many openings, payments and new vaults can be sent at the same time. */
@@ -46,7 +48,13 @@ const accounts = new FeeAccounts(
   FEE_ACCOUNTS,
 );
 
-const database = openDatabase(config.DATABASE);
+const inTurso = config.TURSO_DATABASE_URL !== "";
+const database = openDatabase(inTurso ? ":memory:" : config.DATABASE);
+const mirror = inTurso
+  ? await Mirror.open(database, turso(config.TURSO_DATABASE_URL, config.TURSO_AUTH_TOKEN))
+  : null;
+/** A database on this computer has kept everything as soon as it is written. */
+const saved = async () => mirror?.save();
 const store = new Store(database);
 const setupStore = new SetupStore(database);
 const live = new Live();
@@ -66,6 +74,8 @@ const games = new Games(
 );
 const reminderStore = new ReminderStore(database);
 const push = new Push(reminderStore.pushKey(), config.CONTACT || null, clock);
+// Browsers are about to be told the key, and wouldn't take reminders with another one.
+await saved();
 const reminders = new Reminders(reminderStore, push, vaults);
 
 const jobs = [
@@ -75,6 +85,9 @@ const jobs = [
   every(30_000, "Looking after setups", () => keeper.tick()),
   every(1_000, "Playing the thief demo", async () => games.tick()),
   every(2_000, "Reminding signers", () => reminders.tick()),
+  every(1_000, "Saving", async () => {
+    if (!mirror?.replaced) await saved();
+  }),
 ];
 accounts.prepare().catch((error: unknown) => log("No fee accounts yet", error));
 
@@ -83,15 +96,14 @@ if (!web) log(`There is no built app in ${config.WEB}, so only the API is served
 const phones = config.WALLETCONNECT_PROJECT_ID
   ? { projectId: config.WALLETCONNECT_PROJECT_ID, relay: config.WALLETCONNECT_RELAY }
   : null;
-const app = createApp({ vaults, setups, games, reminders, live }, visitor, { web, phones });
+const app = createApp({ vaults, setups, games, reminders, live }, visitor, { web, phones, saved });
 const server = serve({ fetch: app.fetch, port: config.PORT }, ({ port }) => {
   log(`Listening on http://localhost:${port}`);
 });
 
-/** Behind a proxy, every connection comes from the proxy. The last address in the header is its own word. */
 function visitor(c: Context): string {
-  const forwarded = config.BEHIND_PROXY && c.req.header("X-Forwarded-For")?.split(",").at(-1);
-  return visitorAt((forwarded || getConnInfo(c).remote.address || "unknown").trim());
+  const named = config.VISITOR_HEADER && c.req.header(config.VISITOR_HEADER)?.split(",").at(-1);
+  return visitorAt((named || getConnInfo(c).remote.address || "unknown").trim());
 }
 
 let stopping = false;
@@ -103,6 +115,9 @@ async function stop(): Promise<void> {
   server.close();
   await Promise.all(jobs.map((stopJob) => stopJob()));
   await Promise.all([opener.onTime.finish(), runner.onTime.finish()]);
+  if (!mirror?.replaced) {
+    await saved().catch((error: unknown) => log("The last changes weren't saved", error));
+  }
   database.close();
   process.exit();
 }

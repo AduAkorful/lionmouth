@@ -10,6 +10,8 @@ describe("readConfig", () => {
     expect(readConfig({})).toEqual({
       PORT: 8787,
       DATABASE: "data/vaults.db",
+      TURSO_DATABASE_URL: "",
+      TURSO_AUTH_TOKEN: "",
       RPC_URL: "https://soroban-testnet.stellar.org",
       VAULT_CODE,
       MAX_FEE: 50_000_000_000n,
@@ -18,7 +20,7 @@ describe("readConfig", () => {
       WALLETCONNECT_PROJECT_ID: "",
       WALLETCONNECT_RELAY: "wss://relay.walletconnect.org",
       CONTACT: "",
-      BEHIND_PROXY: false,
+      VISITOR_HEADER: "",
     });
   });
 
@@ -50,6 +52,7 @@ describe("readConfig", () => {
     ["WALLETCONNECT_RELAY", "https://relay.walletconnect.org"],
     ["CONTACT", "someone"],
     ["CONTACT", "http://lionmouth.example"],
+    ["TURSO_DATABASE_URL", "lionmouth"],
   ])("refuses to start with %s set to %s", (name, value) => {
     expect(() => readConfig({ [name]: value })).toThrow("Wrong settings");
   });

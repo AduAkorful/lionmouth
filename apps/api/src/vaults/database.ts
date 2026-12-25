@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
  * Raise this when the copy's tables change, or the rules for what may be in them. The old copy is then
  * thrown away and rebuilt.
  */
-const VERSION = 9;
+export const VERSION = 9;
 /** Marks the file as ours ("LION"), so we never clear a database that belongs to something else. */
 const APPLICATION = 0x4c494f4e;
 
@@ -72,7 +72,8 @@ const COPY = `
 
 /**
  * Vaults that are being set up, and the devices of signers who want to be reminded. They exist nowhere
- * else, so these tables are never thrown away. To change one, alter it and keep its rows.
+ * else, so these tables are never thrown away. To change one, alter it and keep its rows. If a server
+ * keeps its database in Turso (see `mirror.ts`), alter it there too.
  *
  * `push_key` is the private key that browsers know this server by.
  */
@@ -126,7 +127,7 @@ const KEPT = `
     value BLOB NOT NULL
   ) STRICT;
 `;
-const KEPT_TABLES: ReadonlySet<string> = new Set([
+export const KEPT_TABLES: ReadonlySet<string> = new Set([
   "setups",
   "seats",
   "attempts",
@@ -140,10 +141,7 @@ export function openDatabase(path: string): DatabaseSync {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   const read = (name: string) => Number(db.prepare(`PRAGMA ${name}`).get()?.[name]);
-  const tables = db
-    .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
-    .all()
-    .map((row) => String(row["name"]));
+  const tables = tablesIn(db);
   if (tables.length > 0 && read("application_id") !== APPLICATION) {
     db.close();
     throw new Error(`${path} belongs to another program. Set DATABASE to a different file.`);
@@ -162,6 +160,17 @@ export function openDatabase(path: string): DatabaseSync {
   // FULL, because setups exist nowhere else: what is saved must survive a power cut too.
   db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;");
   return db;
+}
+
+/** The names of the tables, with each one after those it refers to. */
+export function tablesIn(db: DatabaseSync): string[] {
+  return db
+    .prepare(
+      `SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+       ORDER BY rowid`,
+    )
+    .all()
+    .map((row) => String(row["name"]));
 }
 
 /** Does all of the work or, if any of it fails, none. */

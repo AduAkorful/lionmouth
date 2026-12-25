@@ -1,4 +1,7 @@
-import type { GameView, VaultView, WalletView } from "@lionmouth/shared";
+import { createECDH, randomBytes } from "node:crypto";
+
+import type { GameView, SetupReply, VaultView, WalletView } from "@lionmouth/shared";
+import { Keypair } from "@stellar/stellar-sdk";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -33,6 +36,8 @@ describe("the web server", () => {
     });
     expect(reply.status).toBe(200);
     expect(reply.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    // The app tells the time by it, and can't read it otherwise when it comes from another address.
+    expect(reply.headers.get("Access-Control-Expose-Headers")).toBe("Date");
     expect(((await reply.json()) as VaultView).id).toBe(VAULT);
   });
 
@@ -77,6 +82,45 @@ describe("the web server", () => {
     expect(await reply.text()).not.toContain("fetch failed");
     vi.spyOn(stellar, "check").mockRejectedValue(new Unavailable("Too many calls are waiting."));
     expect(await code(await app.request(`/api/vaults/${VAULT}`))).toEqual([503, "Unavailable"]);
+  });
+
+  it("says that an invite, a seat or a reminder is saved only once it is", async () => {
+    let works = false;
+    const saved = vi.fn(async () => {
+      if (!works) throw new Unavailable("Lionmouth couldn't save this. Please try again.");
+    });
+    const app = createApp(backend, () => "someone", { saved });
+    const signers = ["Ama", "Kofi", "Esi"].map((name) => ({ name, wallet: null }));
+    const terms = {
+      ...{ name: "Studio money", signers, needed: 2, wait: 60, assets: ["XLM"] },
+      ...{ payees: [{ name: "Acme", wallet: VAULT }], contracts: [] },
+    };
+    const propose = () =>
+      app.request("/api/setups", { method: "POST", body: JSON.stringify({ terms }) });
+    expect(await code(await propose())).toEqual([503, "Unavailable"]);
+    works = true;
+    const reply = await propose();
+    expect(reply.status).toBe(201);
+    const { setup, ownerCode } = (await reply.json()) as SetupReply;
+    expect(saved).toHaveBeenCalledTimes(2);
+
+    const path = `/api/setups/${setup.id}`;
+    const headers = { Authorization: `Bearer ${ownerCode}` };
+    await app.request(path);
+    await app.request(`${path}/seats`, { method: "POST", body: "{}" });
+    await app.request(`/api/vaults/${VAULT}`);
+    expect(saved).toHaveBeenCalledTimes(2);
+    await app.request(`${path}/seats/0`, { method: "DELETE", headers });
+    expect(saved).toHaveBeenCalledTimes(3);
+    const keys = createECDH("prime256v1");
+    const device = {
+      endpoint: "https://fcm.googleapis.com/fcm/send/1",
+      p256dh: keys.generateKeys("base64url"),
+      auth: randomBytes(16).toString("base64url"),
+    };
+    const body = JSON.stringify({ wallet: Keypair.random().publicKey(), device, on: true });
+    expect((await app.request("/api/reminders", { method: "PUT", body })).status).toBe(204);
+    expect(saved).toHaveBeenCalledTimes(4);
   });
 
   it("allows each visitor a fair share, by the minute and by the hour", async () => {
@@ -195,13 +239,12 @@ describe("live updates", () => {
 
 describe("readConfig", () => {
   it("needs no settings", () => {
-    expect(readConfig({})).toMatchObject({ PORT: 8787, BEHIND_PROXY: false });
+    expect(readConfig({})).toMatchObject({ PORT: 8787, VISITOR_HEADER: "" });
   });
 
   it("explains a wrong setting", () => {
     expect(() => readConfig({ PORT: "many" })).toThrow("PORT");
     expect(() => readConfig({ VAULT_CODE: "abc" })).toThrow("64 hex");
-    expect(() => readConfig({ BEHIND_PROXY: "perhaps" })).toThrow("BEHIND_PROXY");
   });
 
   it("lets visitors rob a vault that is there for it", async () => {
